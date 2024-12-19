@@ -1,9 +1,13 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type User struct {
-	UserID    uint
+	ID        uuid.UUID
 	UserName  string
 	Password  string
 	RoleId    uint

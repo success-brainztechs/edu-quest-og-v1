@@ -1,9 +1,13 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type Courses struct {
-	CourseId          uint
+	ID                uuid.UUID
 	CourseTitle       string
 	CategoryId        uint
 	CourseLevel       string

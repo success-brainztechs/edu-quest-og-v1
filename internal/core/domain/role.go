@@ -2,6 +2,8 @@ package domain
 
 import (
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // UserRole is an enum for user's role
@@ -16,7 +18,7 @@ const (
 
 // User is an entity that represents a user
 type Role struct {
-	RoleID    uint64
+	ID        uuid.UUID
 	RoleType  UserRole
 	CreatedAt time.Time
 	UpdatedAt time.Time
