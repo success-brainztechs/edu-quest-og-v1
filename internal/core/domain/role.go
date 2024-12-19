@@ -16,7 +16,7 @@ const (
 
 // User is an entity that represents a user
 type Role struct {
-	Role_ID   uint64
+	RoleID    uint64
 	RoleType  UserRole
 	CreatedAt time.Time
 	UpdatedAt time.Time
