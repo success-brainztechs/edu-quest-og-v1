@@ -10,6 +10,7 @@ import (
 )
 
 func main() {
+
 	// Load environment variables
 	config, err := config.New()
 	if err != nil {
@@ -32,4 +33,5 @@ func main() {
 	defer db.Close()
 
 	slog.Info("Successfully connected to the database", "db", config.DB.Connection)
+
 }
