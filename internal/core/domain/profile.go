@@ -13,7 +13,7 @@ type Profile struct {
 	LastName    string
 	PhoneNumber string
 	Email       string
-	User_ID     uint
+	User_ID     uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   time.Time

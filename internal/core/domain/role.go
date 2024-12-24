@@ -11,9 +11,9 @@ type UserRole string
 
 // UserRole enum values
 const (
-	ROLE_ADMIN      UserRole = "admin"
-	ROLE_INSTRUCTOR UserRole = "instructor"
-	ROLE_STUDENT    UserRole = "student"
+	ROLE_ADMIN      UserRole = "ROLE_ADMIN"
+	ROLE_INSTRUCTOR UserRole = "ROLE_INSTRUCTOR"
+	ROLE_STUDENT    UserRole = "ROLE_STUDENT"
 )
 
 // User is an entity that represents a user

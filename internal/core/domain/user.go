@@ -10,7 +10,7 @@ type User struct {
 	ID        uuid.UUID
 	UserName  string
 	Password  string
-	RoleId    uint
+	RoleId    uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt time.Time
