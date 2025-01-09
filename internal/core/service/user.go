@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 	"main.go/internal/adapter/storage/postgres/repository"
 )
 
@@ -27,11 +28,21 @@ type RegisterRequest struct {
 	RoleType   string `json:"roletype"`
 }
 
+func HashPassword(password string) (string, error) {
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 14)
+	return string(bytes), err
+}
+
+
 func (s *UserService) RegisterUser(ctx context.Context, req RegisterRequest) (map[string]interface{}, error) {
 	// Generate IDs and timestamps
 	userID := uuid.New()
 	profileID := uuid.New()
 	now := time.Now()
+	password, err := HashPassword(req.Password)
+	if err != nil {
+		return nil, fmt.Errorf("error hasing password:%w", err)
+	}
 
 	// Fetch role ID
 	roleID, err := s.Repo.GetRoleIDByRoleType(ctx, req.RoleType)
@@ -56,7 +67,7 @@ func (s *UserService) RegisterUser(ctx context.Context, req RegisterRequest) (ma
 	}()
 
 	// Insert user
-	err = s.Repo.InsertUser(ctx, tx, userID, req.Email, req.Password, roleID, now, now)
+	err = s.Repo.InsertUser(ctx, tx, userID, req.Email, password, roleID, now, now)
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert user: %w", err)
 	}

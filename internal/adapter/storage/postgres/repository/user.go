@@ -36,7 +36,7 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 
 func (r *UserRepository) InsertUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email, password string, roleID uuid.UUID, createdAt, updatedAt time.Time) error {
 	query, args, err := sq.
-		Insert("\"user\"").
+		Insert("\"users\"").
 		Columns("id", "username", "password", "role_id", "created_at", "updated_at").
 		Values(userID, email, password, roleID, createdAt, updatedAt).
 		PlaceholderFormat(sq.Dollar).

@@ -8,7 +8,7 @@ CREATE TABLE "profile" (
     "middlename" VARCHAR,
     "lastname" VARCHAR NOT NULL, 
     "phonenumber" VARCHAR, 
-    "email" VARCHAR NOT NULL, 
+    "email" VARCHAR NOT NULL UNIQUE, 
     "DOB" varchar,
     "user_id" UUID NOT NULL, 
     "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP, 
@@ -16,7 +16,7 @@ CREATE TABLE "profile" (
     "deleted_at" TIMESTAMP NULL, 
     CONSTRAINT "fk_user_id" 
         FOREIGN KEY ("user_id") 
-        REFERENCES "user" ("id")
+        REFERENCES "users" ("id")
         ON DELETE SET NULL
 );
 

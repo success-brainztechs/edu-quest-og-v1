@@ -2,9 +2,9 @@
 -- +goose StatementBegin
 
 
-CREATE TABLE "user" (
+CREATE TABLE "users" (
     "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    "username" varchar NOT NULL,
+    "username" varchar NOT NULL UNIQUE,
     "password" varchar NOT NULL,
     "role_id" UUID NOT NULL,
     "account_locked" BOOL DEFAULT FALSE,   

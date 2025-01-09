@@ -37,6 +37,7 @@ func main() {
 		slog.Error("Error initializing database connection", "error", err)
 		os.Exit(1)
 	}
+
 	defer db.Close()
 
 	slog.Info("Successfully connected to the database", "db", config.DB.Connection)
@@ -52,11 +53,16 @@ func main() {
 	roleService := service.NewRoleService(roleRepo)
 	roleHandler := http.NewRoleHandler(roleService)
 
-	// Setup routes
+	loginRepo := repository.NewLoginrepository(db)
+	loginServince := service.NewLoginSercive(loginRepo)
+	LoginHandler := http.NewLoginHandler(loginServince)
+	//Setup routes
 
 	router.POST("/role", roleHandler.Role)
 
 	router.POST("/register", userHandler.RegisterUser)
+
+	router.POST("/login", LoginHandler.LoginUser)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")
