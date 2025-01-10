@@ -33,5 +33,5 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	}
 
 	// Respond with the result
-	ctx.JSON(http.StatusCreated, result)
+	ctx.JSON(201, result)
 }

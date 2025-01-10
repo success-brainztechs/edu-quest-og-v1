@@ -36,7 +36,7 @@ func (r *LoginRepository) GetEmailandPassword(ctx context.Context, email string)
 
 }
 
-func (r *LoginRepository) GetDetails(ctx context.Context, email string) (string, string, uuid.UUID, error) {
+func (r *LoginRepository) GetUser(ctx context.Context, email string) (string, string, uuid.UUID, error) {
 	query, args, err := squirrel.
 		Select("firstname", "lastname", "email", "user_id").
 		From("profile").
@@ -52,4 +52,16 @@ func (r *LoginRepository) GetDetails(ctx context.Context, email string) (string,
 	var user_id uuid.UUID
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&firstname, &lastname, &mail, &user_id)
 	return firstname, lastname, user_id, err
+}
+
+func (r *LoginRepository) GetUserId(ctx context.Context, email string) (uuid.UUID, error) {
+
+	query, args, err := squirrel.
+		Select("user_id").From("profile").Where(squirrel.Eq{"email": email}).PlaceholderFormat(squirrel.Dollar).ToSql()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var userID uuid.UUID
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&userID)
+	return userID, err
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"main.go/internal/adapter/storage/postgres"
+	"main.go/internal/core/domain"
 )
 
 type UserRepository struct {
@@ -16,6 +17,32 @@ type UserRepository struct {
 
 func NewUserRepository(db *postgres.DB) *UserRepository {
 	return &UserRepository{DB: db}
+}
+
+func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
+	query, args, err := sq.
+		Select("id", "username", "password", "role_id").
+		From("users").
+		Where(sq.Eq{"username": email}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var user domain.User
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&user.ID,
+		&user.UserName,
+		&user.Password,
+		&user.RoleId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
 
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {

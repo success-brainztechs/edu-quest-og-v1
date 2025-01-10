@@ -1,68 +1,61 @@
 package service
 
-import (
-	"context"
-	"fmt"
-	"time"
+// import (
+// 	"context"
+// 	"fmt"
+// 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
-	"golang.org/x/crypto/bcrypt"
-	"main.go/internal/adapter/storage/postgres/repository"
-)
+// 	"github.com/golang-jwt/jwt/v5"
+// 	"main.go/internal/adapter/storage/postgres/repository"
+// 	"main.go/internal/core/util"
+// )
 
-type LoginService struct {
-	Repo *repository.LoginRepository
-}
+// type LoginService struct {
+// 	Repo *repository.LoginRepository
+// }
 
-func NewLoginSercive(repo *repository.LoginRepository) *LoginService {
-	return &LoginService{Repo: repo}
+// func NewLoginSercive(repo *repository.LoginRepository) *LoginService {
+// 	return &LoginService{Repo: repo}
+// }
 
-}
+// type LoginRequest struct {
+// 	Email    string `json:"email" binding:"required,email"`
+// 	Password string `json:"password" binding:"required,min=8"`
+// }
 
-type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required,min=8"`
-}
+// func (s *LoginService) LoginUser(ctx context.Context, req LoginRequest) (map[string]interface{}, error) {
 
-func (s *LoginService) LoginUser(ctx context.Context, req LoginRequest) (map[string]interface{}, error) {
+// 	receviedEmail, receivedPassword, err := s.Repo.GetEmailandPassword(ctx, req.Email)
+// 	if err != nil {
+// 		return nil, fmt.Errorf("user Doesnot exist")
+// 	}
 
-	receviedEmail, receivedPassword, err := s.Repo.GetEmailandPassword(ctx, req.Email)
-	if err != nil {
-		return nil, fmt.Errorf("USER DOESNOT EXIST")
-	}
+// 	match := util.CheckPasswordHash(req.Password, receivedPassword)
 
-	match := CheckPasswordHash(req.Password, receivedPassword)
+// 	if !match {
+// 		return nil, fmt.Errorf("incorrect password")
+// 	}
 
-	if !match {
-		return nil, fmt.Errorf("hash different")
-	}
+// 	userId, err := s.Repo.GetUserId(ctx, req.Email)
+// 	{
+// 		if err != nil {
+// 			return nil, fmt.Errorf("user Doesnot exits")
+// 		}
+// 	}
 
-	fname, lname, user_id, err := s.Repo.GetDetails(ctx, req.Email)
-	{
-		if err != nil {
-			return nil, fmt.Errorf("user Doesnot  EXIST")
-		}
-	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"email":    receviedEmail,
-		"user_id":  user_id,
-		"username": fname,
-		"lastname": lname,
-		"exp":      time.Now().Add(time.Minute).Unix(),
-	})
-	tokenString, err := token.SignedString([]byte("biththal"))
+// 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+// 		"email":   receviedEmail,
+// 		"user_id": userId,
+// 		"exp":     time.Now().Add(time.Minute).Unix(),
+// 	})
+// 	tokenString, err := token.SignedString([]byte("biththal"))
 
-	if err != nil {
-		return nil, fmt.Errorf("Error creating token")
-	}
+// 	if err != nil {
+// 		return nil, fmt.Errorf("error creating token")
+// 	}
 
-	return map[string]interface{}{
-		"token": tokenString,
-	}, nil
-}
-
-func CheckPasswordHash(password string, hash string) bool {
-	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
-	return err == nil
-}
+// 	return map[string]interface{}{
+// 		"token": tokenString,
+// 	}, nil
+// }

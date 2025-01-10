@@ -9,6 +9,8 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+
+	auth "main.go/internal/adapter/auth/jwt"
 	"main.go/internal/adapter/config"
 	"main.go/internal/adapter/handler/http"
 	"main.go/internal/adapter/storage/postgres"
@@ -24,9 +26,6 @@ func main() {
 		slog.Error("Error loading environment variables", "error", err)
 		os.Exit(1)
 	}
-
-	// // Set logger
-	// logger.Set(config.App)
 
 	slog.Info("Starting the application", "app", config.App.Name, "env", config.App.Env)
 
@@ -45,24 +44,28 @@ func main() {
 	router := gin.Default()
 	router.Use(cors.Default())
 
+	token, err := auth.New(config.Token)
+	if err != nil {
+		slog.Error("Error initializing token service", "error", err)
+		os.Exit(1)
+	}
+
 	userRepo := repository.NewUserRepository(db)
 	userService := service.NewUserService(userRepo)
 	userHandler := http.NewUserHandler(userService)
+
+	authService := service.NewAuthService(userRepo, token)
+	authHandler := http.NewAuthHandler(authService)
 
 	roleRepo := repository.NewRoleRepository(db)
 	roleService := service.NewRoleService(roleRepo)
 	roleHandler := http.NewRoleHandler(roleService)
 
-	loginRepo := repository.NewLoginrepository(db)
-	loginServince := service.NewLoginSercive(loginRepo)
-	LoginHandler := http.NewLoginHandler(loginServince)
-	//Setup routes
-
 	router.POST("/role", roleHandler.Role)
 
 	router.POST("/register", userHandler.RegisterUser)
 
-	router.POST("/login", LoginHandler.LoginUser)
+	router.POST("/auth/login", authHandler.Login)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")

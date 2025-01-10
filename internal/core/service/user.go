@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/crypto/bcrypt"
 	"main.go/internal/adapter/storage/postgres/repository"
+	"main.go/internal/core/util"
 )
 
 type UserService struct {
@@ -28,18 +28,12 @@ type RegisterRequest struct {
 	RoleType   string `json:"roletype"`
 }
 
-func HashPassword(password string) (string, error) {
-	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 14)
-	return string(bytes), err
-}
-
-
 func (s *UserService) RegisterUser(ctx context.Context, req RegisterRequest) (map[string]interface{}, error) {
 	// Generate IDs and timestamps
 	userID := uuid.New()
 	profileID := uuid.New()
 	now := time.Now()
-	password, err := HashPassword(req.Password)
+	password, err := util.HashPassword(req.Password)
 	if err != nil {
 		return nil, fmt.Errorf("error hasing password:%w", err)
 	}
