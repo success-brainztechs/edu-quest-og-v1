@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -43,6 +45,39 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	}
 
 	return &user, nil
+}
+
+func (r *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
+	fmt.Println("Executing query:")
+	var phonenumber sql.NullString
+	query, args, err := sq.Select("firstname", "lastname", "phonenumber", "email").
+		From("profile").
+		Where(sq.Eq{"user_id": id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var profile domain.Profile
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profile.FirstName,
+		&profile.LastName,
+		&phonenumber,
+		&profile.Email,
+	)
+
+	if err != nil {
+
+		return nil, err
+	}
+
+	if phonenumber.Valid {
+		profile.PhoneNumber = phonenumber.String
+	}
+
+	return &profile, nil
 }
 
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {

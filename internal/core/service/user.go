@@ -2,12 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"main.go/internal/adapter/storage/postgres/repository"
+
+	"main.go/internal/core/domain"
 	"main.go/internal/core/util"
 )
 
@@ -83,4 +87,27 @@ func (s *UserService) RegisterUser(ctx context.Context, req RegisterRequest) (ma
 		"role_id":     roleID,
 		"created_at":  now,
 	}, nil
+}
+
+func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (map[string]interface{}, error) {
+	// Ensure user payload is not nil
+	if userPayload == nil {
+		return nil, errors.New("invalid authorization payload")
+	}
+
+	// Fetch profile from the repository
+	profile, err := s.Repo.GetUserByID(ctx, userPayload.Userid)
+	if err != nil {
+		return nil, errors.New("failed to fetch user profile")
+	}
+
+	// Prepare and return the profile data as a map
+	result := map[string]interface{}{
+		"firstname": profile.FirstName,
+		"lastname":  profile.LastName,
+		"email":     profile.Email,
+		"phone":     "9866419059",
+	}
+
+	return result, nil
 }

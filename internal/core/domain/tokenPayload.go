@@ -1,9 +1,9 @@
 package domain
 
+import "github.com/google/uuid"
+
 // TokenPayload is an entity that represents the payload of the token
 type TokenPayload struct {
-	firstname string
-	lastname  string
-	email     string
-	Role      UserRole
+	Userid uuid.UUID
+	RoleId uuid.UUID
 }

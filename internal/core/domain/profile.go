@@ -7,8 +7,8 @@ import (
 )
 
 type Profile struct {
-	ID          uuid.UUID
-	FirstName   string
+	ID          uuid.UUID `json:"id"`
+	FirstName   string    `json:"first_name"`
 	MiddleName  string
 	LastName    string
 	PhoneNumber string

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"main.go/internal/core/domain"
 	"main.go/internal/core/service"
 )
 
@@ -34,4 +35,26 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	// Respond with the result
 	ctx.JSON(201, result)
+}
+
+func (h *UserHandler) GetProfile(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+
+	result, err := h.Service.GetProfile(ctx.Request.Context(), userPayload)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, result)
 }

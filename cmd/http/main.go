@@ -7,9 +7,6 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-
 	auth "main.go/internal/adapter/auth/jwt"
 	"main.go/internal/adapter/config"
 	"main.go/internal/adapter/handler/http"
@@ -41,9 +38,6 @@ func main() {
 
 	slog.Info("Successfully connected to the database", "db", config.DB.Connection)
 
-	router := gin.Default()
-	router.Use(cors.Default())
-
 	token, err := auth.New(config.Token)
 	if err != nil {
 		slog.Error("Error initializing token service", "error", err)
@@ -61,11 +55,13 @@ func main() {
 	roleService := service.NewRoleService(roleRepo)
 	roleHandler := http.NewRoleHandler(roleService)
 
-	router.POST("/role", roleHandler.Role)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler)
 
-	router.POST("/register", userHandler.RegisterUser)
+	// router.POST("/role", roleHandler.Role)
 
-	router.POST("/auth/login", authHandler.Login)
+	// router.POST("/register", userHandler.RegisterUser)
+
+	// router.POST("/auth/login", authHandler.Login)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")
