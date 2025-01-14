@@ -3,12 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
 )
@@ -19,6 +16,64 @@ type UserRepository struct {
 
 func NewUserRepository(db *postgres.DB) *UserRepository {
 	return &UserRepository{DB: db}
+}
+
+func (ur *UserRepository) CreateUser(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
+	query, args, err := sq.
+		Insert("\"users\"").
+		Columns("id", "username", "password", "role_id", "created_at", "updated_at").
+		Values(user.User.ID, user.User.UserName, user.User.Password, user.User.RoleId, user.User.CreatedAt, user.User.UpdatedAt).
+		Suffix("RETURNING id, username, password, role_id, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(
+		&user.User.ID,
+		&user.User.UserName,
+		&user.User.Password,
+		&user.User.RoleId,
+		&user.User.CreatedAt,
+		&user.User.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+
+}
+func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
+
+	query, args, err := sq.
+		Insert("profile").
+		Columns("id", "firstname", "middlename", "lastname", "email", "user_id", "created_at", "updated_at").
+		Values(user.Profile.ID, user.Profile.FirstName, user.Profile.MiddleName, user.Profile.LastName, user.Profile.Email, user.User.ID, user.Profile.CreatedAt, user.Profile.UpdatedAt).
+		Suffix("RETURNING id, firstname, middlename, lastname, email, user_id, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(
+		&user.Profile.ID,
+		&user.Profile.FirstName,
+		&user.Profile.MiddleName,
+		&user.Profile.LastName,
+		&user.Profile.Email,
+		&user.Profile.User_ID,
+		&user.Profile.CreatedAt,
+		&user.Profile.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+
 }
 
 func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
@@ -48,7 +103,6 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 }
 
 func (r *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
-	fmt.Println("Executing query:")
 	var phonenumber sql.NullString
 	query, args, err := sq.Select("firstname", "lastname", "phonenumber", "email").
 		From("profile").
@@ -94,34 +148,4 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 	var roleID uuid.UUID
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&roleID)
 	return roleID, err
-}
-
-func (r *UserRepository) InsertUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email, password string, roleID uuid.UUID, createdAt, updatedAt time.Time) error {
-	query, args, err := sq.
-		Insert("\"users\"").
-		Columns("id", "username", "password", "role_id", "created_at", "updated_at").
-		Values(userID, email, password, roleID, createdAt, updatedAt).
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-	if err != nil {
-		return err
-	}
-
-	_, err = tx.Exec(ctx, query, args...)
-	return err
-}
-
-func (r *UserRepository) InsertProfile(ctx context.Context, tx pgx.Tx, profileID uuid.UUID, firstName, middleName, lastName, email string, userID uuid.UUID, createdAt, updatedAt time.Time) error {
-	query, args, err := sq.
-		Insert("profile").
-		Columns("id", "firstname", "middlename", "lastname", "email", "user_id", "created_at", "updated_at").
-		Values(profileID, firstName, middleName, lastName, email, userID, createdAt, updatedAt).
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-	if err != nil {
-		return err
-	}
-
-	_, err = tx.Exec(ctx, query, args...)
-	return err
 }

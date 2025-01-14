@@ -15,3 +15,9 @@ type User struct {
 	UpdatedAt time.Time
 	DeletedAt time.Time
 }
+
+type UserAggregate struct {
+	User     User
+	RoleType string
+	Profile  Profile
+}

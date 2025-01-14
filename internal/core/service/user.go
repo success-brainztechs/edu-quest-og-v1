@@ -8,85 +8,59 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"main.go/internal/adapter/storage/postgres/repository"
 
 	"main.go/internal/core/domain"
+	"main.go/internal/core/port"
 	"main.go/internal/core/util"
 )
 
 type UserService struct {
-	Repo *repository.UserRepository
+	repo port.UserRepository
 }
 
-func NewUserService(repo *repository.UserRepository) *UserService {
-	return &UserService{Repo: repo}
+func NewUserService(repo port.UserRepository) *UserService {
+	return &UserService{repo: repo}
 }
 
-type RegisterRequest struct {
-	FirstName  string `json:"firstname" binding:"required"`
-	LastName   string `json:"lastname" binding:"required"`
-	MiddleName string `json:"middlename"`
-	Email      string `json:"email" binding:"required,email"`
-	Password   string `json:"password" binding:"required,min=8"`
-	RoleType   string `json:"roletype"`
-}
-
-func (s *UserService) RegisterUser(ctx context.Context, req RegisterRequest) (map[string]interface{}, error) {
+func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
 	// Generate IDs and timestamps
-	userID := uuid.New()
-	profileID := uuid.New()
+	user.User.ID = uuid.New()
+
 	now := time.Now()
-	password, err := util.HashPassword(req.Password)
+
+	user.User.CreatedAt = now
+	user.User.UpdatedAt = now
+
+	user.Profile.ID = uuid.New()
+
+	password, err := util.HashPassword(user.User.Password)
 	if err != nil {
 		return nil, fmt.Errorf("error hasing password:%w", err)
 	}
+	user.User.Password = password
 
 	// Fetch role ID
-	roleID, err := s.Repo.GetRoleIDByRoleType(ctx, req.RoleType)
+	roleID, err := s.repo.GetRoleIDByRoleType(ctx, user.RoleType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch role ID: %w", err)
 	}
 
-	// Start a transaction directly on the pool
-	tx, err := s.Repo.DB.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to start transaction: %w", err)
-	}
-	defer func() {
-		if p := recover(); p != nil {
-			tx.Rollback(ctx)
-			panic(p)
-		} else if err != nil {
-			tx.Rollback(ctx)
-		} else {
-			tx.Commit(ctx)
-		}
-	}()
+	user.User.RoleId = roleID
 
 	// Insert user
-	err = s.Repo.InsertUser(ctx, tx, userID, req.Email, password, roleID, now, now)
+	user, err = s.repo.CreateUser(ctx, user)
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert user: %w", err)
 	}
 
 	// Insert profile
-	err = s.Repo.InsertProfile(ctx, tx, profileID, req.FirstName, req.MiddleName, req.LastName, req.Email, userID, now, now)
+	user, err = s.repo.CreateProfile(ctx, user)
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert profile: %w", err)
 	}
+	return user, nil
 
-	// Return the response
-	return map[string]interface{}{
-		"user_id":     userID,
-		"profile_id":  profileID,
-		"first_name":  req.FirstName,
-		"middle_name": req.MiddleName,
-		"last_name":   req.LastName,
-		"email":       req.Email,
-		"role_id":     roleID,
-		"created_at":  now,
-	}, nil
 }
 
 func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (map[string]interface{}, error) {
@@ -96,7 +70,7 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 	}
 
 	// Fetch profile from the repository
-	profile, err := s.Repo.GetUserByID(ctx, userPayload.Userid)
+	profile, err := s.repo.GetUserByID(ctx, userPayload.Userid)
 	if err != nil {
 		return nil, errors.New("failed to fetch user profile")
 	}

@@ -6,11 +6,12 @@ import (
 	"main.go/internal/core/domain"
 )
 
+//go:generate mockgen -source=auth.go -destination=mock/auth.go -package=mock
 type TokenService interface {
 	// CreateToken creates a new token for a given user
 	CreateToken(user *domain.User) (string, error)
 
-	VerifyToken(token string) (*domain.TokenPayload,error)
+	VerifyToken(token string) (*domain.TokenPayload, error)
 }
 
 type AuthService interface {

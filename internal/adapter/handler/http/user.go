@@ -6,19 +6,30 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"main.go/internal/core/domain"
-	"main.go/internal/core/service"
+	"main.go/internal/core/port"
 )
 
 type UserHandler struct {
-	Service *service.UserService
+	svc port.UserService
 }
 
-func NewUserHandler(service *service.UserService) *UserHandler {
-	return &UserHandler{Service: service}
+func NewUserHandler(service port.UserService) *UserHandler {
+	return &UserHandler{
+		svc: service,
+	}
+}
+
+type RegisterRequest struct {
+	FirstName  string `json:"firstname" binding:"required"`
+	LastName   string `json:"lastname" binding:"required"`
+	MiddleName string `json:"middlename"`
+	Email      string `json:"email" binding:"required,email"`
+	Password   string `json:"password" binding:"required,min=8"`
+	RoleType   string `json:"roletype"`
 }
 
 func (h *UserHandler) RegisterUser(ctx *gin.Context) {
-	var req service.RegisterRequest
+	var req RegisterRequest
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -26,15 +37,31 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 		return
 	}
 
+	user := domain.User{
+		UserName: req.Email,
+		Password: req.Password,
+	}
+	userAggregate := domain.UserAggregate{
+		User:     user,
+		RoleType: req.RoleType,
+		Profile: domain.Profile{
+			FirstName:  req.FirstName,
+			MiddleName: req.LastName,
+			LastName:   req.LastName,
+			Email:      req.Email,
+		},
+	}
+
 	// Call the service layer
-	result, err := h.Service.RegisterUser(ctx.Request.Context(), req)
+	_, err := h.svc.Register(ctx, &userAggregate)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	rsp := newUserResponse(&userAggregate)
 
 	// Respond with the result
-	ctx.JSON(201, result)
+	ctx.JSON(201, rsp)
 }
 
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
@@ -50,7 +77,7 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		return
 	}
 
-	result, err := h.Service.GetProfile(ctx.Request.Context(), userPayload)
+	result, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
