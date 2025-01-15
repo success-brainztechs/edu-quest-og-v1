@@ -29,3 +29,19 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 		CreatedAt:  user.User.CreatedAt,
 	}
 }
+
+type profileResponse struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+}
+
+func getDetailsResponse(profile *domain.Profile) profileResponse {
+	return profileResponse{
+		FirstName: profile.FirstName,
+		LastName:  profile.LastName,
+		Email:     profile.Email,
+		Phone:     "9866419059",
+	}
+}

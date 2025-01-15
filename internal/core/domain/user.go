@@ -19,5 +19,5 @@ type User struct {
 type UserAggregate struct {
 	User     User
 	RoleType string
-	Profile  Profile
+	Profile  *Profile
 }

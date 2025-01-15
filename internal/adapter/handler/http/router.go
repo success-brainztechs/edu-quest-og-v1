@@ -30,7 +30,7 @@ func NewRouter(
 		authUser := router.Group("/users").Use(authMiddleware(token))
 
 		{
-			authUser.POST("/role", roleHandler.Role)
+			authUser.POST("/role", roleHandler.CreateRole)
 			authUser.GET("/me", userHandler.GetProfile)
 		}
 

@@ -2,12 +2,11 @@ package repository
 
 import (
 	"context"
-	"time"
 
 	"github.com/Masterminds/squirrel"
-	"github.com/google/uuid"
 
 	"main.go/internal/adapter/storage/postgres"
+	"main.go/internal/core/domain"
 )
 
 type RoleRepository struct {
@@ -18,19 +17,25 @@ func NewRoleRepository(db *postgres.DB) *RoleRepository {
 	return &RoleRepository{DB: db}
 }
 
-func (r *RoleRepository) CreateRole(ctx context.Context, roleID uuid.UUID, roleType string, createdAt, updatedAt time.Time) error {
+func (r *RoleRepository) Role(ctx context.Context, role *domain.Role) (*domain.Role, error) {
 	// Use squirrel to build the query
 	query, args, err := squirrel.
 		Insert("role").
 		Columns("id", "role_type", "created_at", "updated_at").
-		Values(roleID, roleType, createdAt, updatedAt).
+		Values(role.ID, role.RoleType, role.CreatedAt, role.UpdatedAt).
+		Suffix("Returning id,role_type,created_at,updated_at").
 		PlaceholderFormat(squirrel.Dollar).
 		ToSql()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Execute the query
-	_, err = r.DB.Exec(ctx, query, args...)
-	return err
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&role.ID,
+		&role.RoleType,
+		&role.CreatedAt,
+		&role.UpdatedAt,
+	)
+	return role, err
 }

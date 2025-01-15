@@ -51,19 +51,19 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	user, err = s.repo.CreateUser(ctx, user)
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to insert user: %w", err)
+		return nil, errors.New("error creating User")
 	}
 
 	// Insert profile
 	user, err = s.repo.CreateProfile(ctx, user)
 	if err != nil {
-		return nil, fmt.Errorf("failed to insert profile: %w", err)
+		return nil, errors.New("error Creating Profile")
 	}
 	return user, nil
 
 }
 
-func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (map[string]interface{}, error) {
+func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, error) {
 	// Ensure user payload is not nil
 	if userPayload == nil {
 		return nil, errors.New("invalid authorization payload")
@@ -75,13 +75,6 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 		return nil, errors.New("failed to fetch user profile")
 	}
 
-	// Prepare and return the profile data as a map
-	result := map[string]interface{}{
-		"firstname": profile.FirstName,
-		"lastname":  profile.LastName,
-		"email":     profile.Email,
-		"phone":     "9866419059",
-	}
+	return profile, nil
 
-	return result, nil
 }

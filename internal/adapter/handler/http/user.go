@@ -44,9 +44,9 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	userAggregate := domain.UserAggregate{
 		User:     user,
 		RoleType: req.RoleType,
-		Profile: domain.Profile{
+		Profile: &domain.Profile{
 			FirstName:  req.FirstName,
-			MiddleName: req.LastName,
+			MiddleName: req.MiddleName,
 			LastName:   req.LastName,
 			Email:      req.Email,
 		},
@@ -65,6 +65,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 }
 
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -77,11 +78,13 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		return
 	}
 
-	result, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
+	profile, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, result)
+	rsp := getDetailsResponse(profile)
+
+	ctx.JSON(http.StatusOK, rsp)
 }

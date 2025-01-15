@@ -4,18 +4,17 @@ import (
 	"context"
 	"errors"
 
-	"main.go/internal/adapter/storage/postgres/repository"
 	"main.go/internal/core/domain"
 	"main.go/internal/core/port"
 	"main.go/internal/core/util"
 )
 
 type AuthService struct {
-	Repo *repository.UserRepository
+	Repo port.UserRepository
 	ts   port.TokenService
 }
 
-func NewAuthService(repo *repository.UserRepository, ts port.TokenService) *AuthService {
+func NewAuthService(repo port.UserRepository, ts port.TokenService) *AuthService {
 	return &AuthService{
 		repo,
 		ts,

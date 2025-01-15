@@ -2,49 +2,43 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 
-	"main.go/internal/adapter/storage/postgres/repository"
 	"main.go/internal/core/domain"
+	"main.go/internal/core/port"
 )
 
 /* pattern for role service is take a reference of the repository*/
 type RoleService struct {
-	Repo *repository.RoleRepository //role service takes a roleRepository as the reference
+	Repo port.RoleRepository //role service takes a roleRepository as the reference
 }
 
-func NewRoleService(repo *repository.RoleRepository) *RoleService { //cosntructor call which take a repository as a
+func NewRoleService(repo port.RoleRepository) *RoleService { //cosntructor call which take a repository as a
 	return &RoleService{Repo: repo} // parameter and return a service in this case  role service
 }
 
-func (s *RoleService) CreateRole(ctx context.Context, roleReq string) (uuid.UUID, error) { //a service which creates role and validate the role type
+func (s *RoleService) CreateRole(ctx context.Context, role *domain.Role) (*domain.Role, error) { //a service which creates role and validate the role type
 	// Validate the role type
-	if err := s.ValidateRole(roleReq); err != nil {
-		return uuid.Nil, err
+	if err := isValidRole(role.RoleType); err != true {
+		return nil, errors.New("role type incorrect")
 	}
 
 	// Generate a new role ID and timestamps
-	roleID := uuid.New()
-	now := time.Now()
 
-	// Delegate to repository
-	err := s.Repo.CreateRole(ctx, roleID, roleReq, now, now)
-	return roleID, err
+	role.ID = uuid.New()
+	role.CreatedAt = time.Now()
+	role.UpdatedAt = time.Now()
+
+	_, err := s.Repo.Role(ctx, role)
+	return role, err
 }
 
-func (s *RoleService) ValidateRole(roleName string) error {
-	validRoles := map[string]bool{
-		string(domain.ROLE_ADMIN):      true,
-		string(domain.ROLE_INSTRUCTOR): true,
-		string(domain.ROLE_STUDENT):    true,
+func isValidRole(roleName string) bool {
+	if roleName == "ROLE_ADMIN" || roleName == "ROLE_INSTRUCTOR" || roleName == "ROLE_STUDENT" {
+		return true
 	}
-
-	if !validRoles[roleName] {
-		return fmt.Errorf("invalid role type: %s", roleName)
-	}
-
-	return nil
+	return false
 }
