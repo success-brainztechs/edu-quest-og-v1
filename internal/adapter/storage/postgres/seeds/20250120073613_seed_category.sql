@@ -1,0 +1,10 @@
+-- +goose Up
+-- +goose StatementBegin
+INSERT INTO course_category (id, "name", "created_at", "updated_at", "deleted_at")
+VALUES (gen_random_uuid(), 'Technology', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL);
+-- +goose StatementEnd
+
+-- +goose Down
+-- +goose StatementBegin
+DELETE FROM course_category WHERE "name" = 'Technology';
+-- +goose StatementEnd

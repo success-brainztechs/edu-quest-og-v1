@@ -3,9 +3,12 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
 )
@@ -101,10 +104,11 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 
 	return &user, nil
 }
-
-func (r *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
+func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
 	var phonenumber sql.NullString
-	query, args, err := sq.Select("firstname", "lastname", "phonenumber", "email").
+	query, args, err := sq.Select(
+		"id", "firstname", "middlename", "lastname", "phonenumber",
+		"email", "user_id").
 		From("profile").
 		Where(sq.Eq{"user_id": id}).
 		PlaceholderFormat(sq.Dollar).
@@ -116,19 +120,25 @@ func (r *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*domain
 	var profile domain.Profile
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
-		&profile.FirstName,
-		&profile.LastName,
-		&phonenumber,
-		&profile.Email,
+		&profile.ID,         // UUID
+		&profile.FirstName,  // String
+		&profile.MiddleName, // String
+		&profile.LastName,   // String
+		&phonenumber,        // sql.NullString for nullable field
+		&profile.Email,      // String
+
+		&profile.User_ID, // UUID
 	)
 
 	if err != nil {
-
 		return nil, err
 	}
 
+	// Handle nullable fields
 	if phonenumber.Valid {
 		profile.PhoneNumber = phonenumber.String
+	} else {
+		profile.PhoneNumber = ""
 	}
 
 	return &profile, nil
@@ -148,4 +158,44 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 	var roleID uuid.UUID
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&roleID)
 	return roleID, err
+}
+func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+
+	firstName := nullString(profile.FirstName)
+	lastName := nullString(profile.LastName)
+	phoneNumber := nullString(profile.PhoneNumber)
+
+	query, args, err := r.DB.QueryBuilder.Update("profile").
+		Set("firstname", sq.Expr("COALESCE(?, firstname)", firstName)).
+		Set("lastname", sq.Expr("COALESCE(?, lastname)", lastName)).
+		Set("phonenumber", sq.Expr("COALESCE(?, phonenumber)", phoneNumber)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": profile.ID}).
+		Suffix("RETURNING id, firstname, lastname, phonenumber, updated_at").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	row := r.DB.QueryRow(ctx, query, args...)
+	if err := row.Scan(
+		&profile.ID,
+		&profile.FirstName,
+		&profile.LastName,
+		&profile.PhoneNumber,
+		&profile.UpdatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("profile not found; update failed")
+		}
+
+		if r.DB.ErrorCode(err) == "23505" {
+			return nil, errors.New("conflict with existing unique data")
+		}
+
+		return nil, fmt.Errorf("database execution error: %w", err)
+	}
+
+	return profile, nil
 }
