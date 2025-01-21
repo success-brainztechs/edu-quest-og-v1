@@ -1,0 +1,18 @@
+package port
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"main.go/internal/core/domain"
+)
+
+//go:generate mockgen -source=course.go -destination=mock/course.go -package=mock
+type CourseRepository interface {
+	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
+
+	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+}
+type CouseService interface {
+	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+}

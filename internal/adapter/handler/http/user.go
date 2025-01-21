@@ -2,6 +2,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -61,7 +62,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	rsp := newUserResponse(&userAggregate)
 
 	// Respond with the result
-	ctx.JSON(201, rsp)
+	ctx.JSON(200, rsp)
 }
 
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
@@ -87,4 +88,49 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 	rsp := getDetailsResponse(profile)
 
 	ctx.JSON(http.StatusOK, rsp)
+}
+
+type updateUserRequest struct {
+	FirstName   string `json:"firstname"`
+	LastName    string `json:"lastname"`
+	Phonenumber string `json:"phonenumber"`
+}
+
+func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
+	var req updateUserRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+
+	p1 := domain.Profile{
+		FirstName:   req.FirstName,
+		LastName:    req.LastName,
+		PhoneNumber: req.Phonenumber,
+		User_ID:     userPayload.Userid,
+	}
+
+	p2, e2 := h.svc.UpdateProfile(ctx, &p1)
+	if e2 != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("error in updating: %v", e2)})
+		return
+	}
+
+	rsp := getDetailsResponse(p2)
+
+	ctx.JSON(http.StatusOK, rsp)
+
 }

@@ -28,7 +28,7 @@ func (as *AuthService) Login(ctx context.Context, email, password string) (strin
 	user, err := as.Repo.GetUserByUserName(ctx, email)
 
 	if err != nil {
-		return "", err
+		return "", errors.New("user not found")
 	}
 
 	err = util.CheckPasswordHash(password, user.Password)

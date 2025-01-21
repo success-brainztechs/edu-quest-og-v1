@@ -66,6 +66,21 @@ func (mr *MockUserRepositoryMockRecorder) CreateUser(ctx, user interface{}) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUser", reflect.TypeOf((*MockUserRepository)(nil).CreateUser), ctx, user)
 }
 
+// GetProfileByUserID mocks base method.
+func (m *MockUserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProfileByUserID", ctx, id)
+	ret0, _ := ret[0].(*domain.Profile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProfileByUserID indicates an expected call of GetProfileByUserID.
+func (mr *MockUserRepositoryMockRecorder) GetProfileByUserID(ctx, id interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProfileByUserID", reflect.TypeOf((*MockUserRepository)(nil).GetProfileByUserID), ctx, id)
+}
+
 // GetRoleIDByRoleType mocks base method.
 func (m *MockUserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -81,21 +96,6 @@ func (mr *MockUserRepositoryMockRecorder) GetRoleIDByRoleType(ctx, roleType inte
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRoleIDByRoleType", reflect.TypeOf((*MockUserRepository)(nil).GetRoleIDByRoleType), ctx, roleType)
 }
 
-// GetUserByID mocks base method.
-func (m *MockUserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetUserByID", ctx, id)
-	ret0, _ := ret[0].(*domain.Profile)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetUserByID indicates an expected call of GetUserByID.
-func (mr *MockUserRepositoryMockRecorder) GetUserByID(ctx, id interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUserByID", reflect.TypeOf((*MockUserRepository)(nil).GetUserByID), ctx, id)
-}
-
 // GetUserByUserName mocks base method.
 func (m *MockUserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
 	m.ctrl.T.Helper()
@@ -109,6 +109,21 @@ func (m *MockUserRepository) GetUserByUserName(ctx context.Context, email string
 func (mr *MockUserRepositoryMockRecorder) GetUserByUserName(ctx, email interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetUserByUserName", reflect.TypeOf((*MockUserRepository)(nil).GetUserByUserName), ctx, email)
+}
+
+// Update mocks base method.
+func (m *MockUserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Update", ctx, profile)
+	ret0, _ := ret[0].(*domain.Profile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Update indicates an expected call of Update.
+func (mr *MockUserRepositoryMockRecorder) Update(ctx, profile interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockUserRepository)(nil).Update), ctx, profile)
 }
 
 // MockUserService is a mock of UserService interface.
@@ -162,4 +177,19 @@ func (m *MockUserService) Register(ctx context.Context, user *domain.UserAggrega
 func (mr *MockUserServiceMockRecorder) Register(ctx, user interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Register", reflect.TypeOf((*MockUserService)(nil).Register), ctx, user)
+}
+
+// UpdateProfile mocks base method.
+func (m *MockUserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateProfile", ctx, profile)
+	ret0, _ := ret[0].(*domain.Profile)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateProfile indicates an expected call of UpdateProfile.
+func (mr *MockUserServiceMockRecorder) UpdateProfile(ctx, profile interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateProfile", reflect.TypeOf((*MockUserService)(nil).UpdateProfile), ctx, profile)
 }

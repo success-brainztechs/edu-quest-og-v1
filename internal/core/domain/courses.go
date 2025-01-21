@@ -9,12 +9,17 @@ import (
 type Courses struct {
 	ID                uuid.UUID
 	CourseTitle       string
-	CategoryId        uint
+	Category          uuid.UUID
 	CourseLevel       string
 	CourseDescription string
 	CoverImage        string
-	CreatedBy         uint
+	CreatedBy         uuid.UUID
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	DeletedAt         time.Time
+}
+type CourseAggegate struct {
+	Courses Courses
+
+	CourseCategory *CourseCategory
 }

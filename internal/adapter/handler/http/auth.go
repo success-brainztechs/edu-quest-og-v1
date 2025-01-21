@@ -32,7 +32,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 
 	token, err := ah.Service.Login(ctx, request.Email, request.Password)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error:": err.Error()})
+		ctx.JSON(500, gin.H{"error:": err.Error()})
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{ //if everything is ok we respond this for the request

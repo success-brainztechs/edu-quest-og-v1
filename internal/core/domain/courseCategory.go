@@ -7,9 +7,9 @@ import (
 )
 
 type CourseCategory struct {
-	ID           uuid.UUID
-	categoryName string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    time.Time
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt time.Time
 }

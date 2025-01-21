@@ -70,11 +70,51 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 	}
 
 	// Fetch profile from the repository
-	profile, err := s.repo.GetUserByID(ctx, userPayload.Userid)
+	profile, err := s.repo.GetProfileByUserID(ctx, userPayload.Userid)
 	if err != nil {
-		return nil, errors.New("failed to fetch user profile")
+		return nil, err
 	}
 
 	return profile, nil
 
+}
+func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+	// Fetch the existing user from the database
+	existingProfile, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
+	if err != nil {
+		if errors.Is(err, domain.ErrDataNotFound) {
+			return nil, err
+		}
+		return nil, err
+	}
+
+	// Check if there's any actual data to update
+	emptyData := profile.FirstName == "" &&
+		profile.LastName == "" &&
+		profile.Email == "" &&
+		profile.PhoneNumber == ""
+
+	if emptyData {
+		return nil, err
+	}
+
+	// Check if the provided data matches the existing data
+	sameData := profile.FirstName == existingProfile.FirstName &&
+		profile.LastName == existingProfile.LastName &&
+		profile.Email == existingProfile.Email &&
+		profile.PhoneNumber == existingProfile.PhoneNumber
+
+	if sameData {
+		return nil, err
+	}
+
+	profile.ID = existingProfile.ID
+
+	// Update the user's profile in the database
+	updatedProfile, err := s.repo.Update(ctx, profile)
+	if err != nil {
+		return nil, err
+	}
+
+	return updatedProfile, nil
 }

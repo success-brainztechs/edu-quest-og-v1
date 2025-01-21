@@ -55,7 +55,11 @@ func main() {
 	roleService := service.NewRoleService(roleRepo)
 	roleHandler := http.NewRoleHandler(roleService)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler)
+	courseRepo := repository.NewCourseRepository(db)
+	courseService := service.NewCourseService(courseRepo)
+	courseHandler := http.NewCourseHandler(courseService)
+
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHandler)
 
 	// router.POST("/role", roleHandler.Role)
 
