@@ -13,6 +13,6 @@ type CourseRepository interface {
 
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 }
-type CouseService interface {
+type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 }

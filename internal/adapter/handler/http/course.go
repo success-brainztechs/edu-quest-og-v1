@@ -4,29 +4,27 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"main.go/internal/core/domain"
 	"main.go/internal/core/port"
 )
 
 type CourseHandler struct {
-	svc port.CouseService
+	svc port.CourseService
 }
 
-func NewCourseHandler(service port.CouseService) *CourseHandler {
+func NewCourseHandler(service port.CourseService) *CourseHandler {
 	return &CourseHandler{svc: service}
 }
 
 type NewCourseRequest struct {
-	Title       string    `json:"title"`
-	Category    string    `json:"category"`
-	Level       string    `json:"level"`
-	Description string    `json:"description"`
-	ImageUrt    string    `json:"image_url"`
-	CreatedBy   uuid.UUID `json:"user_id"`
+	Title       string `json:"title"`
+	Category    string `json:"category"`
+	Level       string `json:"level"`
+	Description string `json:"description"`
+	ImageUrt    string `json:"image_url"`
 }
 
-func (h *CourseHandler) RegisterCourse(ctx *gin.Context) {
+func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 
 	var req NewCourseRequest
 
@@ -35,12 +33,14 @@ func (h *CourseHandler) RegisterCourse(ctx *gin.Context) {
 			"error": err.Error()})
 
 	}
+	token := authorizationPayloadKey
+	payload := getAuthPayload(ctx, token)
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
 		CourseLevel:       req.Level,
 		CoverImage:        req.ImageUrt,
-		CreatedBy:         req.CreatedBy,
+		CreatedBy:         payload.Userid,
 	}
 
 	courseCategory := domain.CourseCategory{
@@ -50,14 +50,16 @@ func (h *CourseHandler) RegisterCourse(ctx *gin.Context) {
 		Courses:        Course,
 		CourseCategory: &courseCategory,
 	}
+
 	_, err := h.svc.RegisterCourse(ctx, &courseAggregate)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+
 	ctx.JSON(200, gin.H{
 		"user_id": courseAggregate.Courses.ID,
-		"Message": "COurse Created Successfully",
+		"Message": "Course Created Successfully",
 	})
 
 }

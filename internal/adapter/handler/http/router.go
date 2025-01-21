@@ -27,7 +27,6 @@ func NewRouter(
 	{
 		v1.POST("/login", authHandler.Login)
 		v1.POST("/register", userHandler.RegisterUser)
-		v1.POST("/registerCourse", courseHandler.RegisterCourse)
 
 		authUser := router.Group("/users").Use(authMiddleware(token))
 
@@ -35,6 +34,14 @@ func NewRouter(
 			authUser.POST("/role", roleHandler.CreateRole)
 			authUser.GET("/me", userHandler.GetProfile)
 			authUser.PUT("/update", userHandler.UpdateProfile)
+		}
+
+		authCourse := router.Group("/courses").Use(authMiddleware(token))
+
+		{
+			authCourse.POST("/", courseHandler.CreateCourse)
+			//authCourse.GET("/:id/chapters", courseHandler.CreateChapter)
+			//authCourse.PUT("/:id/chapters/:chapter_id/lessons", courseHandler.CreateLesson)
 		}
 
 	}
