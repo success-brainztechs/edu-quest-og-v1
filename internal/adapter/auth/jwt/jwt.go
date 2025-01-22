@@ -38,8 +38,9 @@ func New(config *config.Token) (port.TokenService, error) {
 func (jt *JWTToken) CreateToken(user *domain.User) (string, error) {
 
 	claims := jwt.MapClaims{
-		"userId": user.ID,
-		"role":   user.RoleId,
+		"userId":    user.ID,
+		"roleId":    user.RoleId,
+		"role_type": user.Role.RoleType,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -74,15 +75,20 @@ func (jt *JWTToken) VerifyToken(tokenString string) (*domain.TokenPayload, error
 			return nil, errors.New("invalid user ID in token")
 		}
 
-		roleID, ok := claims["role"].(string)
+		roleID, ok := claims["roleId"].(string)
+		if !ok {
+			return nil, errors.New("invalid role in token")
+		}
+		roletype, ok := claims["role_type"].(string)
 		if !ok {
 			return nil, errors.New("invalid role in token")
 		}
 
 		// Populate the payload with extracted values
 		payload = domain.TokenPayload{
-			Userid: uuid.MustParse(userID),
-			RoleId: uuid.MustParse(roleID),
+			UserId:   uuid.MustParse(userID),
+			RoleId:   uuid.MustParse(roleID),
+			RoleName: roletype,
 		}
 		return &payload, nil
 	}

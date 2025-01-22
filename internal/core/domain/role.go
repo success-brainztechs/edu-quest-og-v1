@@ -6,6 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
+type UserRole string
+
 type Role struct {
 	ID        uuid.UUID
 	RoleType  string

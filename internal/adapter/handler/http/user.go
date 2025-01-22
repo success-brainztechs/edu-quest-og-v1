@@ -120,7 +120,7 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		FirstName:   req.FirstName,
 		LastName:    req.LastName,
 		PhoneNumber: req.Phonenumber,
-		User_ID:     userPayload.Userid,
+		User_ID:     userPayload.UserId,
 	}
 
 	p2, e2 := h.svc.UpdateProfile(ctx, &p1)

@@ -79,3 +79,21 @@ func authMiddleware(token port.TokenService) gin.HandlerFunc {
 
 	}
 }
+
+func instructorMiddleware() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		payload := getAuthPayload(ctx, authorizationPayloadKey)
+
+		isInstructor := payload.RoleName == "ROLE_INSTRUCTOR"
+
+		if !isInstructor {
+
+			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"message": "Authorization Error -> You must be a an instructor to create a course",
+			})
+			return
+		}
+
+		ctx.Next()
+	}
+}

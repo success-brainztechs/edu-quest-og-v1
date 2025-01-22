@@ -40,7 +40,7 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 		CourseDescription: req.Description,
 		CourseLevel:       req.Level,
 		CoverImage:        req.ImageUrt,
-		CreatedBy:         payload.Userid,
+		CreatedBy:         payload.UserId,
 	}
 
 	courseCategory := domain.CourseCategory{
@@ -58,8 +58,8 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	}
 
 	ctx.JSON(200, gin.H{
-		"user_id": courseAggregate.Courses.ID,
-		"Message": "Course Created Successfully",
+		"course_id": courseAggregate.Courses.ID,
+		"message":   "Course Created Successfully",
 	})
 
 }

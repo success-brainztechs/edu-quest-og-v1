@@ -81,9 +81,10 @@ func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAg
 
 func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
 	query, args, err := sq.
-		Select("id", "username", "password", "role_id").
+		Select("users.id", "users.username", "users.password", "users.role_id", "role.role_type").
 		From("users").
-		Where(sq.Eq{"username": email}).
+		Join("role ON users.role_id = role.id").
+		Where(sq.Eq{"users.username": email}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -91,11 +92,13 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	}
 
 	var user domain.User
+	user.Role = &domain.Role{}
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&user.ID,
 		&user.UserName,
 		&user.Password,
 		&user.RoleId,
+		&user.Role.RoleType,
 	)
 
 	if err != nil {

@@ -36,7 +36,7 @@ func NewRouter(
 			authUser.PUT("/update", userHandler.UpdateProfile)
 		}
 
-		authCourse := router.Group("/courses").Use(authMiddleware(token))
+		authCourse := router.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 
 		{
 			authCourse.POST("/", courseHandler.CreateCourse)

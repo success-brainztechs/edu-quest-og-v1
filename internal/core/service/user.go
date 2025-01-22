@@ -70,7 +70,7 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 	}
 
 	// Fetch profile from the repository
-	profile, err := s.repo.GetProfileByUserID(ctx, userPayload.Userid)
+	profile, err := s.repo.GetProfileByUserID(ctx, userPayload.UserId)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ type User struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt time.Time
+	Role      *Role
 }
 
 type UserAggregate struct {
