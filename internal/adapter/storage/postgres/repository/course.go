@@ -64,3 +64,18 @@ func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, cou
 	return categoryId, err
 
 }
+func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("id").
+		From("courses").
+		Where(sq.Eq{"id": courseId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	var course_id uuid.UUID
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&course_id)
+	return course_id, err
+}

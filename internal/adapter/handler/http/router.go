@@ -18,6 +18,7 @@ func NewRouter(
 	roleHandler RoleHandler,
 	authHandler AuthHandler,
 	courseHandler CourseHandler,
+	chapterHandler ChapterHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -39,8 +40,8 @@ func NewRouter(
 		authCourse := router.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 
 		{
-			authCourse.POST("/", courseHandler.CreateCourse)
-			//authCourse.GET("/:id/chapters", courseHandler.CreateChapter)
+			authCourse.POST("", courseHandler.CreateCourse)
+			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
 			//authCourse.PUT("/:id/chapters/:chapter_id/lessons", courseHandler.CreateLesson)
 		}
 

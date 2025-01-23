@@ -9,6 +9,8 @@ import (
 
 //go:generate mockgen -source=course.go -destination=mock/course.go -package=mock
 type CourseRepository interface {
+	GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error)
+
 	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
 
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
