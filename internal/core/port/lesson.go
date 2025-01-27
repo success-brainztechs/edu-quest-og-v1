@@ -1,9 +1,17 @@
 package port
 
-// type LessonRepository interface {
+import (
+	"context"
 
-// 	CreateLesson(ctx context.Context, course *domain.CourseAggegate) (*domain.Lessons, error)
-// }
-// type CourseService interface {
-// 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
-// }
+	"github.com/google/uuid"
+	"main.go/internal/core/domain"
+)
+
+type LessonRepository interface {
+	CreateLesson(ctx context.Context, lessons *domain.LessonAggregate) (*domain.LessonAggregate, error)
+	GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)
+}
+
+type LessonService interface {
+	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
+}

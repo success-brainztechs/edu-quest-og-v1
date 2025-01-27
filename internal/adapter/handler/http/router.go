@@ -19,6 +19,7 @@ func NewRouter(
 	authHandler AuthHandler,
 	courseHandler CourseHandler,
 	chapterHandler ChapterHandler,
+	lessonHandler LessonHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -42,7 +43,7 @@ func NewRouter(
 		{
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
-			//authCourse.PUT("/:id/chapters/:chapter_id/lessons", courseHandler.CreateLesson)
+			authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
 		}
 
 	}

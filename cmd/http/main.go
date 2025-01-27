@@ -63,13 +63,11 @@ func main() {
 	chapterService := service.NewChapterService(chapterRepo, courseRepo)
 	chapterHandler := http.NewChapterHandler(chapterService)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler)
+	LessonRepo := repository.NewLessonRepository(db)
+	LessonService := service.NewLessonService(LessonRepo)
+	LessonHandler := http.NewLessonHandler(LessonService)
 
-	// router.POST("/role", roleHandler.Role)
-
-	// router.POST("/register", userHandler.RegisterUser)
-
-	// router.POST("/auth/login", authHandler.Login)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")
