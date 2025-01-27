@@ -3,13 +3,18 @@ package port
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"main.go/internal/core/domain"
 )
 
 type ChaptersRepository interface {
 	NewChapter(ctx context.Context, course *domain.Chapters) (*domain.Chapters, error)
+	GetChapterByID(ctx context.Context, chid uuid.UUID) (*domain.Chapters, error)
+	UpdateChapter(ctx context.Context, chapter *domain.Chapters) (*domain.Chapters, error)
+	GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)
 }
 
 type ChapterService interface {
 	CreateChapter(ctx context.Context, course *domain.Chapters) (*domain.Chapters, error)
+	UpdateChapters(ctx context.Context, chapter *domain.Chapters, userID uuid.UUID) (*domain.Chapters, error)
 }

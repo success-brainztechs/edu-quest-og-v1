@@ -43,6 +43,7 @@ func NewRouter(
 		{
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
+			authCourse.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
 			authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
 		}
 

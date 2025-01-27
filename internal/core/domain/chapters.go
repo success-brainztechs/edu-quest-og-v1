@@ -7,14 +7,15 @@ import (
 )
 
 type Chapters struct {
-	ID         uuid.UUID
-	CourseID   uuid.UUID
-	Title      string
-	Descrption string
-	Order      int
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	DeletedAt  time.Time
+	ID          uuid.UUID
+	CourseID    uuid.UUID
+	Title       string
+	Description string
+	Order       int
+	Status      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   time.Time
 }
 
 func NewChapter(
@@ -23,11 +24,11 @@ func NewChapter(
 	order int,
 ) *Chapters {
 	return &Chapters{
-		ID:         uuid.New(),
-		Title:      title,
-		Descrption: descrption,
-		Order:      order,
-		CreatedAt:  time.Now(),
-		UpdatedAt:  time.Now(),
+		ID:          uuid.New(),
+		Title:       title,
+		Description: descrption,
+		Order:       order,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
 	}
 }

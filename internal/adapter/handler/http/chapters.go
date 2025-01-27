@@ -44,10 +44,10 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 	}
 
 	chapter := &domain.Chapters{
-		Title:      req.Title,
-		Descrption: req.Description,
-		Order:      req.Order,
-		CourseID:   parsedID,
+		Title:       req.Title,
+		Description: req.Description,
+		Order:       req.Order,
+		CourseID:    parsedID,
 	}
 
 	newChapter, err := h.svc.CreateChapter(ctx, chapter)
@@ -58,6 +58,57 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 	ctx.JSON(200, gin.H{
 		"chapter_id": newChapter.ID,
 		"message":    "Chapter Created Successfully",
+	})
+
+}
+
+type UpdateChapterRequest struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
+	var req UpdateChapterRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error()})
+		return
+	}
+	cid := ctx.Param("chapter_id")
+	parsedID, err := uuid.Parse(cid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+
+	chapter := &domain.Chapters{
+		Title:       req.Title,
+		Description: req.Description,
+		ID:          parsedID,
+	}
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		return
+	}
+
+	userID := tokenPayload.UserId
+
+	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, userID)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
+		return
+	}
+	ctx.JSON(200, gin.H{
+		"chapter_id": updatedChapter.ID,
+		"message":    "Update Successfully",
 	})
 
 }
