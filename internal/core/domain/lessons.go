@@ -19,8 +19,8 @@ type Lessons struct {
 }
 
 type LessonAggregate struct {
-	Lesson Lessons
-	Video  *Video
-	Pdf    *Pdf
-	Quiz   *Quiz
+	Lessons
+	Video *Video
+	Pdf   *Pdf
+	Quiz  *Quiz
 }

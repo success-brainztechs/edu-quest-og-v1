@@ -41,10 +41,12 @@ func NewRouter(
 		authCourse := router.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 
 		{
+			authCourse.GET("", courseHandler.GetCourse)
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
 			authCourse.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
 			authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
+			authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
 		}
 
 	}

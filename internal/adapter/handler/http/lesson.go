@@ -18,16 +18,19 @@ func NewLessonHandler(service port.LessonService) *LessonHandler {
 }
 
 type VideoRequest struct {
-	Title    string `json:"title"`
-	VideoUrl string `json:"content_url"`
+	Id       *string `json:"ïd,omitempty"`
+	Title    string  `json:"title"`
+	VideoUrl string  `json:"content_url"`
 }
 type PdfRequest struct {
-	Title  string `json:"title"`
-	PdfUrl string `json:"content_url"`
+	Id     *string `json:"ïd,omitempty"`
+	Title  string  `json:"title"`
+	PdfUrl string  `json:"content_url"`
 }
 type QuizRequest struct {
-	Title   string `json:"title"`
-	QuizUrl string `json:"content_url"`
+	Id      *string `json:"ïd,omitempty"`
+	Title   string  `json:"title"`
+	QuizUrl string  `json:"content_url"`
 }
 
 type NewLessonRequest struct {
@@ -98,10 +101,10 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	}
 
 	lessonAggregate := &domain.LessonAggregate{
-		Lesson: lesson,
-		Video:  &video,
-		Pdf:    &pdf,
-		Quiz:   &quiz,
+		Lessons: lesson,
+		Video:   &video,
+		Pdf:     &pdf,
+		Quiz:    &quiz,
 	}
 
 	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
@@ -111,7 +114,68 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
-		"lesson_id": newLesson.Lesson.ID,
+		"lesson_id": newLesson.ID,
 		"message":   "Lesson Created Successfully",
 	})
+}
+
+type UpdateLessonRequest struct {
+	Type  string        `json:"type"`
+	Video *VideoRequest `json:"video"`
+	Pdf   *PdfRequest   `json:"pdf"`
+	Quiz  *QuizRequest  `json:"quiz"`
+}
+
+func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
+	var req UpdateLessonRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	lid := ctx.Param("lesson_id")
+	parsedLessonID, err := uuid.Parse(lid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+	lesson := domain.Lessons{
+		ID:         parsedLessonID,
+		LessonType: req.Type,
+	}
+
+	lessonAggregate := &domain.LessonAggregate{
+		Lessons: lesson,
+	}
+
+	if req.Video != nil {
+		lessonAggregate.Video = &domain.Video{
+			Title:    req.Video.Title,
+			VideoUrl: req.Video.VideoUrl,
+		}
+	}
+	if req.Pdf != nil {
+		lessonAggregate.Pdf = &domain.Pdf{
+			Title:  req.Pdf.Title,
+			PdfUrl: req.Pdf.PdfUrl,
+		}
+	}
+	if req.Quiz != nil {
+		lessonAggregate.Quiz = &domain.Quiz{
+			Title:    req.Quiz.Title,
+			Quiz_url: req.Quiz.QuizUrl,
+		}
+	}
+
+	updatedLesson, err := lh.svc.UpdateLesson(ctx, lessonAggregate)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
+		return
+	}
+	ctx.JSON(200, gin.H{
+		"lesson_id": updatedLesson.ID,
+		"message":   "Update Successfully",
+	})
+
 }

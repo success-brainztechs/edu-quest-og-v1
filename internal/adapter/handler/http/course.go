@@ -63,3 +63,39 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	})
 
 }
+
+func (h *CourseHandler) GetCourse(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+
+	course := &domain.Courses{
+		CreatedBy: userPayload.UserId,
+	}
+
+	c, err := h.svc.GetCourse(ctx, course)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	response := make([]gin.H, 0)
+	for _, c := range c {
+		response = append(response, gin.H{
+			"course_id": c.ID,
+			"title":     c.CourseTitle,
+			"status":    c.Status,
+		})
+	}
+
+	ctx.JSON(200, response)
+}

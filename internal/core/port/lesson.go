@@ -10,8 +10,16 @@ import (
 type LessonRepository interface {
 	CreateLesson(ctx context.Context, lessons *domain.LessonAggregate) (*domain.LessonAggregate, error)
 	GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)
+
+	GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error)
+	GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error)
+	GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error)
+	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
+	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
+	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
 }
 
 type LessonService interface {
 	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
+	UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
 }

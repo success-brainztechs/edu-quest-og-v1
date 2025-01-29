@@ -14,7 +14,9 @@ type CourseRepository interface {
 	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
 
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+	GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+	GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error)
 }

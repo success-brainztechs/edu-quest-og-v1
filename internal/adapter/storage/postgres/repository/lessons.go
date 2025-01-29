@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
@@ -28,7 +30,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	}
 
 	// Validate lesson type and associated data
-	switch lessons.Lesson.LessonType {
+	switch lessons.LessonType {
 	case "video":
 		if lessons.Video == nil {
 			return nil, fmt.Errorf("video data is missing for video lesson")
@@ -42,7 +44,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 			return nil, fmt.Errorf("quiz data is missing for quiz lesson")
 		}
 	default:
-		return nil, fmt.Errorf("invalid lesson type: %s", lessons.Lesson.LessonType)
+		return nil, fmt.Errorf("invalid lesson type: %s", lessons.LessonType)
 	}
 
 	tx, err := lr.DB.Begin(ctx)
@@ -61,11 +63,11 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		"id", "chapter_id", "lesson_type", "created_at", "updated_at",
 	}
 	values := []any{
-		lessons.Lesson.ID,
-		lessons.Lesson.ChapterID,
-		lessons.Lesson.LessonType,
-		lessons.Lesson.CreatedAt,
-		lessons.Lesson.UpdatedAt,
+		lessons.ID,
+		lessons.ChapterID,
+		lessons.LessonType,
+		lessons.CreatedAt,
+		lessons.UpdatedAt,
 	}
 
 	query, args, err := sq.
@@ -80,17 +82,17 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	}
 
 	err = lr.DB.QueryRow(ctx, query, args...).Scan(
-		&lessons.Lesson.ID,
-		&lessons.Lesson.ChapterID,
-		&lessons.Lesson.LessonType,
-		&lessons.Lesson.CreatedAt,
-		&lessons.Lesson.UpdatedAt,
+		&lessons.ID,
+		&lessons.ChapterID,
+		&lessons.LessonType,
+		&lessons.CreatedAt,
+		&lessons.UpdatedAt,
 	)
 	if err != nil {
 		fmt.Println("Error Save Lesson:", err)
 		return nil, err
 	}
-	switch lessons.Lesson.LessonType {
+	switch lessons.LessonType {
 	case "video":
 		if lessons.Video != nil {
 			videoQuery, videoArgs, err := sq.
@@ -99,10 +101,10 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 				Values(
 					lessons.Video.Id,
 					lessons.Video.VideoUrl,
-					lessons.Lesson.CreatedAt,
-					lessons.Lesson.UpdatedAt,
+					lessons.CreatedAt,
+					lessons.UpdatedAt,
 					lessons.Video.Title,
-					lessons.Lesson.ID,
+					lessons.ID,
 				).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
@@ -117,7 +119,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 
 			uquery, uArgs, err := sq.Update("Lessons").
 				Set("video_id", lessons.Video.Id).
-				Where(sq.Eq{"id": lessons.Lesson.ID}).
+				Where(sq.Eq{"id": lessons.ID}).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
 			if err != nil {
@@ -136,10 +138,10 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 				Values(
 					lessons.Pdf.Id,
 					lessons.Pdf.PdfUrl,
-					lessons.Lesson.CreatedAt,
-					lessons.Lesson.UpdatedAt,
+					lessons.CreatedAt,
+					lessons.UpdatedAt,
 					lessons.Pdf.Title,
-					lessons.Lesson.ID,
+					lessons.ID,
 				).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
@@ -153,7 +155,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 
 			uquery, uArgs, err := sq.Update("Lessons").
 				Set("pdf_id", lessons.Pdf.Id).
-				Where(sq.Eq{"id": lessons.Lesson.ID}).
+				Where(sq.Eq{"id": lessons.ID}).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
 			if err != nil {
@@ -172,10 +174,10 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 				Values(
 					lessons.Quiz.Id,
 					lessons.Quiz.Quiz_url,
-					lessons.Lesson.CreatedAt,
-					lessons.Lesson.UpdatedAt,
+					lessons.CreatedAt,
+					lessons.UpdatedAt,
 					lessons.Quiz.Title,
-					lessons.Lesson.ID,
+					lessons.ID,
 				).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
@@ -189,7 +191,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 
 			uquery, uArgs, err := sq.Update("Lessons").
 				Set("quiz_id", lessons.Quiz.Id).
-				Where(sq.Eq{"id": lessons.Lesson.ID}).
+				Where(sq.Eq{"id": lessons.ID}).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
 			if err != nil {
@@ -201,7 +203,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 			}
 		}
 	default:
-		fmt.Println("Unsupported lesson type:", lessons.Lesson.LessonType)
+		fmt.Println("Unsupported lesson type:", lessons.LessonType)
 	}
 
 	return lessons, nil
@@ -221,4 +223,285 @@ func (cr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUI
 	var chapter_id uuid.UUID
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(&chapter_id)
 	return chapter_id, err
+}
+
+func (cr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error) {
+	query, args, err := sq.
+		Select("id", "chapter_id", "lesson_type", "video_id", "pdf_id", "quiz_id", "updated_at").
+		From("lessons").
+		Where(sq.Eq{"id": lid}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var lessons domain.Lessons
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&lessons.ID,
+		&lessons.ChapterID,
+		&lessons.LessonType,
+		&lessons.VideoID,
+		&lessons.PdfID,
+		&lessons.QuizID,
+		&lessons.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &lessons, nil
+}
+
+// GET Video by ID and LessonID
+func (cr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
+	var video domain.Video
+	fmt.Println("LessonID: ", lessonID)
+	query, args, err := sq.
+		Select("id", "video_url", "title").
+		From("videos").
+		Where(sq.Eq{"lesson_id": lessonID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&video.Id,
+		&video.VideoUrl,
+		&video.Title,
+	)
+
+	if err != nil {
+		fmt.Println("here...", err)
+		return nil, err
+	}
+
+	return &video, nil
+}
+
+func (cr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error) {
+	var pdf domain.Pdf
+
+	query, args, err := sq.
+		Select("id", "pdf_url", "title").
+		From("pdf").
+		Where(sq.Eq{"lesson_id": lessonID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&pdf.Id,
+		&pdf.PdfUrl,
+		&pdf.Title,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &pdf, nil
+}
+
+func (cr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
+
+	switch lss.LessonType {
+	case "pdf":
+		query, args, err := sq.
+			Select("id", "pdf_url", "title", "lesson_id", "updated_at").
+			From("pdf").
+			Where(sq.Eq{"id": lss.Pdf.Id}).
+			PlaceholderFormat(sq.Dollar).
+			ToSql()
+
+		if err != nil {
+			return nil, err
+		}
+
+		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+			&lss.Pdf.Id,
+			&lss.Pdf.PdfUrl,
+			&lss.Pdf.Title,
+			&lss.Pdf.LessonID,
+			&lss.Pdf.UpdatedAt,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+	case "video":
+		query, args, err := sq.
+			Select("id", "video_url", "title", "lesson_id", "updated_at").
+			From("videos").
+			Where(sq.Eq{"id": lss.Video.Id}).
+			PlaceholderFormat(sq.Dollar).
+			ToSql()
+
+		if err != nil {
+			return nil, err
+		}
+
+		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+			&lss.Video.Id,
+			&lss.Video.VideoUrl,
+			&lss.Video.Title,
+			&lss.Video.LessonID,
+			&lss.Video.UpdatedAt,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+	case "quiz":
+		query, args, err := sq.
+			Select("id", "quiz_url", "title", "lesson_id", "updated_at").
+			From("quiz").
+			Where(sq.Eq{"id": lss.Quiz.Id}).
+			PlaceholderFormat(sq.Dollar).
+			ToSql()
+
+		if err != nil {
+			return nil, err
+		}
+
+		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+			&lss.Quiz.Id,
+			&lss.Quiz.Quiz_url,
+			&lss.Quiz.Title,
+			&lss.Quiz.LessonID,
+			&lss.Quiz.UpdatedAt,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+	}
+	return lss, nil
+
+}
+
+func (lr *LessonRepository) UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error) {
+
+	title := nullString(video.Title)
+	videoUrl := nullString(video.VideoUrl)
+
+	query, args, err := lr.DB.QueryBuilder.Update("videos").
+		Set("title", sq.Expr("COALESCE(?, title)", title)).
+		Set("video_url", sq.Expr("COALESCE(?, video_url)", videoUrl)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": video.Id}).
+		Suffix("RETURNING id,video_url,title, updated_at").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
+		&video.Id,
+		&video.VideoUrl,
+		&video.Title,
+		&video.UpdatedAt,
+	)
+
+	if err != nil {
+		fmt.Println(err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("lesson not found; update failed")
+		}
+
+		if lr.DB.ErrorCode(err) == "23505" {
+			return nil, errors.New("conflict with existing unique data")
+		}
+
+		return nil, fmt.Errorf("database execution error: %w", err)
+	}
+
+	return video, nil
+}
+
+func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error) {
+
+	title := nullString(pdf.Title)
+	pdf_url := nullString(pdf.PdfUrl)
+
+	query, args, err := lr.DB.QueryBuilder.Update("pdf").
+		Set("title", sq.Expr("COALESCE(?, title)", title)).
+		Set("pdf_url", sq.Expr("COALESCE(?, pdf_url)", pdf_url)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": pdf.Id}).
+		Suffix("RETURNING id,pdf_url,title, updated_at").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	row := lr.DB.QueryRow(ctx, query, args...)
+	if err := row.Scan(
+		&pdf.Id,
+		&pdf.PdfUrl,
+		&pdf.Title,
+		&pdf.UpdatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("lesson not found; update failed")
+		}
+
+		if lr.DB.ErrorCode(err) == "23505" {
+			return nil, errors.New("conflict with existing unique data")
+		}
+
+		return nil, fmt.Errorf("database execution error: %w", err)
+	}
+
+	return pdf, nil
+}
+func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error) {
+
+	title := nullString(quiz.Title)
+	quiz_url := nullString(quiz.Quiz_url)
+
+	query, args, err := lr.DB.QueryBuilder.Update("quiz").
+		Set("title", sq.Expr("COALESCE(?, title)", title)).
+		Set("quiz_url", sq.Expr("COALESCE(?, description)", quiz_url)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": quiz.Id}).
+		Suffix("RETURNING id,quiz_url,title, updated_at").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	row := lr.DB.QueryRow(ctx, query, args...)
+	if err := row.Scan(
+		&quiz.Id,
+		&quiz.Quiz_url,
+		&quiz.Title,
+		&quiz.UpdatedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("lesson not found; update failed")
+		}
+
+		if lr.DB.ErrorCode(err) == "23505" {
+			return nil, errors.New("conflict with existing unique data")
+		}
+
+		return nil, fmt.Errorf("database execution error: %w", err)
+	}
+
+	return quiz, nil
 }

@@ -43,3 +43,14 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	return course, err
 
 }
+
+func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error) {
+
+	received_course, err := s.repo.GetCourse(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+
+	return received_course, err
+
+}
