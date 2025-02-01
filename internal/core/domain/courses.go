@@ -19,8 +19,17 @@ type Courses struct {
 	UpdatedAt         time.Time
 	DeletedAt         time.Time
 }
-type CourseAggegate struct {
-	Courses Courses
 
+type CourseAggegate struct {
+	Courses
 	CourseCategory *CourseCategory
+}
+
+type CourseDetail struct {
+	Courses
+	CategoryName string
+	Chapter      []Chapters
+	Lesson       []Lessons
+	Video        []*Video
+	Pdf          []*Pdf
 }

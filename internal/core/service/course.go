@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,4 +54,59 @@ func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*do
 
 	return received_course, err
 
+}
+
+func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error) {
+
+	id, err := s.repo.GetCategoryIdByCategoryName(ctx, courseCategory)
+	if err != nil {
+		return nil, errors.New("error Fetching category Name")
+	}
+
+	c.Category = id
+
+	existingCourse, err := s.repo.GetCourseByID(ctx, c.ID)
+
+	fmt.Print(c)
+
+	if err != nil {
+		if errors.Is(err, domain.ErrDataNotFound) {
+			return nil, err
+		}
+		return nil, err
+	}
+
+	emptyData := c.CourseDescription == "" &&
+		c.Category == uuid.Nil &&
+		c.CoverImage == "" &&
+		c.CourseTitle == "" &&
+		c.CourseLevel == ""
+
+	if emptyData {
+		return nil, errors.New("empty Data")
+	}
+
+	sameData := c.CourseDescription == existingCourse.CourseDescription &&
+		c.CourseTitle == existingCourse.CourseTitle &&
+		c.CourseLevel == existingCourse.CourseLevel &&
+		c.CoverImage == existingCourse.CoverImage &&
+		c.Category == existingCourse.Category
+
+	if sameData {
+		return nil, errors.New("no changes detected")
+	}
+
+	c.ID = existingCourse.ID
+
+	updatedCourse, err := s.repo.UpdateCourse(ctx, c)
+
+	if err != nil {
+		return nil, err
+	}
+	return updatedCourse, nil
+
+}
+
+func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetail, error) {
+	return s.repo.GetDetailCourse(ctx, userID, courseID)
 }

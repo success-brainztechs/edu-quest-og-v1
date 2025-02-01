@@ -15,8 +15,13 @@ type CourseRepository interface {
 
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error)
+	UpdateCourse(ctx context.Context, course *domain.Courses) (*domain.Courses, error)
+	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)
+	GetDetailCourse(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetail, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error)
+	GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetail, error)
+	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
 }

@@ -16,6 +16,8 @@ type Chapters struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   time.Time
+
+	Lessons []Lessons
 }
 
 func NewChapter(
@@ -31,4 +33,9 @@ func NewChapter(
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
+}
+
+type ChapterAggregate struct {
+	Chapters
+	Lessons []LessonAggregate
 }

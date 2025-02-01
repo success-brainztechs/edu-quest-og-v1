@@ -42,6 +42,8 @@ func NewRouter(
 
 		{
 			authCourse.GET("", courseHandler.GetCourse)
+			authCourse.GET(":id", courseHandler.GetCourseDetails)
+			authCourse.PUT(":id", courseHandler.UpdateCourse)
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
 			authCourse.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
