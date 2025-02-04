@@ -108,9 +108,10 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	return &user, nil
 }
 func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
-	var phonenumber sql.NullString
+	var phonenumber, bio sql.NullString
+
 	query, args, err := sq.Select(
-		"id", "firstname", "middlename", "lastname", "phonenumber",
+		"id", "firstname", "middlename", "lastname", "phonenumber", "bio",
 		"email", "user_id").
 		From("profile").
 		Where(sq.Eq{"user_id": id}).
@@ -128,8 +129,8 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 		&profile.MiddleName, // String
 		&profile.LastName,   // String
 		&phonenumber,        // sql.NullString for nullable field
-		&profile.Email,      // String
-
+		&bio,
+		&profile.Email,
 		&profile.User_ID, // UUID
 	)
 
@@ -142,6 +143,11 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 		profile.PhoneNumber = phonenumber.String
 	} else {
 		profile.PhoneNumber = ""
+	}
+	if bio.Valid {
+		profile.Bio = bio.String
+	} else {
+		profile.Bio = ""
 	}
 
 	return &profile, nil
@@ -165,16 +171,20 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
 
 	firstName := nullString(profile.FirstName)
+	middleName := nullString(profile.MiddleName)
 	lastName := nullString(profile.LastName)
 	phoneNumber := nullString(profile.PhoneNumber)
+	bio := nullString(profile.Bio)
 
 	query, args, err := r.DB.QueryBuilder.Update("profile").
 		Set("firstname", sq.Expr("COALESCE(?, firstname)", firstName)).
+		Set("middlename", sq.Expr("COALESCE(?, middlename)", middleName)).
 		Set("lastname", sq.Expr("COALESCE(?, lastname)", lastName)).
 		Set("phonenumber", sq.Expr("COALESCE(?, phonenumber)", phoneNumber)).
+		Set("bio", sq.Expr("COALESCE(?, bio)", bio)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": profile.ID}).
-		Suffix("RETURNING id, firstname, lastname, phonenumber, updated_at").
+		Suffix("RETURNING id, firstname, middlename,lastname, phonenumber,bio, updated_at").
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
@@ -185,8 +195,10 @@ func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*
 	if err := row.Scan(
 		&profile.ID,
 		&profile.FirstName,
+		&profile.MiddleName,
 		&profile.LastName,
 		&profile.PhoneNumber,
+		&profile.Bio,
 		&profile.UpdatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -107,6 +107,6 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 
 }
 
-func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetail, error) {
+func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
 	return s.repo.GetDetailCourse(ctx, userID, courseID)
 }

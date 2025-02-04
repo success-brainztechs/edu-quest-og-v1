@@ -24,6 +24,10 @@ type CourseAggegate struct {
 	Courses
 	CourseCategory *CourseCategory
 }
+type CourseDetails struct {
+	CourseAggegate
+	Chapters []ChapterAggregate
+}
 
 type CourseDetail struct {
 	Courses

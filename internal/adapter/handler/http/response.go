@@ -31,17 +31,21 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 }
 
 type profileResponse struct {
-	FirstName string `json:"firstname"`
-	LastName  string `json:"lastname"`
-	Email     string `json:"email"`
-	Phone     string `json:"phone"`
+	FirstName  string `json:"firstname"`
+	MiddleName string `json:"middlename"`
+	LastName   string `json:"lastname"`
+	Phone      string `json:"phone"`
+	Bio        string `json:"bio"`
+	Email      string `json:"email"`
 }
 
 func getDetailsResponse(profile *domain.Profile) profileResponse {
 	return profileResponse{
-		FirstName: profile.FirstName,
-		LastName:  profile.LastName,
-		Email:     profile.Email,
-		Phone:     profile.PhoneNumber,
+		FirstName:  profile.FirstName,
+		MiddleName: profile.MiddleName,
+		LastName:   profile.LastName,
+		Phone:      profile.PhoneNumber,
+		Bio:        profile.Bio,
+		Email:      profile.Email,
 	}
 }

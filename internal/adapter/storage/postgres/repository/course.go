@@ -191,9 +191,15 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 	return courses, nil
 }
 
-func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetail, error) {
+func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
 	query, args, err := sq.
-		Select("c.id", "c.title", "c.level", "c.cover_image", "ch.status", "ch.id", "ch.title", "ch.description", "cat.name", "l.id", "l.lesson_type", "l.video_id", "l.pdf_id", "l.quiz_id", "v.video_url", "v.title", "p.pdf_url", "p.title").
+		Select(
+			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "cat.name",
+			"ch.id", "ch.title", "ch.description", "ch.chapter_order", "ch.status",
+			"l.id", "l.lesson_type", "l.lesson_order", "l.video_id", "l.pdf_id", "l.quiz_id",
+			"v.video_url", "v.title",
+			"p.pdf_url", "p.title",
+		).
 		From("courses c").
 		Join("course_category AS cat ON cat.id = c.category_id").
 		LeftJoin("chapters AS ch ON ch.course_id=c.id").
@@ -204,6 +210,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			sq.Eq{"c.id": courseID},
 			sq.Eq{"c.created_by": userID},
 		}).
+		OrderBy("ch.chapter_order ASC", "l.lesson_order ASC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -211,20 +218,16 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		return nil, err
 	}
 
-	fmt.Println(query)
-	fmt.Println(args)
-
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var courseDetail *domain.CourseDetail
-	var chapters []domain.Chapters
-	var lesson []domain.Lessons
-	var video []*domain.Video
-	var pdf []*domain.Pdf
+	var courseDetail *domain.CourseDetails
+	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
+	// videoMap := make(map[uuid.UUID]*domain.Video)
+	// pdfMap := make(map[uuid.UUID]*domain.Pdf)
 
 	for rows.Next() {
 		var (
@@ -232,13 +235,17 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			courseTitle        string
 			courseLevel        string
 			coverImage         string
+			courseStatus       string
+			courseDescription  string
 			categoryName       string
 			chapterID          uuid.NullUUID
 			chapterTitle       sql.NullString
 			chapterDescription sql.NullString
+			chapterOrder       sql.NullInt16
 			chapterStatus      sql.NullString
 			lessonId           uuid.NullUUID
 			lessonType         sql.NullString
+			lessonOrder        sql.NullInt16
 			videoID            uuid.NullUUID
 			pdfID              uuid.NullUUID
 			quizID             uuid.NullUUID
@@ -254,13 +261,17 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			&courseTitle,
 			&courseLevel,
 			&coverImage,
+			&courseDescription,
+			&courseStatus,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
 			&chapterDescription,
+			&chapterOrder,
 			&chapterStatus,
 			&lessonId,
 			&lessonType,
+			&lessonOrder,
 			&videoID,
 			&pdfID,
 			&quizID,
@@ -272,51 +283,75 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
-		// Initialize the courseDetail struct only once
 		if courseDetail == nil {
-			courseDetail = &domain.CourseDetail{
-				Courses: domain.Courses{
-					ID:          courseID,
-					CourseTitle: courseTitle,
-					CourseLevel: courseLevel,
-					CoverImage:  coverImage,
+			courseDetail = &domain.CourseDetails{
+				CourseAggegate: domain.CourseAggegate{
+					Courses: domain.Courses{
+						ID:                courseID,
+						CourseTitle:       courseTitle,
+						CourseLevel:       courseLevel,
+						CoverImage:        coverImage,
+						CourseDescription: courseDescription,
+						Status:            courseStatus,
+					},
+					CourseCategory: &domain.CourseCategory{
+						Name: categoryName,
+					},
 				},
-				CategoryName: categoryName,
-				Chapter:      []domain.Chapters{},
-				Lesson:       []domain.Lessons{},
-				Video:        []*domain.Video{},
-				Pdf:          []*domain.Pdf{},
+				Chapters: []domain.ChapterAggregate{},
 			}
+
 		}
 
 		// If the chapter exists, append it to the chapters slice
 		if chapterID.Valid {
-			chapters = append(chapters, domain.Chapters{
-				ID:          chapterID.UUID,
-				CourseID:    courseID,
-				Title:       chapterTitle.String,
-				Description: chapterDescription.String,
-				Status:      chapterStatus.String,
-			})
+			if _, exists := chapterMap[chapterID.UUID]; !exists {
+				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
 
-		}
-		if lessonId.Valid {
-			lesson = append(lesson, domain.Lessons{
-				ID:         lessonId.UUID,
-				LessonType: lessonType.String,
-			})
-		}
-		if videoID.Valid {
-			video = append(video, &domain.Video{
-				Id:    videoID.UUID,
-				Title: videoTitle.String,
-			})
-		}
-		if pdfID.Valid {
-			pdf = append(pdf, &domain.Pdf{
-				Id:    pdfID.UUID,
-				Title: pdfTitle.String,
-			})
+					Chapters: domain.Chapters{
+						ID:          chapterID.UUID,
+						CourseID:    courseID,
+						Title:       chapterTitle.String,
+						Description: chapterDescription.String,
+						Status:      chapterStatus.String,
+						Order:       int(chapterOrder.Int16),
+					},
+					Lessons: []domain.LessonAggregate{},
+				}
+			}
+			if lessonId.Valid {
+				if _, exists := chapterMap[chapterID.UUID]; exists {
+
+					lessonAgg := domain.LessonAggregate{
+						Lessons: domain.Lessons{
+							ID:         lessonId.UUID,
+							LessonType: lessonType.String,
+							Order:      int(lessonOrder.Int16),
+						},
+					}
+
+					if videoID.Valid {
+						lessonAgg.Video = &domain.Video{
+							Id:       videoID.UUID,
+							Title:    videoTitle.String,
+							VideoUrl: videoUrl.String,
+						}
+
+					}
+					if pdfID.Valid {
+						lessonAgg.Pdf = &domain.Pdf{
+							Id:     pdfID.UUID,
+							Title:  pdfTitle.String,
+							PdfUrl: pdfUrl.String,
+						}
+					}
+
+					fmt.Print("lesson", lessonAgg)
+
+					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
+				}
+			}
+
 		}
 
 	}
@@ -329,10 +364,9 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		return nil, fmt.Errorf("course not found or unauthorized")
 	}
 
-	courseDetail.Chapter = chapters
-	courseDetail.Lesson = lesson
-	courseDetail.Video = video
-	courseDetail.Pdf = pdf
+	for _, ch := range chapterMap {
+		courseDetail.Chapters = append(courseDetail.Chapters, *ch)
+	}
 
 	return courseDetail, nil
 }

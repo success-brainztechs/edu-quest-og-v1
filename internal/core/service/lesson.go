@@ -36,6 +36,22 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		return nil, err
 	}
 
+	count, err := ls.Repo.GetLessonCount(ctx, lss.ChapterID)
+
+	if err != nil {
+		return nil, err
+
+	}
+
+	if count > 0 {
+		err := ls.Repo.UpdateLessonStatusToPublish(ctx, count)
+
+		if err != nil {
+			return nil, err
+		}
+
+	}
+
 	return lesson, err
 
 }

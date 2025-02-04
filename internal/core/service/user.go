@@ -90,9 +90,10 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 
 	// Check if there's any actual data to update
 	emptyData := profile.FirstName == "" &&
+		profile.MiddleName == "" &&
 		profile.LastName == "" &&
-		profile.Email == "" &&
-		profile.PhoneNumber == ""
+		profile.PhoneNumber == "" &&
+		profile.Bio == ""
 
 	if emptyData {
 		return nil, err
@@ -100,9 +101,11 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 
 	// Check if the provided data matches the existing data
 	sameData := profile.FirstName == existingProfile.FirstName &&
+		profile.MiddleName == existingProfile.MiddleName &&
 		profile.LastName == existingProfile.LastName &&
 		profile.Email == existingProfile.Email &&
-		profile.PhoneNumber == existingProfile.PhoneNumber
+		profile.PhoneNumber == existingProfile.PhoneNumber &&
+		profile.Bio == existingProfile.Bio
 
 	if sameData {
 		return nil, err

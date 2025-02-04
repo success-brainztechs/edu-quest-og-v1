@@ -20,6 +20,11 @@ type Chapters struct {
 	Lessons []Lessons
 }
 
+type ChapterAggregate struct {
+	Chapters
+	Lessons []LessonAggregate
+}
+
 func NewChapter(
 	title string,
 	descrption string,
@@ -33,9 +38,4 @@ func NewChapter(
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	}
-}
-
-type ChapterAggregate struct {
-	Chapters
-	Lessons []LessonAggregate
 }

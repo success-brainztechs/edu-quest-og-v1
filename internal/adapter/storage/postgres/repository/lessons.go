@@ -60,7 +60,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	}()
 
 	columns := []string{
-		"id", "chapter_id", "lesson_type", "created_at", "updated_at",
+		"id", "chapter_id", "lesson_type", "created_at", "updated_at", "lesson_order",
 	}
 	values := []any{
 		lessons.ID,
@@ -68,13 +68,14 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		lessons.LessonType,
 		lessons.CreatedAt,
 		lessons.UpdatedAt,
+		lessons.Order,
 	}
 
 	query, args, err := sq.
 		Insert("lessons").
 		Columns(columns...).
 		Values(values...).
-		Suffix("Returning id, chapter_id, lesson_type, created_at, updated_at").
+		Suffix("Returning id, chapter_id, lesson_type, created_at, updated_at, lesson_order").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -87,6 +88,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		&lessons.LessonType,
 		&lessons.CreatedAt,
 		&lessons.UpdatedAt,
+		&lessons.Order,
 	)
 	if err != nil {
 		fmt.Println("Error Save Lesson:", err)
@@ -209,7 +211,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	return lessons, nil
 }
 
-func (cr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
+func (lr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.
 		Select("id").
 		From("chapters").
@@ -221,13 +223,13 @@ func (cr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUI
 	}
 
 	var chapter_id uuid.UUID
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(&chapter_id)
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&chapter_id)
 	return chapter_id, err
 }
 
-func (cr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error) {
+func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error) {
 	query, args, err := sq.
-		Select("id", "chapter_id", "lesson_type", "video_id", "pdf_id", "quiz_id", "updated_at").
+		Select("id", "chapter_id", "lesson_type", "lesson_order", "video_id", "pdf_id", "quiz_id", "updated_at").
 		From("lessons").
 		Where(sq.Eq{"id": lid}).
 		PlaceholderFormat(sq.Dollar).
@@ -238,10 +240,11 @@ func (cr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 	}
 	var lessons domain.Lessons
 
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
 		&lessons.ID,
 		&lessons.ChapterID,
 		&lessons.LessonType,
+		&lessons.Order,
 		&lessons.VideoID,
 		&lessons.PdfID,
 		&lessons.QuizID,
@@ -256,7 +259,7 @@ func (cr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 }
 
 // GET Video by ID and LessonID
-func (cr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
+func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
 	var video domain.Video
 	fmt.Println("LessonID: ", lessonID)
 	query, args, err := sq.
@@ -270,7 +273,7 @@ func (cr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 		return nil, err
 	}
 
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
 		&video.Id,
 		&video.VideoUrl,
 		&video.Title,
@@ -284,7 +287,7 @@ func (cr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 	return &video, nil
 }
 
-func (cr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error) {
+func (lr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error) {
 	var pdf domain.Pdf
 
 	query, args, err := sq.
@@ -298,7 +301,7 @@ func (cr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.
 		return nil, err
 	}
 
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
 		&pdf.Id,
 		&pdf.PdfUrl,
 		&pdf.Title,
@@ -311,7 +314,7 @@ func (cr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.
 	return &pdf, nil
 }
 
-func (cr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
+func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
 
 	switch lss.LessonType {
 	case "pdf":
@@ -326,7 +329,7 @@ func (cr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			return nil, err
 		}
 
-		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		err = lr.DB.QueryRow(ctx, query, args...).Scan(
 			&lss.Pdf.Id,
 			&lss.Pdf.PdfUrl,
 			&lss.Pdf.Title,
@@ -350,7 +353,7 @@ func (cr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			return nil, err
 		}
 
-		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		err = lr.DB.QueryRow(ctx, query, args...).Scan(
 			&lss.Video.Id,
 			&lss.Video.VideoUrl,
 			&lss.Video.Title,
@@ -374,7 +377,7 @@ func (cr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			return nil, err
 		}
 
-		err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		err = lr.DB.QueryRow(ctx, query, args...).Scan(
 			&lss.Quiz.Id,
 			&lss.Quiz.Quiz_url,
 			&lss.Quiz.Title,
@@ -504,4 +507,48 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (
 	}
 
 	return quiz, nil
+}
+
+func (lr *LessonRepository) GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("count(*)").
+		From("lessons as l").
+		Join("chapters As ch on ch.Id=l.chapter_id").
+		Join("courses As c on c.ID=ch.course_id").
+		Where(sq.Eq{"ch.id": chapterID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	var count int
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	// Return the count
+	return count, nil
+}
+
+func (lr *LessonRepository) UpdateLessonStatusToPublish(ctx context.Context, count int) error {
+
+	query, args, err := sq.
+		Update("chapters").
+		Set("status", "published").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("failed to build query: %w", err)
+	}
+	_, execErr := lr.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
 }

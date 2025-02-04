@@ -103,7 +103,7 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 
 	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, userID)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
+		ctx.JSON(304, gin.H{"error this": err.Error()})
 		return
 	}
 	ctx.JSON(200, gin.H{

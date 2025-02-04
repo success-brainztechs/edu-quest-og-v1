@@ -17,6 +17,8 @@ type LessonRepository interface {
 	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
 	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
+	GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error)
+	UpdateLessonStatusToPublish(ctx context.Context, count int) error
 }
 
 type LessonService interface {

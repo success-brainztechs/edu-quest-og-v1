@@ -92,8 +92,10 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 
 type updateUserRequest struct {
 	FirstName   string `json:"firstname"`
+	MiddleName  string `json:"middlename"`
 	LastName    string `json:"lastname"`
-	Phonenumber string `json:"phonenumber"`
+	Phonenumber string `json:"phone"`
+	Bio         string `json:"bio"`
 }
 
 func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
@@ -118,8 +120,10 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 
 	p1 := domain.Profile{
 		FirstName:   req.FirstName,
+		MiddleName:  req.MiddleName,
 		LastName:    req.LastName,
 		PhoneNumber: req.Phonenumber,
+		Bio:         req.Bio,
 		User_ID:     userPayload.UserId,
 	}
 

@@ -35,6 +35,7 @@ type QuizRequest struct {
 
 type NewLessonRequest struct {
 	Type  string        `json:"type"`
+	Order int           `json:"order"`
 	Video *VideoRequest `json:"video"`
 	Pdf   *PdfRequest   `json:"pdf"`
 	Quiz  *QuizRequest  `json:"quiz"`
@@ -98,6 +99,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	lesson := domain.Lessons{
 		ChapterID:  parsedID,
 		LessonType: req.Type,
+		Order:      req.Order,
 	}
 
 	lessonAggregate := &domain.LessonAggregate{

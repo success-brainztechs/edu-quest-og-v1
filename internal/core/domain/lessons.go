@@ -10,6 +10,7 @@ type Lessons struct {
 	ID         uuid.UUID
 	ChapterID  uuid.UUID
 	LessonType string
+	Order      int
 	VideoID    *uuid.UUID
 	PdfID      *uuid.UUID
 	QuizID     *uuid.UUID
