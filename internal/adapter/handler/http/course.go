@@ -1,7 +1,6 @@
 package http
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -130,8 +129,6 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 		return
 	}
 
-	fmt.Println("Received Update Request:", req)
-
 	Course := domain.Courses{
 		ID:                parsedID,
 		CourseTitle:       req.Title,
@@ -140,15 +137,11 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 		CoverImage:        req.ImageUrt,
 	}
 
-	fmt.Println("Sending to Service Layer:", Course)
-
 	courseUpdated, err := h.svc.UpdateCourse(ctx, &Course, req.Category)
-	fmt.Print(courseUpdated)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	fmt.Println("Update Successful:", courseUpdated)
 
 	ctx.JSON(200, gin.H{
 		"course_id": courseUpdated.ID,
@@ -282,4 +275,42 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, response)
+}
+
+type UpdateCourseStatus struct {
+	Status string `json:"status"`
+}
+
+func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
+
+	var req UpdateCourseStatus
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error()})
+
+	}
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid UUID format",
+		})
+		return
+	}
+
+	err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"status": "status changed",
+	})
+
 }

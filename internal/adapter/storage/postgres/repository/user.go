@@ -168,6 +168,22 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&roleID)
 	return roleID, err
 }
+
+// func (r *UserRepository) UpdatePassword(ctx context.Context, pass string, userID uuid.UUID) error {
+
+// 	password := nullString(pass)
+// 	query, args, err := r.DB.QueryBuilder.Update("users").
+// 		Set("password", sq.Expr("COALESCE(?, title)", password)).
+// 		Where(sq.Eq{"id": userID}).
+// 		Suffix("RETURNING id,password").
+// 		ToSql()
+
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+// 	}
+
+// }
+
 func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
 
 	firstName := nullString(profile.FirstName)

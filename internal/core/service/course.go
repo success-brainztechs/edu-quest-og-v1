@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,8 +66,6 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 
 	existingCourse, err := s.repo.GetCourseByID(ctx, c.ID)
 
-	fmt.Print(c)
-
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, err
@@ -86,15 +83,15 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		return nil, errors.New("empty Data")
 	}
 
-	sameData := c.CourseDescription == existingCourse.CourseDescription &&
-		c.CourseTitle == existingCourse.CourseTitle &&
-		c.CourseLevel == existingCourse.CourseLevel &&
-		c.CoverImage == existingCourse.CoverImage &&
-		c.Category == existingCourse.Category
+	// sameData := c.CourseDescription == existingCourse.CourseDescription &&
+	// 	c.CourseTitle == existingCourse.CourseTitle &&
+	// 	c.CourseLevel == existingCourse.CourseLevel &&
+	// 	c.CoverImage == existingCourse.CoverImage &&
+	// 	c.Category == existingCourse.Category
 
-	if sameData {
-		return nil, errors.New("no changes detected")
-	}
+	// if sameData {
+	// 	return nil, errors.New("no changes detected")
+	// }
 
 	c.ID = existingCourse.ID
 
@@ -109,4 +106,13 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 
 func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
 	return s.repo.GetDetailCourse(ctx, userID, courseID)
+}
+
+func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
+
+	if status != "draft" && status != "published" && status != "archived" {
+		return errors.New("status not accepted")
+	}
+
+	return s.repo.UpdateCourseStatus(ctx, status, courseID)
 }

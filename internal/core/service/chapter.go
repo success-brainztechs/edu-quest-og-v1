@@ -68,12 +68,12 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	if emptyData {
 		return nil, err
 	}
-	sameData := exisitingChapter.Title == chapter.Title &&
-		exisitingChapter.Description == chapter.Description
+	// sameData := exisitingChapter.Title == chapter.Title &&
+	// 	exisitingChapter.Description == chapter.Description
 
-	if sameData {
-		return nil, err
-	}
+	// if sameData {
+	// 	return nil, err
+	// }
 
 	chapter.ID = exisitingChapter.ID
 

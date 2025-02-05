@@ -81,12 +81,12 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		if emptyData {
 			return nil, err
 		}
-		sameData := lesson_pdf.PdfUrl == lss.Pdf.PdfUrl &&
-			lesson_pdf.Title == lss.Pdf.Title
+		// sameData := lesson_pdf.PdfUrl == lss.Pdf.PdfUrl &&
+		// 	lesson_pdf.Title == lss.Pdf.Title
 
-		if sameData {
-			return nil, err
-		}
+		// if sameData {
+		// 	return nil, err
+		// }
 
 		lss.Pdf.Id = lesson_pdf.Id
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
@@ -110,17 +110,17 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		if emptyData {
 			return nil, err
 		}
-		sameData := lesson_video.VideoUrl == lss.Video.VideoUrl &&
-			lesson_video.Title == lss.Video.Title
+		// sameData := lesson_video.VideoUrl == lss.Video.VideoUrl &&
+		// 	lesson_video.Title == lss.Video.Title
 
-		if sameData {
-			return nil, err
-		}
+		// if sameData {
+		// 	return nil, err
+		// }
 
 		lss.Video.Id = lesson_video.Id
 		updatedLessonVideo, err := ls.Repo.UpdateVideo(ctx, lss.Video)
 		if err != nil {
-			return nil, err
+			return nil, errors.New("updateee errorrrr")
 		}
 
 		lss.Video = updatedLessonVideo

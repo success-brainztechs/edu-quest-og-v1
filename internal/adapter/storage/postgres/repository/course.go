@@ -112,7 +112,7 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 		}
 		return nil, err
 	}
-	fmt.Println("Fetched Course:", course)
+
 	return &course, nil
 }
 
@@ -139,8 +139,6 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
 	}
-
-	fmt.Println("Update SQL:", query, "Args:", args)
 
 	row := cr.DB.QueryRow(ctx, query, args...)
 	if err := row.Scan(
@@ -189,6 +187,25 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 	}
 
 	return courses, nil
+}
+
+func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
+	query, args, err := sq.
+		Update("courses").
+		Set("status", status).
+		Where(sq.Eq{"id": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, execErr := cr.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
 }
 
 func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
@@ -345,8 +362,6 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 							PdfUrl: pdfUrl.String,
 						}
 					}
-
-					fmt.Print("lesson", lessonAgg)
 
 					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
 				}
