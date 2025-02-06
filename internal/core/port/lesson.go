@@ -19,9 +19,13 @@ type LessonRepository interface {
 	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
 	GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error)
 	UpdateLessonStatusToPublish(ctx context.Context, count int) error
+	DeleteLessonByID(ctx context.Context, lesson uuid.UUID) error
+	DeletePdfByID(ctx context.Context, pdfID uuid.UUID) error
+	DeleteVideoByID(ctx context.Context, videoID uuid.UUID) error
 }
 
 type LessonService interface {
 	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
 	UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
+	DeleteLesson(ctx context.Context, lesson *domain.Lessons) error
 }

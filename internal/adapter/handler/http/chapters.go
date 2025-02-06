@@ -112,3 +112,25 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	})
 
 }
+
+func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
+
+	lid := ctx.Param("chapter_id")
+	parsedChapterID, err := uuid.Parse(lid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+
+	chapter := &domain.Chapters{
+		ID: parsedChapterID,
+	}
+	err = h.svc.DeleteChapter(ctx, chapter)
+
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, gin.H{"deleted_chapter": chapter.ID})
+}

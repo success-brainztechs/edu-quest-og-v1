@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -228,8 +230,9 @@ func (lr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUI
 }
 
 func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error) {
+	var deleted_at sql.NullTime
 	query, args, err := sq.
-		Select("id", "chapter_id", "lesson_type", "lesson_order", "video_id", "pdf_id", "quiz_id", "updated_at").
+		Select("id", "chapter_id", "lesson_type", "lesson_order", "video_id", "pdf_id", "quiz_id", "updated_at", "deleted_at").
 		From("lessons").
 		Where(sq.Eq{"id": lid}).
 		PlaceholderFormat(sq.Dollar).
@@ -249,6 +252,7 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 		&lessons.PdfID,
 		&lessons.QuizID,
 		&lessons.UpdatedAt,
+		&deleted_at,
 	)
 
 	if err != nil {
@@ -260,10 +264,12 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 
 // GET Video by ID and LessonID
 func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
+	var deleted_at sql.NullTime
+
 	var video domain.Video
 	fmt.Println("LessonID: ", lessonID)
 	query, args, err := sq.
-		Select("id", "video_url", "title").
+		Select("id", "video_url", "title", "deleted_at").
 		From("videos").
 		Where(sq.Eq{"lesson_id": lessonID}).
 		PlaceholderFormat(sq.Dollar).
@@ -277,10 +283,10 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 		&video.Id,
 		&video.VideoUrl,
 		&video.Title,
+		&deleted_at,
 	)
 
 	if err != nil {
-		fmt.Println("here...", err)
 		return nil, err
 	}
 
@@ -289,9 +295,10 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 
 func (lr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error) {
 	var pdf domain.Pdf
+	var deleted_at sql.NullTime
 
 	query, args, err := sq.
-		Select("id", "pdf_url", "title").
+		Select("id", "pdf_url", "title", "deleted_at").
 		From("pdf").
 		Where(sq.Eq{"lesson_id": lessonID}).
 		PlaceholderFormat(sq.Dollar).
@@ -305,6 +312,7 @@ func (lr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.
 		&pdf.Id,
 		&pdf.PdfUrl,
 		&pdf.Title,
+		&deleted_at,
 	)
 
 	if err != nil {
@@ -550,5 +558,56 @@ func (lr *LessonRepository) UpdateLessonStatusToPublish(ctx context.Context, cou
 		return execErr
 	}
 	return nil
+
+}
+
+func (lr *LessonRepository) DeleteLessonByID(ctx context.Context, lessonID uuid.UUID) error {
+
+	query, args, err := sq.
+		Update("lessons").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": lessonID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	return err
+
+}
+func (lr *LessonRepository) DeleteVideoByID(ctx context.Context, videoID uuid.UUID) error {
+	query, args, err := sq.
+		Update("videos").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": videoID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	return err
+
+}
+
+func (lr *LessonRepository) DeletePdfByID(ctx context.Context, pdfID uuid.UUID) error {
+	query, args, err := sq.
+		Update("pdf").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": pdfID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	return err
 
 }

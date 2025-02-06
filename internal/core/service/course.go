@@ -83,15 +83,15 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		return nil, errors.New("empty Data")
 	}
 
-	// sameData := c.CourseDescription == existingCourse.CourseDescription &&
-	// 	c.CourseTitle == existingCourse.CourseTitle &&
-	// 	c.CourseLevel == existingCourse.CourseLevel &&
-	// 	c.CoverImage == existingCourse.CoverImage &&
-	// 	c.Category == existingCourse.Category
+	sameData := c.CourseDescription == existingCourse.CourseDescription &&
+		c.CourseTitle == existingCourse.CourseTitle &&
+		c.CourseLevel == existingCourse.CourseLevel &&
+		c.CoverImage == existingCourse.CoverImage &&
+		c.Category == existingCourse.Category
 
-	// if sameData {
-	// 	return nil, errors.New("no changes detected")
-	// }
+	if sameData {
+		return nil, nil
+	}
 
 	c.ID = existingCourse.ID
 
@@ -115,4 +115,21 @@ func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, c
 	}
 
 	return s.repo.UpdateCourseStatus(ctx, status, courseID)
+}
+
+func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) error {
+
+	course, err := s.repo.GetCourseByID(ctx, courseId)
+	if err != nil {
+
+		return err
+	}
+
+	err = s.repo.DeleteCourseByID(ctx, course.ID)
+	if err != nil {
+		return err
+	}
+
+	return nil
+
 }

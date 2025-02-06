@@ -81,12 +81,12 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		if emptyData {
 			return nil, err
 		}
-		// sameData := lesson_pdf.PdfUrl == lss.Pdf.PdfUrl &&
-		// 	lesson_pdf.Title == lss.Pdf.Title
+		sameData := lesson_pdf.PdfUrl == lss.Pdf.PdfUrl &&
+			lesson_pdf.Title == lss.Pdf.Title
 
-		// if sameData {
-		// 	return nil, err
-		// }
+		if sameData {
+			return nil, nil
+		}
 
 		lss.Pdf.Id = lesson_pdf.Id
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
@@ -110,12 +110,12 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		if emptyData {
 			return nil, err
 		}
-		// sameData := lesson_video.VideoUrl == lss.Video.VideoUrl &&
-		// 	lesson_video.Title == lss.Video.Title
+		sameData := lesson_video.VideoUrl == lss.Video.VideoUrl &&
+			lesson_video.Title == lss.Video.Title
 
-		// if sameData {
-		// 	return nil, err
-		// }
+		if sameData {
+			return nil, nil
+		}
 
 		lss.Video.Id = lesson_video.Id
 		updatedLessonVideo, err := ls.Repo.UpdateVideo(ctx, lss.Video)
@@ -130,4 +130,54 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 	}
 
 	return lss, err
+}
+
+func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) error {
+
+	less, err := s.Repo.GetLessonsByID(ctx, lss.ID)
+
+	if err != nil {
+		if errors.Is(err, domain.ErrDataNotFound) {
+			return err
+		}
+		return err
+	}
+
+	switch less.LessonType {
+	case "pdf":
+
+		lesson_pdf, err := s.Repo.GetPdfByLessonId(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeletePdfByID(ctx, lesson_pdf.Id)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeleteLessonByID(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+	case "video":
+
+		lesson_video, err := s.Repo.GetVideoByLessonId(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeleteVideoByID(ctx, lesson_video.Id)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeleteLessonByID(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+
+	}
+	return nil
+
 }

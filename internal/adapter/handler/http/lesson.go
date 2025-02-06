@@ -181,3 +181,28 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 	})
 
 }
+
+func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
+
+	//var lesson *domain.Lessons
+
+	lid := ctx.Param("lesson_id")
+	parsedLessonID, err := uuid.Parse(lid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+
+	lesson := &domain.Lessons{
+		ID: parsedLessonID,
+	}
+
+	err = lh.svc.DeleteLesson(ctx, lesson)
+
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, gin.H{"message": "Lesson deleted successfully"})
+}

@@ -68,7 +68,6 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 	if userPayload == nil {
 		return nil, errors.New("invalid authorization payload")
 	}
-
 	// Fetch profile from the repository
 	profile, err := s.repo.GetProfileByUserID(ctx, userPayload.UserId)
 	if err != nil {
@@ -78,8 +77,38 @@ func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenP
 	return profile, nil
 
 }
+
+func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPass string, us uuid.UUID) error {
+
+	user, err := s.repo.GetUserById(ctx, us)
+	if err != nil {
+		return err
+	}
+
+	err = util.CheckPasswordHash(oldpass, user.Password)
+	if err != nil {
+		return errors.New("old password doesnot Match")
+
+	}
+
+	newPassHased, err := util.HashPassword(newPass)
+
+	if err != nil {
+		return fmt.Errorf("failed to hash new password: %w", err)
+	}
+
+	err = s.repo.UpdatePassword(ctx, newPassHased, user.ID)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+
+}
+
 func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
-	// Fetch the existing user from the database
+
 	existingProfile, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
@@ -99,16 +128,16 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 		return nil, err
 	}
 
-	// sameData := profile.FirstName == existingProfile.FirstName &&
-	// 	profile.MiddleName == existingProfile.MiddleName &&
-	// 	profile.LastName == existingProfile.LastName &&
-	// 	profile.Email == existingProfile.Email &&
-	// 	profile.PhoneNumber == existingProfile.PhoneNumber &&
-	// 	profile.Bio == existingProfile.Bio
+	sameData := profile.FirstName == existingProfile.FirstName &&
+		profile.MiddleName == existingProfile.MiddleName &&
+		profile.LastName == existingProfile.LastName &&
+		profile.Email == existingProfile.Email &&
+		profile.PhoneNumber == existingProfile.PhoneNumber &&
+		profile.Bio == existingProfile.Bio
 
-	// if sameData {
-	// 	return nil, err
-	// }
+	if sameData {
+		return nil, nil
+	}
 
 	profile.ID = existingProfile.ID
 

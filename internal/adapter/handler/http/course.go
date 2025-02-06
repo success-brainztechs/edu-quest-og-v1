@@ -314,3 +314,22 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 	})
 
 }
+
+func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
+
+	cid := ctx.Param("id")
+
+	parseId, err := uuid.Parse(cid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+	err = h.svc.DeleteCourse(ctx, parseId)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, gin.H{"DeletedCourse": parseId})
+
+}

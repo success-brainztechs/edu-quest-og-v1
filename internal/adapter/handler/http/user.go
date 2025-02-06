@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"main.go/internal/core/domain"
 	"main.go/internal/core/port"
 )
@@ -136,5 +137,48 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 	rsp := getDetailsResponse(p2)
 
 	ctx.JSON(http.StatusOK, rsp)
+
+}
+
+type UpdatePasswordRequest struct {
+	OldPassword string `json:"old_password"`
+	NewPassWord string `json:"new_password"`
+}
+
+func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
+	var req UpdatePasswordRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+	userID, err := uuid.Parse(userPayload.UserId.String())
+	fmt.Print("userid", userID)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+
+	err = h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userID)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err})
+		return
+
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{"message": "Password changed successfully "})
 
 }

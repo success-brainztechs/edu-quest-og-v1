@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -169,20 +170,53 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 	return roleID, err
 }
 
-// func (r *UserRepository) UpdatePassword(ctx context.Context, pass string, userID uuid.UUID) error {
+func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error) {
 
-// 	password := nullString(pass)
-// 	query, args, err := r.DB.QueryBuilder.Update("users").
-// 		Set("password", sq.Expr("COALESCE(?, title)", password)).
-// 		Where(sq.Eq{"id": userID}).
-// 		Suffix("RETURNING id,password").
-// 		ToSql()
+	var user domain.User
+	query, args, err := sq.
+		Select("id", "username", "password", "role_id").
+		From("users").
+		Where(sq.Eq{"id": userId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&user.ID,
+		&user.UserName,
+		&user.Password,
+		&user.RoleId,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
 
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
-// 	}
+}
 
-// }
+func (r *UserRepository) UpdatePassword(ctx context.Context, newPassword string, userID uuid.UUID) error {
+
+	query, args, err := sq.
+		Update("users").
+		Set("password", newPassword).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": userID}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return nil
+}
 
 func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
 

@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -62,8 +64,9 @@ func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid
 }
 
 func (cr *ChaptersRepository) GetChapterByID(ctx context.Context, chid uuid.UUID) (*domain.Chapters, error) {
+	var deleted_at sql.NullTime
 	query, args, err := sq.
-		Select("id", "course_id", "title", "description", "updated_at", "status").
+		Select("id", "course_id", "title", "description", "updated_at", "status", "deleted_at").
 		From("chapters").
 		Where(sq.Eq{"id": chid}).
 		PlaceholderFormat(sq.Dollar).
@@ -81,6 +84,7 @@ func (cr *ChaptersRepository) GetChapterByID(ctx context.Context, chid uuid.UUID
 		&chapter.Description,
 		&chapter.UpdatedAt,
 		&chapter.Status,
+		&deleted_at,
 	)
 
 	if err != nil {
@@ -127,4 +131,95 @@ func (cr *ChaptersRepository) UpdateChapter(ctx context.Context, chapter *domain
 	}
 
 	return chapter, nil
+}
+
+func (chr *ChaptersRepository) DeleteChapterByID(ctx context.Context, chapter_id uuid.UUID) error {
+
+	tx, err := chr.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback(ctx)
+		} else {
+			tx.Commit(ctx)
+		}
+	}()
+
+	query, args, err := sq.
+		Update("chapters").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": chapter_id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return err
+	}
+
+	_, err = chr.DB.Exec(ctx, query, args...)
+	if err != nil {
+
+		return err
+	}
+
+	lquery, args, err := sq.
+		Update("lessons").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"chapter_id": chapter_id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+
+		return err
+	}
+
+	_, err = chr.DB.Exec(ctx, lquery, args...)
+
+	if err != nil {
+
+		return err
+	}
+
+	vquery, args, err := sq.
+		Update("videos").
+		Set("deleted_at", time.Now()).
+		Where("id IN (SELECT video_id FROM lessons WHERE chapter_id = ?)", chapter_id).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+
+		return err
+	}
+
+	_, err = chr.DB.Exec(ctx, vquery, args...)
+
+	if err != nil {
+
+		return err
+	}
+
+	pquery, args, err := sq.
+		Update("pdf").
+		Set("deleted_at", time.Now()).
+		Where("id IN (SELECT pdf_id FROM lessons WHERE chapter_id = ?)", chapter_id).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+
+		return err
+	}
+
+	fmt.Print("for pdf", pquery)
+	_, err = chr.DB.Exec(ctx, pquery, args...)
+
+	if err != nil {
+
+		return err
+	}
+
+	return nil
+
 }

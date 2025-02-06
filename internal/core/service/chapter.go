@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+
 	"time"
 
 	"github.com/google/uuid"
@@ -68,12 +69,12 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	if emptyData {
 		return nil, err
 	}
-	// sameData := exisitingChapter.Title == chapter.Title &&
-	// 	exisitingChapter.Description == chapter.Description
+	sameData := exisitingChapter.Title == chapter.Title &&
+		exisitingChapter.Description == chapter.Description
 
-	// if sameData {
-	// 	return nil, err
-	// }
+	if sameData {
+		return nil, nil
+	}
 
 	chapter.ID = exisitingChapter.ID
 
@@ -82,5 +83,23 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 		return nil, err
 	}
 	return updatedChapter, err
+
+}
+
+func (s *ChapterService) DeleteChapter(ctx context.Context, chapter *domain.Chapters) error {
+
+	chap, err := s.repo.GetChapterByID(ctx, chapter.ID)
+	if err != nil {
+
+		return err
+	}
+
+	err = s.repo.DeleteChapterByID(ctx, chap.ID)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 
 }
