@@ -116,6 +116,7 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 		"email", "user_id").
 		From("profile").
 		Where(sq.Eq{"user_id": id}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -177,10 +178,11 @@ func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*do
 		Select("id", "username", "password", "role_id").
 		From("users").
 		Where(sq.Eq{"id": userId}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
-		return nil, err
+		return nil, errors.New("cannot find the user")
 	}
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
 		&user.ID,

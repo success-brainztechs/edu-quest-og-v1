@@ -60,6 +60,7 @@ func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, cou
 		Select("id").
 		From("course_category").
 		Where(sq.Eq{"name": coursecategory}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -75,6 +76,7 @@ func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.
 		Select("id").
 		From("courses").
 		Where(sq.Eq{"id": courseId}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -93,6 +95,7 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 		Select("id", "title", "description", "level", "cover_image", "category_id", "deleted_at").
 		From("courses").
 		Where(sq.Eq{"id": courseID}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -165,6 +168,7 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 		Select("id", "title", "status").
 		From("courses").
 		Where(sq.Eq{"created_by": course.CreatedBy}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -221,11 +225,11 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			"p.pdf_url", "p.title",
 		).
 		From("courses c").
-		Join("course_category AS cat ON cat.id = c.category_id").
-		LeftJoin("chapters AS ch ON ch.course_id=c.id").
-		LeftJoin("lessons As l on l.chapter_id=ch.id").
-		LeftJoin("videos As v on v.lesson_id=l.id").
-		LeftJoin("pdf As p on p.lesson_id=l.id").
+		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
+		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
+		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
+		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
+		LeftJoin("PDF P ON P.LESSON_ID = L.ID AND P.DELETED_AT IS NULL").
 		Where(sq.And{
 			sq.Eq{"c.id": courseID},
 			sq.Eq{"c.created_by": userID},

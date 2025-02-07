@@ -218,6 +218,7 @@ func (lr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUI
 		Select("id").
 		From("chapters").
 		Where(sq.Eq{"id": chid}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -235,6 +236,7 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 		Select("id", "chapter_id", "lesson_type", "lesson_order", "video_id", "pdf_id", "quiz_id", "updated_at", "deleted_at").
 		From("lessons").
 		Where(sq.Eq{"id": lid}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -272,6 +274,7 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 		Select("id", "video_url", "title", "deleted_at").
 		From("videos").
 		Where(sq.Eq{"lesson_id": lessonID}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -301,6 +304,7 @@ func (lr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.
 		Select("id", "pdf_url", "title", "deleted_at").
 		From("pdf").
 		Where(sq.Eq{"lesson_id": lessonID}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -330,6 +334,7 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			Select("id", "pdf_url", "title", "lesson_id", "updated_at").
 			From("pdf").
 			Where(sq.Eq{"id": lss.Pdf.Id}).
+			Where("deleted_at IS NULL").
 			PlaceholderFormat(sq.Dollar).
 			ToSql()
 
@@ -354,6 +359,7 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			Select("id", "video_url", "title", "lesson_id", "updated_at").
 			From("videos").
 			Where(sq.Eq{"id": lss.Video.Id}).
+			Where("deleted_at IS NULL").
 			PlaceholderFormat(sq.Dollar).
 			ToSql()
 
@@ -378,6 +384,7 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 			Select("id", "quiz_url", "title", "lesson_id", "updated_at").
 			From("quiz").
 			Where(sq.Eq{"id": lss.Quiz.Id}).
+			Where("deleted_at IS NULL").
 			PlaceholderFormat(sq.Dollar).
 			ToSql()
 
@@ -412,6 +419,7 @@ func (lr *LessonRepository) UpdateVideo(ctx context.Context, video *domain.Video
 		Set("video_url", sq.Expr("COALESCE(?, video_url)", videoUrl)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": video.Id}).
+		Where("deleted_at IS NULL").
 		Suffix("RETURNING id,video_url,title, updated_at").
 		ToSql()
 	if err != nil {
@@ -452,6 +460,7 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 		Set("pdf_url", sq.Expr("COALESCE(?, pdf_url)", pdf_url)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": pdf.Id}).
+		Where("deleted_at IS NULL").
 		Suffix("RETURNING id,pdf_url,title, updated_at").
 		ToSql()
 	if err != nil {
@@ -489,6 +498,7 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (
 		Set("quiz_url", sq.Expr("COALESCE(?, description)", quiz_url)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": quiz.Id}).
+		Where("deleted_at IS NULL").
 		Suffix("RETURNING id,quiz_url,title, updated_at").
 		ToSql()
 	if err != nil {

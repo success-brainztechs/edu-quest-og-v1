@@ -48,6 +48,8 @@ func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid
 		From("chapters").Join("courses ON courses.id=chapters.course_id").
 		Join("users ON users.id=courses.created_by").
 		Where(sq.Eq{"chapters.id": chid}).
+		Where("chapters.deleted_at IS NULL").
+		Where("courses.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -69,6 +71,7 @@ func (cr *ChaptersRepository) GetChapterByID(ctx context.Context, chid uuid.UUID
 		Select("id", "course_id", "title", "description", "updated_at", "status", "deleted_at").
 		From("chapters").
 		Where(sq.Eq{"id": chid}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
