@@ -82,12 +82,15 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 	user, err := s.repo.GetUserById(ctx, us)
 	if err != nil {
+
 		return err
 	}
 
 	err = util.CheckPasswordHash(oldpass, user.Password)
+
 	if err != nil {
-		return errors.New("old password doesnot Match")
+
+		return errors.New("you got this")
 
 	}
 

@@ -166,7 +166,7 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 		return
 	}
 	userID, err := uuid.Parse(userPayload.UserId.String())
-	fmt.Print("userid", userID)
+
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
 		return
