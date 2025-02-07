@@ -43,6 +43,7 @@ func NewRouter(
 
 		{
 			authCourse.GET("", courseHandler.GetCourse)
+			authCourse.GET("/course-list", courseHandler.GetAllCourse)
 			authCourse.GET(":id", courseHandler.GetCourseDetails)
 			authCourse.DELETE(":id", courseHandler.DeleteCourse)
 			authCourse.PUT(":id/status", courseHandler.UpdateCourseStatus)

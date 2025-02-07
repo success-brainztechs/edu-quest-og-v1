@@ -20,6 +20,7 @@ type CourseRepository interface {
 	GetDetailCourse(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetails, error)
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	DeleteCourseByID(ctx context.Context, courseID uuid.UUID) error
+	GetAllCourse(ctx context.Context) ([]*domain.CourseList, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
@@ -28,4 +29,5 @@ type CourseService interface {
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
 	DeleteCourse(ctx context.Context, courseId uuid.UUID) error
+	GetAllCourse(ctx context.Context) ([]*domain.CourseList, error)
 }

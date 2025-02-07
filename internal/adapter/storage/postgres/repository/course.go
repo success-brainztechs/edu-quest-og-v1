@@ -500,3 +500,56 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 	return nil
 
 }
+
+func (cr *CourseRepository) GetAllCourse(ctx context.Context) ([]*domain.CourseList, error) {
+	var rating, price sql.NullString
+
+	query, args, err := sq.
+		Select(`c.id`,
+			`c.title`,
+			`c.price`,
+			`c.cover_image`,
+			`r.rating`,
+			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`).
+		From("courses AS c").
+		LeftJoin("users AS u ON u.id=c.created_by").
+		LeftJoin("profile AS p ON p.user_id = u.id").
+		LeftJoin("ratings AS r ON r.course_id = c.id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	rows, err := cr.DB.Query(ctx, query, args...)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var courseList []*domain.CourseList
+
+	for rows.Next() {
+		var course domain.CourseList
+
+		err := rows.Scan(
+			&course.ID,
+			&course.CourseTitle,
+			&price,
+			&course.CoverImage,
+			&rating,
+			&course.Profile,
+		)
+		if err != nil {
+			return nil, err
+		}
+		courseList = append(courseList, &course)
+
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	return courseList, err
+
+}

@@ -333,3 +333,29 @@ func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
 	ctx.JSON(200, gin.H{"DeletedCourse": parseId})
 
 }
+
+func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
+
+	c, err := h.svc.GetAllCourse(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	response := make([]gin.H, 0)
+	for _, c := range c {
+		response = append(response, gin.H{
+
+			"course_id": c.ID,
+			"title":     c.CourseTitle,
+			"profile":   c.Profile,
+			"price":     c.Price,
+			"rating":    c.Rating,
+			"image":     c.CoverImage,
+		})
+	}
+
+	ctx.JSON(200, gin.H{
+		"courses_list": response,
+	})
+
+}

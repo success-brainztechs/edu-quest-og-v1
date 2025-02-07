@@ -43,6 +43,9 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	return course, err
 
 }
+func (s *CourseService) GetAllCourse(ctx context.Context) ([]*domain.CourseList, error) {
+	return s.repo.GetAllCourse(ctx)
+}
 
 func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error) {
 

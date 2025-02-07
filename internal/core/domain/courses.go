@@ -15,6 +15,8 @@ type Courses struct {
 	CoverImage        string
 	CreatedBy         uuid.UUID
 	Status            string
+	Price             string
+	RatingID          uuid.UUID
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	DeletedAt         time.Time
@@ -29,11 +31,8 @@ type CourseDetails struct {
 	Chapters []ChapterAggregate
 }
 
-type CourseDetail struct {
+type CourseList struct {
 	Courses
-	CategoryName string
-	Chapter      []Chapters
-	Lesson       []Lessons
-	Video        []*Video
-	Pdf          []*Pdf
+	Profile string
+	Rating  int
 }
