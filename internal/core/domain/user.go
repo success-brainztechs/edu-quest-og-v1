@@ -22,3 +22,6 @@ type UserAggregate struct {
 	RoleType string
 	Profile  *Profile
 }
+type InstructorName struct {
+	InstructorName string
+}

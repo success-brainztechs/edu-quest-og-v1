@@ -136,3 +136,7 @@ func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) er
 	return nil
 
 }
+
+func (s *CourseService) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
+	return s.repo.GetCategoryName(ctx)
+}

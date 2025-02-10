@@ -25,6 +25,17 @@ func NewRouter(
 	router := gin.Default()
 	router.Use(CORSMiddleware())
 
+	v2 := router.Group("/public")
+	{
+		v2.GET("/courses", courseHandler.GetAllCourse)
+		filterGroup := v2.Group("/filter-param")
+		{
+			filterGroup.GET("/categories", courseHandler.GetAllCategory)
+			filterGroup.GET("/instructor", userHandler.GetInstructorNames)
+
+		}
+	}
+
 	v1 := router.Group("/auth")
 	{
 		v1.POST("/login", authHandler.Login)
@@ -37,13 +48,15 @@ func NewRouter(
 			authUser.GET("/me", userHandler.GetProfile)
 			authUser.PUT("/updatepassword", userHandler.UpdatePassword)
 			authUser.PUT("/update", userHandler.UpdateProfile)
+
 		}
 
 		authCourse := router.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 
 		{
 			authCourse.GET("", courseHandler.GetCourse)
-			authCourse.GET("/course-list", courseHandler.GetAllCourse)
+			authCourse.GET("/course-category", courseHandler.GetAllCategory)
+
 			authCourse.GET(":id", courseHandler.GetCourseDetails)
 			authCourse.DELETE(":id", courseHandler.DeleteCourse)
 			authCourse.PUT(":id/status", courseHandler.UpdateCourseStatus)

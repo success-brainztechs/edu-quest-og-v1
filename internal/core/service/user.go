@@ -85,7 +85,6 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 		return err
 	}
-
 	err = util.CheckPasswordHash(oldpass, user.Password)
 
 	if err != nil {
@@ -151,4 +150,9 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 	}
 
 	return updatedProfile, nil
+}
+
+func (s *UserService) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error) {
+	return s.repo.GetInstructorNameOfPublishedCourse(ctx)
+
 }

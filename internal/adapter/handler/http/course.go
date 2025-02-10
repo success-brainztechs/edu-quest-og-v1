@@ -101,6 +101,17 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 	ctx.JSON(200, response)
 }
 
+func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
+	category_name, err := h.svc.GetCategoryName(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, category_name)
+
+}
+
 type UpdateCourseRequest struct {
 	Title       string `json:"title"`
 	Category    string `json:"category"`
@@ -345,12 +356,12 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	for _, c := range c {
 		response = append(response, gin.H{
 
-			"course_id": c.ID,
-			"title":     c.CourseTitle,
-			"profile":   c.Profile,
-			"price":     c.Price,
-			"rating":    c.Rating,
-			"image":     c.CoverImage,
+			"course_id":       c.ID,
+			"title":           c.CourseTitle,
+			"instructor_name": c.Profile,
+			"price":           c.Price,
+			"rating":          c.Rating,
+			"image":           c.CoverImage,
 		})
 	}
 

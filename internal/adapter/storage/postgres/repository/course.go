@@ -54,6 +54,44 @@ func (cr *CourseRepository) CreateCourse(ctx context.Context, course *domain.Cou
 
 }
 
+func (cr *CourseRepository) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
+	query, args, err := sq.
+		Select("cc.id", "cc.name", "COUNT(*) AS count").
+		From("course_category AS cc").
+		Join("courses AS c ON c.category_id = cc.id").
+		Where(sq.Eq{"c.status": "published"}).
+		GroupBy("cc.id", "cc.name").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := cr.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var categories []domain.CategoryList
+	for rows.Next() {
+		var category domain.CategoryList
+		err := rows.Scan(&category.ID,
+			&category.Name,
+			&category.Count,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+		categories = append(categories, category)
+
+	}
+
+	return categories, nil
+
+}
+
 func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error) {
 
 	query, args, err := sq.
@@ -250,8 +288,6 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 
 	var courseDetail *domain.CourseDetails
 	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
-	// videoMap := make(map[uuid.UUID]*domain.Video)
-	// pdfMap := make(map[uuid.UUID]*domain.Pdf)
 
 	for rows.Next() {
 		var (
@@ -515,6 +551,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context) ([]*domain.CourseL
 		LeftJoin("users AS u ON u.id=c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		LeftJoin("ratings AS r ON r.course_id = c.id").
+		Where(sq.Eq{"c.status": "published"}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 

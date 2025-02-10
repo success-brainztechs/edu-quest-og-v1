@@ -108,6 +108,49 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 
 	return &user, nil
 }
+
+func (r *UserRepository) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error) {
+	query, args, err := sq.
+		Select("CONCAT(p.firstname, ' ', p.lastname) AS name").
+		From("profile AS p").
+		Join("users AS u ON u.id = p.user_id").
+		Join("role AS r ON r.id = u.role_id").
+		Join("courses AS c ON c.created_by = u.id").
+		Where(sq.Eq{"r.role_type": "ROLE_INSTRUCTOR"}).
+		Where(sq.Eq{"c.status": "published"}).
+		GroupBy("name").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var names []string
+
+	for rows.Next() {
+		var name string
+		err := rows.Scan(&name)
+		if err != nil {
+			return nil, err
+		}
+
+		// Append the name to the list
+		names = append(names, name)
+	}
+
+	if len(names) == 0 {
+		return nil, fmt.Errorf("no instructors found")
+	}
+
+	return names, nil
+}
+
 func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
 	var phonenumber, bio sql.NullString
 

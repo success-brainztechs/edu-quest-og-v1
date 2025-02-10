@@ -13,3 +13,9 @@ type CourseCategory struct {
 	UpdatedAt time.Time
 	DeletedAt time.Time
 }
+
+type CategoryList struct {
+	ID    uuid.UUID `json:"id"`
+	Name  string    `json:"name"`
+	Count int       `json:"count"`
+}

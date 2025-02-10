@@ -182,3 +182,15 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"message": "Password changed successfully "})
 
 }
+
+func (h *UserHandler) GetInstructorNames(ctx *gin.Context) {
+
+	instructor, err := h.svc.GetInstructorNameOfPublishedCourse(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, instructor)
+
+}
