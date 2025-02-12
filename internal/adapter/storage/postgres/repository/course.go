@@ -238,6 +238,9 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
+	print(query)
+	print(args)
+
 	if err != nil {
 		return nil, err
 	}
@@ -487,7 +490,6 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 		return err
 	}
 
-	fmt.Print("for pdf", pquery)
 	_, err = cr.DB.Exec(ctx, pquery, args...)
 
 	if err != nil {
@@ -499,7 +501,7 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 
 }
 
-func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string) ([]*domain.CourseList, error) {
+func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64) ([]*domain.CourseList, error) {
 	var rating, price sql.NullString
 
 	query := sq.
@@ -517,17 +519,20 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		LeftJoin("ratings AS r ON r.course_id = c.id").
 		Where(sq.Eq{"c.status": "published"}).
-		Where("c.deleted_at is NULL")
+		Where("c.deleted_at is NULL").
+		OrderBy("c.CREATED_AT DESC").
+		Limit(size).Offset((page - 1) * size)
 
 	if len(categoryIDs) > 0 {
 		query = query.Where(sq.Eq{"c.category_id": categoryIDs})
 	}
 	if len(usersIDs) > 0 {
 		query = query.Where(sq.Eq{"c.created_by": usersIDs})
+
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
-	print(sqlQuery)
+
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +583,6 @@ func (cr *CourseRepository) GetInstructorNameOfPublishedCourse(ctx context.Conte
 		GroupBy("name,u.id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	print(query)
 
 	if err != nil {
 		return nil, err
@@ -618,7 +622,7 @@ func (cr *CourseRepository) GetCategoryName(ctx context.Context) ([]domain.Categ
 		GroupBy("cc.id", "cc.name").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	print(query)
+
 	if err != nil {
 		return nil, err
 	}

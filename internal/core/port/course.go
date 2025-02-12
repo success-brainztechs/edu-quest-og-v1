@@ -21,7 +21,7 @@ type CourseRepository interface {
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	DeleteCourseByID(ctx context.Context, courseID uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
-	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string) ([]*domain.CourseList, error)
+	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64) ([]*domain.CourseList, error)
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 }
 type CourseService interface {
@@ -32,7 +32,7 @@ type CourseService interface {
 	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
 	DeleteCourse(ctx context.Context, courseId uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
-
-	GetAllCourse(ctx context.Context, categoryIDs string, usersIDs string) ([]*domain.CourseList, error)
+	GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64) ([]*domain.CourseList, error)
+	//GetAllCourse(ctx context.Context, categoryIDs string, usersIDs string) ([]*domain.CourseList, error)
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 }

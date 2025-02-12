@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -339,7 +340,14 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	category := ctx.Query("category_id")
 	print(category)
 	userID := ctx.Query("instructor_id")
-	courses, err := h.svc.GetAllCourse(ctx, category, userID)
+	page_no := ctx.Query("page_no")
+
+	parsedpage, _ := strconv.ParseUint(page_no, 0, 64)
+
+	size := ctx.Query("size")
+	parsedsize, _ := strconv.ParseUint(size, 0, 64)
+
+	courses, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -392,7 +400,15 @@ func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	response := make([]gin.H, 0)
+	for _, c := range instructor {
+		response = append(response, gin.H{
+			"instructor_name": c.InstructorName,
+			"count":           c.Count,
+			"userid":          c.UserID,
+		})
+	}
 
-	ctx.JSON(200, instructor)
+	ctx.JSON(200, response)
 
 }

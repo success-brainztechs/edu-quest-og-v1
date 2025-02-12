@@ -142,7 +142,7 @@ func (s *CourseService) GetInstructorNameOfPublishedCourse(ctx context.Context) 
 	return s.repo.GetInstructorNameOfPublishedCourse(ctx)
 
 }
-func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userParam string) ([]*domain.CourseList, error) {
+func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64) ([]*domain.CourseList, error) {
 	var categoryIDs []string
 	var userIDs []string
 
@@ -152,6 +152,12 @@ func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userPar
 	if userParam != "" {
 		userIDs = strings.Split(userParam, ",") // Convert CSV to slice
 	}
+	if page <= 0 {
+		page = 1
+	}
+	if size <= 0 {
+		size = 9
+	}
 
-	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs)
+	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs, page, size)
 }

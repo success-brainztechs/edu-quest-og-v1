@@ -14,7 +14,6 @@ type userResponse struct {
 	MiddleName string    `json:"middle_name"`
 	LastName   string    `json:"last_name"`
 	Email      string    `json:"email"`
-	RoleID     uuid.UUID `json:"role_id"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
