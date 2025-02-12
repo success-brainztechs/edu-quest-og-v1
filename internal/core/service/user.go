@@ -151,8 +151,3 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 
 	return updatedProfile, nil
 }
-
-func (s *UserService) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error) {
-	return s.repo.GetInstructorNameOfPublishedCourse(ctx)
-
-}

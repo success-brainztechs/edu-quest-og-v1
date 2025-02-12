@@ -28,11 +28,14 @@ func NewRouter(
 	v2 := router.Group("/public")
 	{
 		v2.GET("/courses", courseHandler.GetAllCourse)
-		filterGroup := v2.Group("/filter-param")
-		{
-			filterGroup.GET("/categories", courseHandler.GetAllCategory)
-			filterGroup.GET("/instructor", userHandler.GetInstructorNames)
 
+		courses := v2.Group("/courses")
+		{
+			filterParam := courses.Group("/filter-param")
+			{
+				filterParam.GET("/categories", courseHandler.GetAllCategory)
+				filterParam.GET("/instructor", courseHandler.GetInstructorNames)
+			}
 		}
 	}
 
@@ -56,7 +59,6 @@ func NewRouter(
 		{
 			authCourse.GET("", courseHandler.GetCourse)
 			authCourse.GET("/course-category", courseHandler.GetAllCategory)
-
 			authCourse.GET(":id", courseHandler.GetCourseDetails)
 			authCourse.DELETE(":id", courseHandler.DeleteCourse)
 			authCourse.PUT(":id/status", courseHandler.UpdateCourseStatus)

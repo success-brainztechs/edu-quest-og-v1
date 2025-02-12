@@ -54,44 +54,6 @@ func (cr *CourseRepository) CreateCourse(ctx context.Context, course *domain.Cou
 
 }
 
-func (cr *CourseRepository) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
-	query, args, err := sq.
-		Select("cc.id", "cc.name", "COUNT(*) AS count").
-		From("course_category AS cc").
-		Join("courses AS c ON c.category_id = cc.id").
-		Where(sq.Eq{"c.status": "published"}).
-		GroupBy("cc.id", "cc.name").
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-
-	if err != nil {
-		return nil, err
-	}
-
-	rows, err := cr.DB.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var categories []domain.CategoryList
-	for rows.Next() {
-		var category domain.CategoryList
-		err := rows.Scan(&category.ID,
-			&category.Name,
-			&category.Count,
-		)
-
-		if err != nil {
-			return nil, err
-		}
-		categories = append(categories, category)
-
-	}
-
-	return categories, nil
-
-}
-
 func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error) {
 
 	query, args, err := sq.
@@ -537,28 +499,39 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 
 }
 
-func (cr *CourseRepository) GetAllCourse(ctx context.Context) ([]*domain.CourseList, error) {
+func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string) ([]*domain.CourseList, error) {
 	var rating, price sql.NullString
 
-	query, args, err := sq.
-		Select(`c.id`,
+	query := sq.
+		Select(
+			`c.id`,
 			`c.title`,
 			`c.price`,
 			`c.cover_image`,
 			`r.rating`,
-			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`).
+			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
+			`CC.NAME`).
 		From("courses AS c").
+		LeftJoin("Course_Category AS CC ON CC.id = C.category_id").
 		LeftJoin("users AS u ON u.id=c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		LeftJoin("ratings AS r ON r.course_id = c.id").
 		Where(sq.Eq{"c.status": "published"}).
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
+		Where("c.deleted_at is NULL")
 
+	if len(categoryIDs) > 0 {
+		query = query.Where(sq.Eq{"c.category_id": categoryIDs})
+	}
+	if len(usersIDs) > 0 {
+		query = query.Where(sq.Eq{"c.created_by": usersIDs})
+	}
+
+	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
+	print(sqlQuery)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := cr.DB.Query(ctx, query, args...)
+	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
 
 	if err != nil {
 		return nil, err
@@ -577,6 +550,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context) ([]*domain.CourseL
 			&course.CoverImage,
 			&rating,
 			&course.Profile,
+			&course.Category,
 		)
 		if err != nil {
 			return nil, err
@@ -588,5 +562,87 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context) ([]*domain.CourseL
 		return nil, err
 	}
 	return courseList, err
+
+}
+
+func (cr *CourseRepository) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error) {
+	query, args, err := sq.
+		Select("u.id,CONCAT(p.firstname, ' ', p.lastname) AS name, COUNT(*) as COUNT").
+		From("COURSES AS C").
+		Join("USERS AS U ON U.ID = C.CREATED_BY").
+		Join("PROFILE AS P ON P.USER_ID = U.ID").
+		Join("ROLE AS R ON R.ID = U.ROLE_ID	").
+		Where(sq.Eq{"r.role_type": "ROLE_INSTRUCTOR"}).
+		Where(sq.Eq{"c.status": "published"}).
+		Where("c.deleted_at is NULL").
+		GroupBy("name,u.id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	print(query)
+
+	if err != nil {
+		return nil, err
+	}
+	rows, err := cr.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var instructors []*domain.InstructorList
+
+	for rows.Next() {
+		var instructor domain.InstructorList
+		err := rows.Scan(&instructor.UserID, &instructor.InstructorName, &instructor.Count)
+		if err != nil {
+			return nil, err
+		}
+
+		// Append the name to the list
+		instructors = append(instructors, &instructor)
+	}
+
+	if len(instructors) == 0 {
+		return nil, fmt.Errorf("no instructors found")
+	}
+
+	return instructors, nil
+}
+func (cr *CourseRepository) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
+	query, args, err := sq.
+		Select("cc.id", "cc.name", "COUNT(*) AS count").
+		From("course_category AS cc").
+		Join("courses AS c ON c.category_id = cc.id").
+		Where(sq.Eq{"c.status": "published"}).
+		Where("C.deleted_at IS NULL").
+		GroupBy("cc.id", "cc.name").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	print(query)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := cr.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var categories []domain.CategoryList
+	for rows.Next() {
+		var category domain.CategoryList
+		err := rows.Scan(&category.ID,
+			&category.Name,
+			&category.Count,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+		categories = append(categories, category)
+
+	}
+
+	return categories, nil
 
 }

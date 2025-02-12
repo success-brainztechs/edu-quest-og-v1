@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,9 +43,6 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 
 	return course, err
 
-}
-func (s *CourseService) GetAllCourse(ctx context.Context) ([]*domain.CourseList, error) {
-	return s.repo.GetAllCourse(ctx)
 }
 
 func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error) {
@@ -139,4 +137,21 @@ func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) er
 
 func (s *CourseService) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
 	return s.repo.GetCategoryName(ctx)
+}
+func (s *CourseService) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error) {
+	return s.repo.GetInstructorNameOfPublishedCourse(ctx)
+
+}
+func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userParam string) ([]*domain.CourseList, error) {
+	var categoryIDs []string
+	var userIDs []string
+
+	if categoryParam != "" {
+		categoryIDs = strings.Split(categoryParam, ",") // Convert CSV to slice
+	}
+	if userParam != "" {
+		userIDs = strings.Split(userParam, ",") // Convert CSV to slice
+	}
+
+	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs)
 }

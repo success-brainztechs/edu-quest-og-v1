@@ -22,6 +22,8 @@ type UserAggregate struct {
 	RoleType string
 	Profile  *Profile
 }
-type InstructorName struct {
+type InstructorList struct {
+	Count          int
+	UserID         uuid.UUID
 	InstructorName string
 }

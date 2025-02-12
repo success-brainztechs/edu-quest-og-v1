@@ -30,7 +30,7 @@ type UserRepository interface {
 	UpdatePassword(ctx context.Context, Newpass string, courseID uuid.UUID) error
 
 	GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error)
-	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
+	//GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
 }
 
 type UserService interface {
@@ -44,5 +44,5 @@ type UserService interface {
 
 	UpdatePassword(ctx context.Context, oldpass string, newPass string, us uuid.UUID) error
 
-	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
+	//GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
 }

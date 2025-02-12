@@ -33,6 +33,7 @@ type CourseDetails struct {
 
 type CourseList struct {
 	Courses
-	Profile string
-	Rating  int
+	Profile  string
+	Rating   int
+	Category string
 }

@@ -101,17 +101,6 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 	ctx.JSON(200, response)
 }
 
-func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
-	category_name, err := h.svc.GetCategoryName(ctx)
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	ctx.JSON(200, category_name)
-
-}
-
 type UpdateCourseRequest struct {
 	Title       string `json:"title"`
 	Category    string `json:"category"`
@@ -347,13 +336,17 @@ func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
 
 func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 
-	c, err := h.svc.GetAllCourse(ctx)
+	category := ctx.Query("category_id")
+	print(category)
+	userID := ctx.Query("instructor_id")
+	courses, err := h.svc.GetAllCourse(ctx, category, userID)
+
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	response := make([]gin.H, 0)
-	for _, c := range c {
+	for _, c := range courses {
 		response = append(response, gin.H{
 
 			"course_id":       c.ID,
@@ -362,11 +355,44 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 			"price":           c.Price,
 			"rating":          c.Rating,
 			"image":           c.CoverImage,
+			"category":        c.Category,
 		})
 	}
 
 	ctx.JSON(200, gin.H{
 		"courses_list": response,
 	})
+
+}
+
+func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
+
+	category_name, err := h.svc.GetCategoryName(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	response := make([]gin.H, 0)
+	for _, c := range category_name {
+		response = append(response, gin.H{
+			"categoryID": c.ID,
+			"name":       c.Name,
+			"count":      c.Count,
+		})
+	}
+
+	ctx.JSON(200, response)
+
+}
+
+func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
+
+	instructor, err := h.svc.GetInstructorNameOfPublishedCourse(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, instructor)
 
 }
