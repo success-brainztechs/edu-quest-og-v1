@@ -28,6 +28,7 @@ func NewRouter(
 	v2 := router.Group("/public")
 	{
 		v2.GET("/courses", courseHandler.GetAllCourse)
+		v2.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 
 		courses := v2.Group("/courses")
 		{

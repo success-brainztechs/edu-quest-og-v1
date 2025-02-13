@@ -15,6 +15,7 @@ type Profile struct {
 	Email       string
 	Bio         string
 	User_ID     uuid.UUID
+	Designation string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   time.Time

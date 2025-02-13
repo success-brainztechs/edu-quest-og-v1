@@ -156,14 +156,6 @@ type CourseResponse struct {
 	Chapters []ChapterResponse `json:"chapters"`
 	Status   string            `json:"status"`
 }
-type CourseReponse struct {
-	ID                uuid.UUID `json:"course_id"`
-	CourseTitle       string    `json:"title"`
-	CategoryName      string    `json:"category"`
-	CourseLevel       string    `json:"level"`
-	CourseDescription string    `json:"description"`
-	CoverImage        string    `json:"image_url"`
-}
 
 // Define a response struct for chapters with only the required fields
 type ChapterResponse struct {
@@ -179,6 +171,12 @@ type LessonResponse struct {
 	LessonType string         `json:"type"`
 	Video      *VideoResponse `json:"video"`
 	Pdf        *PdfResponse   `json:"pdf"`
+}
+type VideoResponsForStudent struct {
+	VideoTitle string `json:"title"`
+}
+type PdfResponsForStudent struct {
+	PdfTitle string `json:"title"`
 }
 type VideoResponse struct {
 	VideoTitle string `json:"title"`
@@ -340,14 +338,14 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	category := ctx.Query("category_id")
 	print(category)
 	userID := ctx.Query("instructor_id")
-	page_no := ctx.Query("page_no")
+	page_no := ctx.Query("page")
 
 	parsedpage, _ := strconv.ParseUint(page_no, 0, 64)
 
 	size := ctx.Query("size")
 	parsedsize, _ := strconv.ParseUint(size, 0, 64)
 
-	courses, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize)
+	courses, total_count, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -368,7 +366,10 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	}
 
 	ctx.JSON(200, gin.H{
-		"courses_list": response,
+		"data":        response,
+		"size":        size,
+		"page":        page_no,
+		"total_count": total_count,
 	})
 
 }
@@ -411,4 +412,128 @@ func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
 
 	ctx.JSON(200, response)
 
+}
+
+type CourseDetailsForStudent struct {
+	Profile  ProfileResponse             `json:"profile"`
+	Course   CourseReponse               `json:"course"`
+	Chapters []ChapterResponseForStudent `json:"chapters"`
+	Status   string                      `json:"status"`
+	Count    int
+}
+
+type ProfileResponse struct {
+	FirstName   string `json:"first_name"`
+	LastName    string `json:"last_name"`
+	Designation string `json:"designation"`
+}
+type CourseReponse struct {
+	ID                uuid.UUID `json:"course_id"`
+	CourseTitle       string    `json:"title"`
+	CategoryName      string    `json:"category"`
+	CourseLevel       string    `json:"level"`
+	CourseDescription string    `json:"description"`
+	CoverImage        string    `json:"image_url"`
+}
+
+// Define a response struct for chapters with only the required fields
+type ChapterResponseForStudent struct {
+	ID          uuid.UUID                  `json:"chapter_id"`
+	Title       string                     `json:"title"`
+	Description string                     `json:"description"`
+	Order       int                        `json:"order"`
+	Lesson      []LessonResponseForStudent `json:"lessons"`
+}
+type LessonResponseForStudent struct {
+	ID         uuid.UUID                         `json:"lesson_id"`
+	Order      int                               `json:"order"`
+	LessonType string                            `json:"type"`
+	Video      *VideoResponsForStudentForStudent `json:"video"`
+	Pdf        *PdfResponsForStudentForStudent   `json:"pdf"`
+}
+type VideoResponsForStudentForStudent struct {
+	VideoTitle string `json:"title"`
+}
+type PdfResponsForStudentForStudent struct {
+	PdfTitle string `json:"title"`
+}
+
+func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
+
+	id := ctx.Param("course_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid UUID format",
+		})
+		return
+	}
+
+	courseDetail, err := h.svc.GetCourseDetailsForStudent(ctx, parsedID)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	// Build response
+	response := CourseDetailsForStudent{
+		Count: courseDetail.ChapterCount,
+		Profile: ProfileResponse{
+			FirstName:   courseDetail.Profile.FirstName,
+			LastName:    courseDetail.Profile.LastName,
+			Designation: courseDetail.Profile.Designation,
+		},
+		Course: CourseReponse{
+			ID:                courseDetail.ID,
+			CourseTitle:       courseDetail.CourseTitle,
+			CategoryName:      courseDetail.CourseCategory.Name,
+			CourseLevel:       courseDetail.CourseLevel,
+			CourseDescription: courseDetail.CourseDescription,
+			CoverImage:        courseDetail.CoverImage,
+		},
+		Chapters: make([]ChapterResponseForStudent, 0),
+		Status:   courseDetail.Status,
+	}
+
+	// Map chapters & lessons
+	for _, chapter := range courseDetail.Chapters {
+		chapterResp := ChapterResponseForStudent{
+			ID:          chapter.ID,
+			Title:       chapter.Title,
+			Description: chapter.Description,
+			Order:       chapter.Order,
+			Lesson:      make([]LessonResponseForStudent, 0),
+		}
+
+		for _, lesson := range chapter.Lessons {
+
+			lessonResp := LessonResponseForStudent{
+				ID:         lesson.ID,
+				LessonType: lesson.LessonType,
+				Order:      lesson.Order,
+			}
+
+			switch lesson.LessonType {
+			case "video":
+				if lesson.Video != nil {
+					lessonResp.Video = &VideoResponsForStudentForStudent{
+						VideoTitle: lesson.Video.Title,
+					}
+				}
+			case "pdf":
+				if lesson.Pdf != nil {
+					lessonResp.Pdf = &PdfResponsForStudentForStudent{
+						PdfTitle: lesson.Pdf.Title,
+					}
+				}
+
+			}
+
+			chapterResp.Lesson = append(chapterResp.Lesson, lessonResp)
+		}
+
+		response.Chapters = append(response.Chapters, chapterResp)
+	}
+
+	ctx.JSON(http.StatusOK, response)
 }

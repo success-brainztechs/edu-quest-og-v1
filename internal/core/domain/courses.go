@@ -26,14 +26,24 @@ type CourseAggegate struct {
 	Courses
 	CourseCategory *CourseCategory
 }
+
 type CourseDetails struct {
 	CourseAggegate
 	Chapters []ChapterAggregate
 }
 
+type CourseDetailsForStudent struct {
+	CourseAggegate
+	Chapters     []ChapterAggregate
+	User         *User
+	Profile      *Profile
+	ChapterCount int
+}
+
 type CourseList struct {
 	Courses
-	Profile  string
-	Rating   int
-	Category string
+	Profile     string
+	Rating      int
+	Category    string
+	Total_count int
 }
