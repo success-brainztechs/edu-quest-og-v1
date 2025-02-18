@@ -20,10 +20,18 @@ func NewRouter(
 	courseHandler CourseHandler,
 	chapterHandler ChapterHandler,
 	lessonHandler LessonHandler,
+	enrollmentHandler EnrollmentHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
 	router.Use(CORSMiddleware())
+
+	v3 := router.Group("/student")
+	{
+		v3.POST("/enroll", enrollmentHandler.Enroll)
+		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
+
+	}
 
 	v2 := router.Group("/public")
 	{

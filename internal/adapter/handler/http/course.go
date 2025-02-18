@@ -537,3 +537,92 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, response)
 }
+
+type CourseDetailsForEnrolledStudent struct {
+	Profile  ProfileResponse   `json:"profile"`
+	Course   CourseReponse     `json:"course"`
+	Chapters []ChapterResponse `json:"chapters"`
+	Status   string            `json:"status"`
+	Count    int
+}
+
+func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
+
+	id := ctx.Param("course_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid UUID format",
+		})
+		return
+	}
+
+	courseDetail, err := h.svc.GetCourseDetailsForEnrolledStudent(ctx, parsedID)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	// Build response
+	response := CourseDetailsForEnrolledStudent{
+		Count: courseDetail.ChapterCount,
+		Profile: ProfileResponse{
+			FirstName:   courseDetail.Profile.FirstName,
+			LastName:    courseDetail.Profile.LastName,
+			Designation: courseDetail.Profile.Designation,
+		},
+		Course: CourseReponse{
+			ID:                courseDetail.ID,
+			CourseTitle:       courseDetail.CourseTitle,
+			CategoryName:      courseDetail.CourseCategory.Name,
+			CourseLevel:       courseDetail.CourseLevel,
+			CourseDescription: courseDetail.CourseDescription,
+			CoverImage:        courseDetail.CoverImage,
+		},
+		Chapters: make([]ChapterResponse, 0),
+		Status:   courseDetail.Status,
+	}
+
+	for _, chapter := range courseDetail.Chapters {
+		chapterResp := ChapterResponse{
+			ID:          chapter.ID,
+			Title:       chapter.Title,
+			Description: chapter.Description,
+			Order:       chapter.Order,
+			Lesson:      make([]LessonResponse, 0),
+		}
+
+		for _, lesson := range chapter.Lessons {
+
+			lessonResp := LessonResponse{
+				ID:         lesson.ID,
+				LessonType: lesson.LessonType,
+				Order:      lesson.Order,
+			}
+
+			switch lesson.LessonType {
+			case "video":
+				if lesson.Video != nil {
+					lessonResp.Video = &VideoResponse{
+						VideoTitle: lesson.Video.Title,
+						ContentUrl: lesson.Video.VideoUrl,
+					}
+				}
+			case "pdf":
+				if lesson.Pdf != nil {
+					lessonResp.Pdf = &PdfResponse{
+						PdfTitle:   lesson.Pdf.Title,
+						ContentUrl: lesson.Pdf.PdfUrl,
+					}
+				}
+
+			}
+
+			chapterResp.Lesson = append(chapterResp.Lesson, lessonResp)
+		}
+
+		response.Chapters = append(response.Chapters, chapterResp)
+	}
+
+	ctx.JSON(http.StatusOK, response)
+}

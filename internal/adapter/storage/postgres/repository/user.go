@@ -109,22 +109,25 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	return &user, nil
 }
 
-func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error) {
+func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, string, error) {
 	var phonenumber, bio sql.NullString
 
 	query, args, err := sq.Select(
-		"id", "firstname", "middlename", "lastname", "phonenumber", "bio",
-		"email", "user_id").
-		From("profile").
-		Where(sq.Eq{"user_id": id}).
-		Where("deleted_at IS NULL").
+		"p.id", "p.firstname", "p.middlename", "p.lastname", "p.phonenumber", "p.bio",
+		"p.email", "p.user_id", "r.role_type").
+		From("profile AS P").
+		Join("users U ON U.ID=P.USER_ID").
+		Join("ROLE R ON R.ID=U.ROLE_ID").
+		Where(sq.Eq{"P.user_id": id}).
+		Where("p.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	var profile domain.Profile
+	var roletype string
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
 		&profile.ID,         // UUID
@@ -135,10 +138,11 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 		&bio,
 		&profile.Email,
 		&profile.User_ID, // UUID
+		&roletype,
 	)
 
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	// Handle nullable fields
@@ -153,7 +157,7 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 		profile.Bio = ""
 	}
 
-	return &profile, nil
+	return &profile, roletype, nil
 }
 
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {

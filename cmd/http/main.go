@@ -67,7 +67,11 @@ func main() {
 	LessonService := service.NewLessonService(LessonRepo)
 	LessonHandler := http.NewLessonHandler(LessonService)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler)
+	EnrollmentRepo := repository.NewEnrollmentRepository(db)
+	EnrollmentService := service.NewEnrollmentService(EnrollmentRepo)
+	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
+
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")

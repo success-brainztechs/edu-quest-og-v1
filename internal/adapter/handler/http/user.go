@@ -80,13 +80,13 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		return
 	}
 
-	profile, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
+	profile, role_type, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	rsp := getDetailsResponse(profile)
+	rsp := getDetailsResponse(profile, role_type)
 
 	ctx.JSON(http.StatusOK, rsp)
 }
@@ -134,7 +134,7 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		return
 	}
 
-	rsp := getDetailsResponse(p2)
+	rsp := getDetailsResponse(p2, "")
 
 	ctx.JSON(http.StatusOK, rsp)
 

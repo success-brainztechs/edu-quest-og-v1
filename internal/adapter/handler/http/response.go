@@ -36,9 +36,10 @@ type profileResponse struct {
 	Phone      string `json:"phone"`
 	Bio        string `json:"bio"`
 	Email      string `json:"email"`
+	Roletype   string `json:"role_type"`
 }
 
-func getDetailsResponse(profile *domain.Profile) profileResponse {
+func getDetailsResponse(profile *domain.Profile, roletype string) profileResponse {
 	return profileResponse{
 		FirstName:  profile.FirstName,
 		MiddleName: profile.MiddleName,
@@ -46,5 +47,6 @@ func getDetailsResponse(profile *domain.Profile) profileResponse {
 		Phone:      profile.PhoneNumber,
 		Bio:        profile.Bio,
 		Email:      profile.Email,
+		Roletype:   roletype,
 	}
 }

@@ -14,7 +14,7 @@ type UserRepository interface {
 	GetUserByUserName(ctx context.Context, email string) (*domain.User, error)
 
 	//GetUserById selects user by ID
-	GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, error)
+	GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, string, error)
 
 	//GetRoleIDByRoleType gets the RoleID according to the RoleType
 	GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error)
@@ -38,7 +38,7 @@ type UserService interface {
 	// Register registers a new user
 	Register(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error)
 	//Gets the Profile of requested user
-	GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, error)
+	GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, string, error)
 	//Updates the profile
 	UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error)
 

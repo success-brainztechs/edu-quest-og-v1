@@ -535,6 +535,7 @@ func (lr *LessonRepository) GetLessonCount(ctx context.Context, chapterID uuid.U
 		Join("chapters As ch on ch.Id=l.chapter_id").
 		Join("courses As c on c.ID=ch.course_id").
 		Where(sq.Eq{"ch.id": chapterID}).
+		Where("l.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -552,11 +553,31 @@ func (lr *LessonRepository) GetLessonCount(ctx context.Context, chapterID uuid.U
 	return count, nil
 }
 
-func (lr *LessonRepository) UpdateLessonStatusToPublish(ctx context.Context, count int) error {
+func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context) error {
 
 	query, args, err := sq.
 		Update("chapters").
 		Set("status", "published").
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("failed to build query: %w", err)
+	}
+	_, execErr := lr.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
+}
+func (lr *LessonRepository) UpdateChapterStatusToDraft(ctx context.Context) error {
+
+	query, args, err := sq.
+		Update("chapters").
+		Set("status", "draft").
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 

@@ -63,18 +63,18 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 
 }
 
-func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, error) {
+func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, string, error) {
 	// Ensure user payload is not nil
 	if userPayload == nil {
-		return nil, errors.New("invalid authorization payload")
+		return nil, "", errors.New("invalid authorization payload")
 	}
 	// Fetch profile from the repository
-	profile, err := s.repo.GetProfileByUserID(ctx, userPayload.UserId)
+	profile, role, err := s.repo.GetProfileByUserID(ctx, userPayload.UserId)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return profile, nil
+	return profile, role, nil
 
 }
 
@@ -111,7 +111,7 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
 
-	existingProfile, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
+	existingProfile, _, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, err

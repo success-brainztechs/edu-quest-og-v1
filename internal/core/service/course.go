@@ -164,3 +164,7 @@ func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userPar
 func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 	return s.repo.GetCourseDetailsForStudent(ctx, courseID)
 }
+
+func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+	return s.repo.GetCourseDetailsForEnrolledStudent(ctx, courseID)
+}

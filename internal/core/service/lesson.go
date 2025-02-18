@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,17 +45,19 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 	}
 
 	if count > 0 {
-		err := ls.Repo.UpdateLessonStatusToPublish(ctx, count)
+		err := ls.Repo.UpdateChapterStatusToPublish(ctx)
 
 		if err != nil {
 			return nil, err
 		}
+		fmt.Print("count offff lessonnn", count)
 
 	}
 
-	return lesson, err
+	return lesson, nil
 
 }
+
 func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
 
 	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.ID) // just return domain.Lesson
@@ -129,7 +132,7 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		return nil, errors.New("unsupported lesson type")
 	}
 
-	return lss, err
+	return lss, nil
 }
 
 func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) error {
@@ -160,6 +163,29 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		if err != nil {
 			return err
 		}
+		count, err := s.Repo.GetLessonCount(ctx, lss.ChapterID)
+
+		if err != nil {
+			return err
+
+		}
+
+		if count > 0 {
+			err := s.Repo.UpdateChapterStatusToPublish(ctx)
+
+			if err != nil {
+				return err
+			}
+			fmt.Print("count offff lessonnn", count)
+
+		}
+		if count == 0 {
+			err := s.Repo.UpdateChapterStatusToDraft(ctx)
+			if err != nil {
+				return err
+			}
+		}
+
 	case "video":
 
 		lesson_video, err := s.Repo.GetVideoByLessonId(ctx, less.ID)
@@ -175,6 +201,28 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		err = s.Repo.DeleteLessonByID(ctx, less.ID)
 		if err != nil {
 			return err
+		}
+		count, err := s.Repo.GetLessonCount(ctx, lss.ChapterID)
+
+		if err != nil {
+			return err
+
+		}
+
+		if count > 0 {
+			err := s.Repo.UpdateChapterStatusToPublish(ctx)
+
+			if err != nil {
+				return err
+			}
+			fmt.Print("count offff lessonnn", count)
+
+		}
+		if count == 0 {
+			err := s.Repo.UpdateChapterStatusToDraft(ctx)
+			if err != nil {
+				return err
+			}
 		}
 
 	}

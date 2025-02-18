@@ -43,8 +43,9 @@ func (cr *ChaptersRepository) NewChapter(ctx context.Context, chapter *domain.Ch
 	return chapter, nil
 }
 func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
+	var deleted_at sql.NullTime
 	query, args, err := sq.
-		Select("users.ID").
+		Select("users.ID", "deleted_at").
 		From("chapters").Join("courses ON courses.id=chapters.course_id").
 		Join("users ON users.id=courses.created_by").
 		Where(sq.Eq{"chapters.id": chid}).
@@ -57,7 +58,7 @@ func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid
 		return uuid.Nil, err
 	}
 	var id uuid.UUID
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(&id)
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&id, &deleted_at)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -547,8 +547,18 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 
 	var courseList []*domain.CourseList
 
+	//detailMap := make(map[uuid.UUID]*domain.CourseList)
+
 	for rows.Next() {
 		var course domain.CourseList
+
+		// var(courseID uuid.UUID
+		// courseTitle string
+		// price  sql.NullString
+		// cover_image
+
+		// )
+		// var course domain.CourseList
 
 		err := rows.Scan(
 			&course.ID,
@@ -680,7 +690,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"PDF.ID",
 		"V.TITLE AS video_title",
 		"PDF.TITLE AS pdf_title",
-		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL) AS total_chapter_count",
+		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
 	).
 		From("COURSES C").
 		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
@@ -691,6 +701,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
 		Where(sq.Eq{"C.ID": courseID}).
+		Where(sq.Eq{"CH.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -831,6 +842,215 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 						lessonAgg.Pdf = &domain.Pdf{
 							Id:    pdfID.UUID,
 							Title: pdfTitle.String,
+						}
+					}
+
+					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
+				}
+			}
+
+		}
+
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("row iteration error: %w", err)
+	}
+
+	if courseDetail == nil {
+		return nil, fmt.Errorf("course not found or unauthorized")
+	}
+
+	for _, ch := range chapterMap {
+		courseDetail.Chapters = append(courseDetail.Chapters, *ch)
+	}
+
+	return courseDetail, nil
+}
+func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+
+	query, args, err := sq.Select(
+		"P.firstname",
+		"P.lastname",
+		"P.DESIGNATION",
+		"C.ID AS course_id",
+		"C.TITLE",
+		"C.LEVEL",
+		"C.COVER_IMAGE",
+		"C.DESCRIPTION",
+		"C.STATUS",
+		"CAT.NAME AS category_name",
+		"CH.ID AS chapter_id",
+		"CH.TITLE AS chapter_title",
+		"CH.DESCRIPTION AS chapter_description",
+		"CH.CHAPTER_ORDER",
+		"CH.STATUS AS chapter_status",
+		"L.ID AS lesson_id",
+		"L.LESSON_TYPE",
+		"L.LESSON_ORDER",
+		"V.ID",
+		"V.Video_url",
+		"PDF.ID",
+		"PDF.pdf_url",
+		"V.TITLE AS video_title",
+		"PDF.TITLE AS pdf_title",
+		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
+	).
+		From("COURSES C").
+		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
+		Join("PROFILE P ON P.USER_ID = U.ID AND P.DELETED_AT IS NULL").
+		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
+		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
+		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
+		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
+		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
+		Where(sq.Eq{"C.ID": courseID}).
+		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := cr.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var courseDetail *domain.CourseDetailsForStudent
+
+	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
+
+	for rows.Next() {
+		var (
+			firstname          string
+			lastname           string
+			designation        sql.NullString
+			courseID           uuid.UUID
+			courseTitle        string
+			courseLevel        string
+			coverImage         string
+			courseStatus       string
+			courseDescription  string
+			categoryName       string
+			chapterID          uuid.NullUUID
+			chapterTitle       sql.NullString
+			chapterDescription sql.NullString
+			chapterOrder       sql.NullInt16
+			chapterStatus      sql.NullString
+			lessonId           uuid.NullUUID
+			lessonType         sql.NullString
+			lessonOrder        sql.NullInt16
+			videoID            uuid.NullUUID
+			videoUrl           sql.NullString
+			pdfID              uuid.NullUUID
+			PdfUrl             sql.NullString
+
+			videoTitle sql.NullString
+			pdfTitle   sql.NullString
+			count      int
+		)
+
+		// Scan the row into variables
+		if err := rows.Scan(
+			&firstname,
+			&lastname,
+			&designation,
+			&courseID,
+			&courseTitle,
+			&courseLevel,
+			&coverImage,
+			&courseDescription,
+			&courseStatus,
+			&categoryName,
+			&chapterID,
+			&chapterTitle,
+			&chapterDescription,
+			&chapterOrder,
+			&chapterStatus,
+			&lessonId,
+			&lessonType,
+			&lessonOrder,
+			&videoID,
+			&videoUrl,
+			&pdfID,
+			&PdfUrl,
+			&videoTitle,
+			&pdfTitle,
+			&count,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+
+		if courseDetail == nil {
+			courseDetail = &domain.CourseDetailsForStudent{
+
+				ChapterCount: count,
+				Profile: &domain.Profile{
+					FirstName:   firstname,
+					LastName:    lastname,
+					Designation: designation.String,
+				},
+				CourseAggegate: domain.CourseAggegate{
+					Courses: domain.Courses{
+						ID:                courseID,
+						CourseTitle:       courseTitle,
+						CourseLevel:       courseLevel,
+						CoverImage:        coverImage,
+						CourseDescription: courseDescription,
+						Status:            courseStatus,
+					},
+					CourseCategory: &domain.CourseCategory{
+						Name: categoryName,
+					},
+				},
+				Chapters: []domain.ChapterAggregate{},
+			}
+
+		}
+
+		// If the chapter exists, append it to the chapters slice
+		if chapterID.Valid {
+			if _, exists := chapterMap[chapterID.UUID]; !exists {
+				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
+
+					Chapters: domain.Chapters{
+						ID:          chapterID.UUID,
+						CourseID:    courseID,
+						Title:       chapterTitle.String,
+						Description: chapterDescription.String,
+						Status:      chapterStatus.String,
+						Order:       int(chapterOrder.Int16),
+					},
+					Lessons: []domain.LessonAggregate{},
+				}
+			}
+			if lessonId.Valid {
+				if _, exists := chapterMap[chapterID.UUID]; exists {
+
+					lessonAgg := domain.LessonAggregate{
+						Lessons: domain.Lessons{
+							ID:         lessonId.UUID,
+							LessonType: lessonType.String,
+							Order:      int(lessonOrder.Int16),
+						},
+					}
+
+					if videoID.Valid {
+						lessonAgg.Video = &domain.Video{
+							Id:       videoID.UUID,
+							Title:    videoTitle.String,
+							VideoUrl: videoUrl.String,
+						}
+
+					}
+					if pdfID.Valid {
+						lessonAgg.Pdf = &domain.Pdf{
+							Id:     pdfID.UUID,
+							Title:  pdfTitle.String,
+							PdfUrl: PdfUrl.String,
 						}
 					}
 
