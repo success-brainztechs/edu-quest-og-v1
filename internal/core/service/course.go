@@ -115,7 +115,19 @@ func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, c
 		return errors.New("status not accepted")
 	}
 
+	if status == "published" {
+		chaptercount, err := s.repo.GetChapterCount(ctx, courseID)
+		if err != nil {
+			return errors.New("error in getting the count")
+		}
+		if chaptercount == 0 {
+			s.repo.UpdateCourseStatus(ctx, "draft", courseID)
+			return errors.New("to publish course you must have atleast one published chapter ")
+		}
+	}
+
 	return s.repo.UpdateCourseStatus(ctx, status, courseID)
+
 }
 
 func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) error {

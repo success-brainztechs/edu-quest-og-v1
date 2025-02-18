@@ -1076,3 +1076,28 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 	return courseDetail, nil
 }
+
+func (cr *CourseRepository) GetChapterCount(ctx context.Context, course_id uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("count(*)").
+		From("chapters as ch").
+		Where(sq.Eq{"course_id": course_id}).
+		Where(sq.Eq{"status": "published"}).
+		Where("ch.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	var count int
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	// Return the count
+	return count, nil
+}
