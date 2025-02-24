@@ -18,8 +18,8 @@ type LessonRepository interface {
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
 	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
 	GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error)
-	UpdateChapterStatusToPublish(ctx context.Context) error
-	UpdateChapterStatusToDraft(ctx context.Context) error
+	UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error
+	UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error
 	DeleteLessonByID(ctx context.Context, lesson uuid.UUID) error
 	DeletePdfByID(ctx context.Context, pdfID uuid.UUID) error
 	DeleteVideoByID(ctx context.Context, videoID uuid.UUID) error

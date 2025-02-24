@@ -905,6 +905,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
 		Where(sq.Eq{"C.ID": courseID}).
+		Where(sq.Eq{"Ch.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

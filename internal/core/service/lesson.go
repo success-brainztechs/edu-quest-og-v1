@@ -45,7 +45,7 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 	}
 
 	if count > 0 {
-		err := ls.Repo.UpdateChapterStatusToPublish(ctx)
+		err := ls.Repo.UpdateChapterStatusToPublish(ctx, lss.ChapterID)
 
 		if err != nil {
 			return nil, err
@@ -171,7 +171,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		}
 
 		if count > 0 {
-			err := s.Repo.UpdateChapterStatusToPublish(ctx)
+			err := s.Repo.UpdateChapterStatusToPublish(ctx, lss.ChapterID)
 
 			if err != nil {
 				return err
@@ -180,7 +180,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 
 		}
 		if count == 0 {
-			err := s.Repo.UpdateChapterStatusToDraft(ctx)
+			err := s.Repo.UpdateChapterStatusToDraft(ctx, lss.ChapterID)
 			if err != nil {
 				return err
 			}
@@ -210,7 +210,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		}
 
 		if count > 0 {
-			err := s.Repo.UpdateChapterStatusToPublish(ctx)
+			err := s.Repo.UpdateChapterStatusToPublish(ctx, lss.ChapterID)
 
 			if err != nil {
 				return err
@@ -219,7 +219,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 
 		}
 		if count == 0 {
-			err := s.Repo.UpdateChapterStatusToDraft(ctx)
+			err := s.Repo.UpdateChapterStatusToDraft(ctx, lss.ChapterID)
 			if err != nil {
 				return err
 			}

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -56,4 +57,90 @@ func (er *EnrollmentRepository) GetEnrolledStudentIDByCourseId(ctx context.Conte
 	err = er.DB.QueryRow(ctx, query, CourseId, userID).Scan(&exists)
 
 	return exists, err
+}
+
+func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
+	var rating, price sql.NullString
+	var totalCount int
+
+	query := sq.
+		Select(
+			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
+			"c.id",
+			"c.title",
+			"c.price",
+			"r.rating",
+			"cc.name",
+			"COUNT(*) OVER () AS total_count",
+		).
+		From("enrollments AS e").
+		Join("courses AS c ON c.id = e.course_id").
+		LeftJoin("course_category AS cc ON cc.id = c.category_id").
+		LeftJoin("ratings AS r ON r.course_id = c.id").
+		LeftJoin("users AS u ON u.id = c.created_by").
+		LeftJoin("profile AS p ON p.user_id = u.id").
+		Where(sq.Eq{"e.user_id": userID}).
+		Where("e.deleted_at IS NULL").
+		GroupBy("e.user_id, c.id, r.rating, p.id, cc.id").
+		OrderBy("c.created_at DESC").
+		Limit(size).Offset((page - 1) * size)
+
+	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
+	if err != nil {
+		return nil, 0, err
+	}
+
+	rows, err := er.DB.Query(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var courseList []*domain.CourseList
+
+	for rows.Next() {
+		var course domain.CourseList
+
+		err := rows.Scan(
+			&course.Profile,
+			&course.ID,
+			&course.CourseTitle,
+			&price,
+			&rating,
+			&course.Category,
+			&totalCount,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		courseList = append(courseList, &course)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, 0, err
+	}
+
+	return courseList, totalCount, nil
+}
+
+func (er *EnrollmentRepository) GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error) {
+	var count int
+	query, args, err := sq.
+		Select("Count(*)").
+		From("enrollments").
+		Where(sq.Eq{"user_id": userId}).
+		Where("deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	err = er.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+
 }

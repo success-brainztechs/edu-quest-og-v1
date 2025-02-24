@@ -553,11 +553,12 @@ func (lr *LessonRepository) GetLessonCount(ctx context.Context, chapterID uuid.U
 	return count, nil
 }
 
-func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context) error {
+func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error {
 
 	query, args, err := sq.
 		Update("chapters").
 		Set("status", "published").
+		Where(sq.Eq{"id": chapter_id}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -572,11 +573,12 @@ func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context) er
 	return nil
 
 }
-func (lr *LessonRepository) UpdateChapterStatusToDraft(ctx context.Context) error {
+func (lr *LessonRepository) UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error {
 
 	query, args, err := sq.
 		Update("chapters").
 		Set("status", "draft").
+		Where(sq.Eq{"id": chapter_id}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

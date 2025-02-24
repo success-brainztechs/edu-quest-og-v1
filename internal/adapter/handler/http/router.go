@@ -30,6 +30,8 @@ func NewRouter(
 	{
 		v3.POST("/enroll", enrollmentHandler.Enroll)
 		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
+		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
+		v3.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
 
 	}
 

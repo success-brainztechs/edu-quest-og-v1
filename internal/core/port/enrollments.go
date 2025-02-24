@@ -11,9 +11,13 @@ import (
 type EnrollmentRepository interface {
 	InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
 	GetEnrolledStudentIDByCourseId(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (bool, error)
+	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error)
+	GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
 }
 
 type EnrollmentService interface {
 	Enroll(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
 	IsStudentEnrolled(ctx context.Context, userID, courseId uuid.UUID) error
+	GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error)
+	GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
 }

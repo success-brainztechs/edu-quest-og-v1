@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -104,6 +105,85 @@ func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 	ctx.JSON(200, gin.H{
 
 		"Message": " Student is enrolled",
+	})
+
+}
+
+func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) {
+
+	page_no := ctx.Query("page")
+	parsedpage, _ := strconv.ParseUint(page_no, 0, 64)
+
+	size := ctx.Query("size")
+	parsedsize, _ := strconv.ParseUint(size, 0, 64)
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	response := make([]gin.H, 0)
+	for _, c := range courses {
+		response = append(response, gin.H{
+
+			"course_id":       c.ID,
+			"title":           c.CourseTitle,
+			"instructor_name": c.Profile,
+			"price":           c.Price,
+			"rating":          c.Rating,
+			"image":           c.CoverImage,
+			"category":        c.Category,
+		})
+	}
+
+	ctx.JSON(200, gin.H{
+		"data":        response,
+		"size":        size,
+		"page":        page_no,
+		"total_count": total_count,
+	})
+
+}
+
+func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+
+	count, err := h.svc.GetCourseCountOfEnrolledStudent(ctx, userPayload.UserId)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(200, gin.H{
+
+		"enrolled_course":  count,
+		"active_course":    10,
+		"completed_course": 15,
 	})
 
 }

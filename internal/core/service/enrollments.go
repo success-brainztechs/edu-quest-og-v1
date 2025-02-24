@@ -46,3 +46,19 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, u
 	return nil
 
 }
+func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
+
+	if page <= 0 {
+		page = 1
+	}
+	if size <= 0 {
+		size = 9
+	}
+
+	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size)
+
+}
+
+func (ens *EnrollmentService) GetCourseCountOfEnrolledStudent(ctx context.Context, userID uuid.UUID) (int, error) {
+	return ens.repo.GetCourseCountOfEnrolledStudent(ctx, userID)
+}
