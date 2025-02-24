@@ -26,7 +26,7 @@ func NewRouter(
 	router := gin.Default()
 	router.Use(CORSMiddleware())
 
-	v3 := router.Group("/student")
+	v3 := router.Group("/student").Use(authMiddleware(token))
 	{
 		v3.POST("/enroll", enrollmentHandler.Enroll)
 		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
@@ -35,6 +35,8 @@ func NewRouter(
 
 	v2 := router.Group("/public")
 	{
+		v2.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
+
 		v2.GET("/courses", courseHandler.GetAllCourse)
 		v2.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 

@@ -55,8 +55,12 @@ func main() {
 	roleService := service.NewRoleService(roleRepo)
 	roleHandler := http.NewRoleHandler(roleService)
 
+	EnrollmentRepo := repository.NewEnrollmentRepository(db)
+	EnrollmentService := service.NewEnrollmentService(EnrollmentRepo)
+	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
+
 	courseRepo := repository.NewCourseRepository(db)
-	courseService := service.NewCourseService(courseRepo)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService)
 	courseHander := http.NewCourseHandler(courseService)
 
 	chapterRepo := repository.NewChapterRepository(db)
@@ -66,10 +70,6 @@ func main() {
 	LessonRepo := repository.NewLessonRepository(db)
 	LessonService := service.NewLessonService(LessonRepo)
 	LessonHandler := http.NewLessonHandler(LessonService)
-
-	EnrollmentRepo := repository.NewEnrollmentRepository(db)
-	EnrollmentService := service.NewEnrollmentService(EnrollmentRepo)
-	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 
 	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler)
 

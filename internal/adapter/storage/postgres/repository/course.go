@@ -1101,3 +1101,47 @@ func (cr *CourseRepository) GetChapterCount(ctx context.Context, course_id uuid.
 	// Return the count
 	return count, nil
 }
+
+func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error) {
+	var rating, price sql.NullString
+
+	query, args, err := sq.
+		Select(
+			`c.id`,
+			`c.title`,
+			`c.price`,
+			`c.cover_image`,
+			`r.rating`,
+			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
+			`CC.NAME`,
+		).From("courses AS c").
+		LeftJoin("Course_Category AS CC ON CC.id = C.category_id").
+		LeftJoin("users AS u ON u.id=c.created_by").
+		LeftJoin("profile AS p ON p.user_id = u.id").
+		LeftJoin("ratings AS r ON r.course_id = c.id").
+		Where(sq.Eq{"c.status": "published"}).
+		Where(sq.Eq{"c.id": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, errors.New("error creating the query")
+	}
+
+	var CourseList domain.CourseList
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&CourseList.ID,
+		&CourseList.CourseTitle,
+		&price,
+		&CourseList.CoverImage,
+		&rating,
+		&CourseList.Profile,
+		&CourseList.Category,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &CourseList, nil
+
+}

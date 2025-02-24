@@ -12,15 +12,15 @@ import (
 )
 
 type CourseService struct {
-	repo port.CourseRepository
+	repo              port.CourseRepository
+	enrollmentService port.EnrollmentService
 }
 
-func NewCourseService(repo port.CourseRepository) *CourseService {
-	return &CourseService{repo: repo}
+func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService) *CourseService {
+	return &CourseService{repo: repo, enrollmentService: eservice}
 }
 
 func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAggegate) (*domain.CourseAggegate, error) {
-	// Generate IDs and timestamps
 
 	c.Courses.ID = uuid.New()
 	now := time.Now()
@@ -177,6 +177,16 @@ func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID
 	return s.repo.GetCourseDetailsForStudent(ctx, courseID)
 }
 
-func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+	// check enrollment
+	err := s.enrollmentService.IsStudentEnrolled(ctx, courseID, userID)
+	if err != nil {
+		return nil, err
+	}
+
 	return s.repo.GetCourseDetailsForEnrolledStudent(ctx, courseID)
+}
+
+func (s *CourseService) GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error) {
+	return s.repo.GetOneCourse(ctx, courseID)
 }

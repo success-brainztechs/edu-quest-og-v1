@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 	"main.go/internal/core/domain"
@@ -27,5 +28,21 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments)
 	}
 
 	return ess, nil
+
+}
+
+func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
+
+	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseID, userID)
+
+	if err != nil {
+		return err
+	}
+
+	if !b {
+		return errors.New("student not enrolled")
+	}
+
+	return nil
 
 }

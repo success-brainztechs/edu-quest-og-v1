@@ -333,6 +333,36 @@ func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
 
 }
 
+func (h *CourseHandler) GetSingleDetailOfCourse(ctx *gin.Context) {
+
+	id := ctx.Param("course_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid UUID format",
+		})
+		return
+	}
+
+	c, err := h.svc.GetOneCourse(ctx, parsedID)
+
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	ctx.JSON(200, gin.H{
+		"course_id":       c.ID,
+		"title":           c.CourseTitle,
+		"instructor_name": c.Profile,
+		"price":           c.Price,
+		"rating":          c.Rating,
+		"image":           c.CoverImage,
+		"category":        c.Category,
+	})
+
+}
+
 func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 
 	category := ctx.Query("category_id")
@@ -548,6 +578,17 @@ type CourseDetailsForEnrolledStudent struct {
 
 func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
 	id := ctx.Param("course_id")
 
 	parsedID, err := uuid.Parse(id)
@@ -558,7 +599,7 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 		return
 	}
 
-	courseDetail, err := h.svc.GetCourseDetailsForEnrolledStudent(ctx, parsedID)
+	courseDetail, err := h.svc.GetCourseDetailsForEnrolledStudent(ctx, parsedID, userPayload.UserId)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

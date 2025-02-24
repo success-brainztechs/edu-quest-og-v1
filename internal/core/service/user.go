@@ -89,7 +89,7 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 	if err != nil {
 
-		return errors.New("you got this")
+		return err
 
 	}
 

@@ -174,7 +174,7 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 
 	err = h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userID)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 
 	}
