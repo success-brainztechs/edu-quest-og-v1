@@ -13,6 +13,7 @@ type EnrollmentRepository interface {
 	GetEnrolledStudentIDByCourseId(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (bool, error)
 	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error)
 	GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
+	GetEnrollmentIdByCourseIdAndUserID(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (uuid.UUID, error)
 }
 
 type EnrollmentService interface {
