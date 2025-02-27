@@ -10,11 +10,12 @@ import (
 )
 
 type EnrollmentService struct {
-	repo port.EnrollmentRepository
+	repo       port.EnrollmentRepository
+	lessonRepo port.EnrollmentLessonRepository
 }
 
-func NewEnrollmentService(Repo port.EnrollmentRepository) *EnrollmentService {
-	return &EnrollmentService{repo: Repo}
+func NewEnrollmentService(Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository) *EnrollmentService {
+	return &EnrollmentService{repo: Repo, lessonRepo: lrepo}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments) (*domain.Enrollments, error) {
@@ -30,6 +31,15 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments)
 	return ess, nil
 
 }
+
+// func (Ens *EnrollmentService) InsertInEnrollmentLesson(ctx context.Context, ed *domain.EnrollmentLesson) (*domain.EnrollmentLesson, error) {
+// 	ed.ID = uuid.New()
+// 	enrollmetId, err := Ens.repo.GetEnrollmentIdByCourseIdAndUserID(ctx, ed.CourseID, ed.UserID)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	ed.EnrollmentID = enrollmetId
+// }
 
 func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
 

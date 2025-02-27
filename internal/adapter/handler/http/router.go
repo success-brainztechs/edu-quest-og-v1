@@ -21,6 +21,8 @@ func NewRouter(
 	chapterHandler ChapterHandler,
 	lessonHandler LessonHandler,
 	enrollmentHandler EnrollmentHandler,
+	progressHandler ProgressTrackingHandler,
+
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -32,6 +34,7 @@ func NewRouter(
 		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
 		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
 		v3.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
+		v3.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
 
 	}
 

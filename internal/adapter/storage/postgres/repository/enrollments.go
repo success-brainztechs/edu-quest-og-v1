@@ -58,6 +58,27 @@ func (er *EnrollmentRepository) GetEnrolledStudentIDByCourseId(ctx context.Conte
 
 	return exists, err
 }
+func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (uuid.UUID, error) {
+
+	query, args, err := sq.
+		Select("id").
+		From("enrollments").
+		Where(sq.Eq{"course_id": CourseId}).
+		Where(sq.Eq{"user_id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var enrollmentID uuid.UUID
+	err = er.DB.QueryRow(ctx, query, args...).Scan(&enrollmentID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return enrollmentID, nil
+
+}
 
 func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
 	var rating, price sql.NullString
