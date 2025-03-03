@@ -37,7 +37,7 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		return nil, err
 	}
 
-	count, err := ls.Repo.GetLessonCount(ctx, lss.ChapterID)
+	count, err := ls.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
 
 	if err != nil {
 		return nil, err
@@ -163,7 +163,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		if err != nil {
 			return err
 		}
-		count, err := s.Repo.GetLessonCount(ctx, lss.ChapterID)
+		count, err := s.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
 
 		if err != nil {
 			return err
@@ -202,7 +202,7 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		if err != nil {
 			return err
 		}
-		count, err := s.Repo.GetLessonCount(ctx, lss.ChapterID)
+		count, err := s.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
 
 		if err != nil {
 			return err
@@ -227,5 +227,15 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 
 	}
 	return nil
+
+}
+
+func (s *LessonService) GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error) {
+
+	count, err := s.Repo.GetLessonCountByCourseID(ctx, courseID)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
 
 }

@@ -20,9 +20,14 @@ func NewEnrollmentRepository(db *postgres.DB) *EnrollmentRepository {
 	return &EnrollmentRepository{DB: db}
 }
 
-func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error) {
+func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments, courseProgress *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
 
-	query, args, err := sq.
+	tx, err := er.DB.Begin(ctx) // Start a transactio
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback(ctx) // Ensure rollback if any error occurs
+	enrollmentquery, enrollmentargs, err := sq.
 		Insert("enrollments").
 		Columns("id", "course_id", "user_id", "created_at", "updated_at").
 		Values(enrolledstudent.ID, enrolledstudent.CourseID, enrolledstudent.UserID, time.Now(), time.Now()).
@@ -31,15 +36,39 @@ func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrol
 		ToSql()
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 
 	}
 
-	err = er.DB.QueryRow(ctx, query, args...).Scan(&enrolledstudent.ID)
+	err = er.DB.QueryRow(ctx, enrollmentquery, enrollmentargs...).Scan(&enrolledstudent.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return enrolledstudent, nil
+	progressQuery, progressArgs, err := sq.
+		Insert("user_course_progress").
+		Columns("id", "user_id", "course_id", "progress_percentage", "is_completed", "last_accessed_at", "created_at", "updated_at").
+		Values(courseProgress.Id, courseProgress.UserId, courseProgress.CourseID, 5, "false", time.Now(), time.Now(), time.Now()).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	err = tx.QueryRow(ctx, progressQuery, progressArgs...).Scan(&courseProgress.Id)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// Commit transaction
+	err = tx.Commit(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return enrolledstudent, courseProgress, nil
+
 }
 
 func (er *EnrollmentRepository) GetEnrolledStudentIDByCourseId(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (bool, error) {

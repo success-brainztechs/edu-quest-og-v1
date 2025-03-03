@@ -35,6 +35,8 @@ func NewRouter(
 		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
 		v3.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
 		v3.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
+		v3.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
+		v3.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
 
 	}
 

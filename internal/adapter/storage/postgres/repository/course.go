@@ -742,10 +742,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			lessonOrder        sql.NullInt16
 			videoID            uuid.NullUUID
 			pdfID              uuid.NullUUID
-
-			videoTitle sql.NullString
-			pdfTitle   sql.NullString
-			count      int
+			videoTitle         sql.NullString
+			pdfTitle           sql.NullString
+			count              int
 		)
 
 		// Scan the row into variables
@@ -781,6 +780,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			courseDetail = &domain.CourseDetailsForStudent{
 
 				ChapterCount: count,
+
 				Profile: &domain.Profile{
 					FirstName:   firstname,
 					LastName:    lastname,
@@ -867,7 +867,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 
 	return courseDetail, nil
 }
-func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 
 	query, args, err := sq.Select(
 		"P.firstname",
@@ -894,6 +894,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		"PDF.pdf_url",
 		"V.TITLE AS video_title",
 		"PDF.TITLE AS pdf_title",
+		"COALESCE(UP.IS_COMPLETED, FALSE)",
 		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
 	).
 		From("COURSES C").
@@ -904,6 +905,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
+		LeftJoin("USER_LESSON_PROGRESS UP ON UP.LESSON_ID = L.ID AND UP.COURSE_ID = C.ID AND UP.USER_ID = ?", userId).
 		Where(sq.Eq{"C.ID": courseID}).
 		Where(sq.Eq{"Ch.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
@@ -948,10 +950,10 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			videoUrl           sql.NullString
 			pdfID              uuid.NullUUID
 			PdfUrl             sql.NullString
-
-			videoTitle sql.NullString
-			pdfTitle   sql.NullString
-			count      int
+			videoTitle         sql.NullString
+			pdfTitle           sql.NullString
+			is_completed       bool
+			count              int
 		)
 
 		// Scan the row into variables
@@ -980,6 +982,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&PdfUrl,
 			&videoTitle,
 			&pdfTitle,
+			&is_completed,
 			&count,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
@@ -1033,9 +1036,10 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 					lessonAgg := domain.LessonAggregate{
 						Lessons: domain.Lessons{
-							ID:         lessonId.UUID,
-							LessonType: lessonType.String,
-							Order:      int(lessonOrder.Int16),
+							ID:          lessonId.UUID,
+							LessonType:  lessonType.String,
+							Order:       int(lessonOrder.Int16),
+							IsCompleted: is_completed,
 						},
 					}
 

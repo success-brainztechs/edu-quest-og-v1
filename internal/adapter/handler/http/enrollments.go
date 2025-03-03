@@ -43,13 +43,16 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	// Bind and validate the request
-
+	courseTracking := domain.User_Course_Progress{
+		CourseID: req.CourseId,
+		UserId:   userPayload.UserId,
+	}
 	enrollStudent := domain.Enrollments{
 		CourseID: req.CourseId,
 		UserID:   userPayload.UserId,
 	}
 
-	estudent, err := h.svc.Enroll(ctx, &enrollStudent)
+	estudent, CourseTrack, err := h.svc.Enroll(ctx, &enrollStudent, &courseTracking)
 
 	if err != nil {
 
@@ -58,8 +61,9 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	ctx.JSON(200, gin.H{
-		"id":      estudent.ID,
-		"Message": "enrolled successfully",
+		"enrollement_id":    estudent.ID,
+		"CourseTracking_id": CourseTrack.Id,
+		"Message":           "enrolled successfully",
 	})
 
 }

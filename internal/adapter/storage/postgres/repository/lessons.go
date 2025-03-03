@@ -527,7 +527,7 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (
 	return quiz, nil
 }
 
-func (lr *LessonRepository) GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error) {
+func (lr *LessonRepository) GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error) {
 
 	query, args, err := sq.
 		Select("count(*)").
@@ -643,4 +643,28 @@ func (lr *LessonRepository) DeletePdfByID(ctx context.Context, pdfID uuid.UUID) 
 
 	return err
 
+}
+func (lr *LessonRepository) GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error) {
+	var count int
+
+	query, args, err := sq.
+		Select("COUNT(l.id)").
+		From("lessons l").
+		Join("chapters ch ON ch.id = l.chapter_id").
+		Join("courses c ON c.id = ch.course_id").
+		Where(sq.Eq{"c.id": courseID}).
+		Where("l.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
 }

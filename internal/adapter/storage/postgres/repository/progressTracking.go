@@ -2,9 +2,11 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
 )
@@ -16,6 +18,61 @@ type ProgressTrackingRepository struct {
 func NewProgressTrackingRepository(db *postgres.DB) *ProgressTrackingRepository {
 
 	return &ProgressTrackingRepository{DB: db}
+
+}
+func (pt *ProgressTrackingRepository) InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error) {
+	query, args, err := sq.
+		Insert("user_course_progress").
+		Columns("id", "user_id", "course_id", "progress_percentage", "is_completed", "last_accessed_at", "created_at", "updated_at").
+		Values(courseProgress.Id, courseProgress.UserId, courseProgress.CourseID, 5, "false", time.Now(), time.Now(), time.Now()).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+
+	}
+
+	err = pt.DB.QueryRow(ctx, query, args...).Scan(&courseProgress.Id)
+	if err != nil {
+		return nil, err
+	}
+	return courseProgress, nil
+}
+func (pt *ProgressTrackingRepository) GetUserProgressCourseIdFromCourseIdAndUserId(ctx context.Context, courseID, userId uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("id").
+		From("user_course_progress").
+		Where(sq.Eq{"course_id": courseID}).
+		Where(sq.Eq{"user_id": userId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var userCourseProgressID uuid.UUID
+
+	err = pt.DB.QueryRow(ctx, query, args...).Scan(&userCourseProgressID)
+	return userCourseProgressID, err
+}
+
+func (pt *ProgressTrackingRepository) UpdateUserProgressCourseTimeStamp(ctx context.Context, userCourseProgressid uuid.UUID) error {
+
+	query, args, err := sq.Update("user_course_progress").
+		Set("last_accessed_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": userCourseProgressid}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	_, err = pt.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	return nil
 
 }
 
@@ -39,4 +96,47 @@ func (pt *ProgressTrackingRepository) InsertIntoUserLessonProgress(ctx context.C
 		return nil, err
 	}
 	return lessonProgress, nil
+}
+
+func (pt *ProgressTrackingRepository) GetCompletedLessonCountByCourseID(ctx context.Context, userID, courseID uuid.UUID) (int, error) {
+	var count int
+
+	query, args, err := sq.
+		Select("COUNT(lesson_id)").
+		From("user_lesson_progress").
+		Where(sq.Eq{"user_id": userID}).
+		Where(sq.Eq{"course_id": courseID}).
+		Where(sq.Eq{"is_completed": true}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	err = pt.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
+func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Context, ucp *domain.User_Course_Progress) error {
+
+	query, args, err := sq.Update("user_course_progress").
+		Set("progress_percentage", ucp.ProgressPercentage).
+		Where(sq.Eq{"course_id": ucp.CourseID}).
+		Where(sq.Eq{"user_id": ucp.UserId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	_, err = pt.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	return nil
+
 }

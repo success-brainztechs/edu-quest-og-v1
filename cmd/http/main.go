@@ -74,7 +74,7 @@ func main() {
 	LessonHandler := http.NewLessonHandler(LessonService)
 
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
-	ProgressService := service.NewProgressTrackingService(ProgressRepo)
+	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
 
 	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler)

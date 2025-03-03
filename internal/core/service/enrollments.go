@@ -18,28 +18,19 @@ func NewEnrollmentService(Repo port.EnrollmentRepository, lrepo port.EnrollmentL
 	return &EnrollmentService{repo: Repo, lessonRepo: lrepo}
 }
 
-func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments) (*domain.Enrollments, error) {
+func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
 
 	e.ID = uuid.New()
-
-	ess, err := Ens.repo.InsertEnrolledStudent(ctx, e)
+	cp.Id = uuid.New()
+	ess, cps, err := Ens.repo.InsertEnrolledStudent(ctx, e, cp)
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return ess, nil
+	return ess, cps, nil
 
 }
-
-// func (Ens *EnrollmentService) InsertInEnrollmentLesson(ctx context.Context, ed *domain.EnrollmentLesson) (*domain.EnrollmentLesson, error) {
-// 	ed.ID = uuid.New()
-// 	enrollmetId, err := Ens.repo.GetEnrollmentIdByCourseIdAndUserID(ctx, ed.CourseID, ed.UserID)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-// 	ed.EnrollmentID = enrollmetId
-// }
 
 func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
 

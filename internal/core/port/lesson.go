@@ -17,16 +17,18 @@ type LessonRepository interface {
 	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
 	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
-	GetLessonCount(ctx context.Context, chapterID uuid.UUID) (int, error)
+	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error
 	UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error
 	DeleteLessonByID(ctx context.Context, lesson uuid.UUID) error
 	DeletePdfByID(ctx context.Context, pdfID uuid.UUID) error
 	DeleteVideoByID(ctx context.Context, videoID uuid.UUID) error
+	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 }
 
 type LessonService interface {
 	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
 	UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
 	DeleteLesson(ctx context.Context, lesson *domain.Lessons) error
+	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 }

@@ -6,6 +6,18 @@ import (
 	"github.com/google/uuid"
 )
 
+type User_Course_Progress struct {
+	Id                 uuid.UUID
+	UserId             uuid.UUID
+	CourseID           uuid.UUID
+	ProgressPercentage float64
+	IsCompleted        bool
+	CompletedAt        time.Time
+	LastAccessedAt     time.Time
+	CreatedAt          time.Time
+	UpdateAt           time.Time
+}
+
 type User_Lesson_Progress struct {
 	ID          uuid.UUID
 	UserId      uuid.UUID
