@@ -581,11 +581,12 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 }
 
 type CourseDetailsForEnrolledStudent struct {
-	Profile  ProfileResponse                     `json:"profile"`
-	Course   CourseReponse                       `json:"course"`
-	Chapters []ChapterResponseForEnrolledStudent `json:"chapters"`
-	Status   string                              `json:"status"`
-	Count    int                                 `json:"count"`
+	Profile               ProfileResponse                     `json:"profile"`
+	Course                CourseReponse                       `json:"course"`
+	Chapters              []ChapterResponseForEnrolledStudent `json:"chapters"`
+	Status                string                              `json:"status"`
+	Count                 int                                 `json:"count"`
+	Last_viewed_lesson_id uuid.UUID                           `json:"last_viewd_lesson_id"`
 }
 type ChapterResponseForEnrolledStudent struct {
 	ID          uuid.UUID                          `json:"chapter_id"`
@@ -633,7 +634,8 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 	}
 	// Build response
 	response := CourseDetailsForEnrolledStudent{
-		Count: courseDetail.ChapterCount,
+		Last_viewed_lesson_id: courseDetail.Last_viewed_lesson_id,
+		Count:                 courseDetail.ChapterCount,
 		Profile: ProfileResponse{
 			FirstName:   courseDetail.Profile.FirstName,
 			LastName:    courseDetail.Profile.LastName,

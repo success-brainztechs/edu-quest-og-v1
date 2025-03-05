@@ -895,6 +895,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		"V.TITLE AS video_title",
 		"PDF.TITLE AS pdf_title",
 		"COALESCE(UP.IS_COMPLETED, FALSE)",
+		"UCP.last_viewed_lesson_id AS last_viewed_lesson_id",
 		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
 	).
 		From("COURSES C").
@@ -906,6 +907,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
 		LeftJoin("USER_LESSON_PROGRESS UP ON UP.LESSON_ID = L.ID AND UP.COURSE_ID = C.ID AND UP.USER_ID = ?", userId).
+		LeftJoin(" USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = C.ID AND UCP.USER_ID  = ?", userId).
 		Where(sq.Eq{"C.ID": courseID}).
 		Where(sq.Eq{"Ch.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
@@ -928,32 +930,33 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 	for rows.Next() {
 		var (
-			firstname          string
-			lastname           string
-			designation        sql.NullString
-			courseID           uuid.UUID
-			courseTitle        string
-			courseLevel        string
-			coverImage         string
-			courseStatus       string
-			courseDescription  string
-			categoryName       string
-			chapterID          uuid.NullUUID
-			chapterTitle       sql.NullString
-			chapterDescription sql.NullString
-			chapterOrder       sql.NullInt16
-			chapterStatus      sql.NullString
-			lessonId           uuid.NullUUID
-			lessonType         sql.NullString
-			lessonOrder        sql.NullInt16
-			videoID            uuid.NullUUID
-			videoUrl           sql.NullString
-			pdfID              uuid.NullUUID
-			PdfUrl             sql.NullString
-			videoTitle         sql.NullString
-			pdfTitle           sql.NullString
-			is_completed       bool
-			count              int
+			firstname             string
+			lastname              string
+			designation           sql.NullString
+			courseID              uuid.UUID
+			courseTitle           string
+			courseLevel           string
+			coverImage            string
+			courseStatus          string
+			courseDescription     string
+			categoryName          string
+			chapterID             uuid.NullUUID
+			chapterTitle          sql.NullString
+			chapterDescription    sql.NullString
+			chapterOrder          sql.NullInt16
+			chapterStatus         sql.NullString
+			lessonId              uuid.NullUUID
+			lessonType            sql.NullString
+			lessonOrder           sql.NullInt16
+			videoID               uuid.NullUUID
+			videoUrl              sql.NullString
+			pdfID                 uuid.NullUUID
+			PdfUrl                sql.NullString
+			videoTitle            sql.NullString
+			pdfTitle              sql.NullString
+			is_completed          bool
+			last_viewed_lesson_id uuid.NullUUID
+			count                 int
 		)
 
 		// Scan the row into variables
@@ -983,15 +986,19 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&videoTitle,
 			&pdfTitle,
 			&is_completed,
+			&last_viewed_lesson_id,
 			&count,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		if courseDetail == nil {
+
 			courseDetail = &domain.CourseDetailsForStudent{
 
-				ChapterCount: count,
+				Last_viewed_lesson_id: last_viewed_lesson_id.UUID,
+				ChapterCount:          count,
+
 				Profile: &domain.Profile{
 					FirstName:   firstname,
 					LastName:    lastname,

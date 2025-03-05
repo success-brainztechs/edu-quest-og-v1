@@ -47,7 +47,7 @@ func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context
 
 	}
 
-	err = lp.repo.UpdateUserProgressCourseTimeStamp(ctx, id)
+	err = lp.repo.UpdateUserProgressCourseTimeStamp(ctx, id, courseProgress.LastAccessedLessonID)
 
 	if err != nil {
 		return err
@@ -66,10 +66,14 @@ func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, 
 
 	lessProgress.ID = uuid.New()
 
+	// validate lesson id
+
 	lsstrack, err := lp.repo.InsertIntoUserLessonProgress(ctx, lessProgress)
 	if err != nil {
 		return nil, err
 	}
+
+	// invoke queue
 
 	return lsstrack, nil
 
@@ -106,4 +110,31 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 	}
 
 	return ucp, nil
+
+}
+
+func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ulp *domain.User_Lesson_Progress) (bool, error) {
+
+	chapter_id, err := lp.LessonService.GetChapterIDFromLessonID(ctx, ulp.LessonId)
+	if err != nil {
+		return false, err
+	}
+
+	fmt.Println("you got this chapter_id", chapter_id)
+	lesson_count, err := lp.LessonService.GetLessonCountByChapterId(ctx, chapter_id)
+	if err != nil {
+		return false, err
+	}
+	fmt.Println("this chapter has this much of lesson", lesson_count)
+
+	completed_lesson, err := lp.repo.GetCountOfCompletedLessonsByChapterID(ctx, ulp.UserId, chapter_id)
+	if err != nil {
+		return false, err
+	}
+	fmt.Println("this is the completed_lesson count by user", completed_lesson)
+
+	if lesson_count != completed_lesson {
+		return false, nil
+	}
+	return true, nil
 }

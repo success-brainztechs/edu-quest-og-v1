@@ -668,3 +668,58 @@ func (lr *LessonRepository) GetLessonCountByCourseID(ctx context.Context, course
 
 	return count, nil
 }
+
+func (lr *LessonRepository) LessonCountByChapterID(ctx context.Context, chapterID uuid.UUID) (int, error) {
+	query, args, err := sq.
+		Select("COUNT(L.ID)").
+		From("LESSONS L").
+		Join("CHAPTERS CH ON CH.ID = L.CHAPTER_ID").
+		Where(sq.Eq{"CH.ID": chapterID}).
+		Where("CH.DELETED_AT IS NULL").
+		Where("L.DELETED_AT IS NULL").
+		Where(sq.Eq{"CH.STATUS": "published"}).
+		GroupBy("CH.ID").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	var count int
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil // If no rows, return count as 0
+		}
+		return 0, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return count, nil
+}
+
+func (lr *LessonRepository) GetChapterIDFromLessonID(ctx context.Context, lessonID uuid.UUID) (uuid.UUID, error) {
+
+	query, args, err := sq.
+		Select("chapter_id").
+		From("LESSONS L").
+		Where(sq.Eq{"l.ID": lessonID}).
+		Where("l.DELETED_AT IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	var chapter_id uuid.UUID
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&chapter_id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return uuid.Nil, nil
+		}
+		return uuid.Nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return chapter_id, nil
+}

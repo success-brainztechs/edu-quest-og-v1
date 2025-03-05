@@ -239,3 +239,12 @@ func (s *LessonService) GetLessonCountByCourseID(ctx context.Context, courseID u
 	return count, nil
 
 }
+
+func (s *LessonService) GetChapterIDFromLessonID(ctx context.Context, lessonId uuid.UUID) (uuid.UUID, error) {
+	return s.Repo.GetChapterIDFromLessonID(ctx, lessonId)
+}
+
+func (s *LessonService) GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error) {
+	return s.Repo.LessonCountByChapterID(ctx, chapterID)
+
+}

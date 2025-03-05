@@ -32,6 +32,15 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 
 }
 
+// func (Ens *EnrollmentService) InsertInEnrollmentLesson(ctx context.Context, ed *domain.EnrollmentLesson) (*domain.EnrollmentLesson, error) {
+// 	ed.ID = uuid.New()
+// 	enrollmetId, err := Ens.repo.GetEnrollmentIdByCourseIdAndUserID(ctx, ed.CourseID, ed.UserID)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	ed.EnrollmentID = enrollmetId
+// }
+
 func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
 
 	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseID, userID)

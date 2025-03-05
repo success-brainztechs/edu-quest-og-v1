@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+
+	sq "github.com/Masterminds/squirrel"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
 )
@@ -58,10 +59,11 @@ func (pt *ProgressTrackingRepository) GetUserProgressCourseIdFromCourseIdAndUser
 	return userCourseProgressID, err
 }
 
-func (pt *ProgressTrackingRepository) UpdateUserProgressCourseTimeStamp(ctx context.Context, userCourseProgressid uuid.UUID) error {
+func (pt *ProgressTrackingRepository) UpdateUserProgressCourseTimeStamp(ctx context.Context, userCourseProgressid, lessonID uuid.UUID) error {
 
 	query, args, err := sq.Update("user_course_progress").
 		Set("last_accessed_at", sq.Expr("NOW()")).
+		Set("last_viewed_lesson_id", lessonID).
 		Where(sq.Eq{"id": userCourseProgressid}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -139,4 +141,29 @@ func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Co
 	}
 	return nil
 
+}
+
+func (pr *ProgressTrackingRepository) GetCountOfCompletedLessonsByChapterID(ctx context.Context, userID, chapterID uuid.UUID) (int, error) {
+	query, args, err := sq.Select("COUNT(ulp.id) AS completed_count").
+		From("user_lesson_progress AS ulp").
+		Join("lessons AS l ON l.id = ulp.lesson_id").
+		Where(sq.Eq{"ulp.user_id": userID}).
+		Where(sq.Eq{"l.chapter_id": chapterID}).
+		Where(sq.Eq{"ulp.is_completed": true}).
+		Where("l.deleted_at IS NULL").
+		GroupBy("l.chapter_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var completedCount int
+	err = pr.DB.QueryRow(ctx, query, args...).Scan(&completedCount)
+	if err != nil {
+		return 0, err
+	}
+
+	return completedCount, nil
 }

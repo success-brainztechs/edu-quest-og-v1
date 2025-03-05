@@ -34,10 +34,11 @@ type CourseDetails struct {
 
 type CourseDetailsForStudent struct {
 	CourseAggegate
-	Chapters     []ChapterAggregate
-	User         *User
-	Profile      *Profile
-	ChapterCount int
+	Chapters              []ChapterAggregate
+	User                  *User
+	Profile               *Profile
+	ChapterCount          int
+	Last_viewed_lesson_id uuid.UUID
 }
 
 type CourseList struct {
