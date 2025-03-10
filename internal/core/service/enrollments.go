@@ -69,6 +69,23 @@ func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Con
 
 }
 
-func (ens *EnrollmentService) GetCourseCountOfEnrolledStudent(ctx context.Context, userID uuid.UUID) (int, error) {
-	return ens.repo.GetCourseCountOfEnrolledStudent(ctx, userID)
+func (ens *EnrollmentService) GetCountOfEnrolledActiveCompletedCourse(ctx context.Context, userID uuid.UUID) (*domain.CourseCount, error) {
+	activeCourse, err := ens.repo.GetActiveCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	completedCourse, err := ens.repo.GetCountOfCompeltedCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	enrolledCourse, err := ens.repo.GetCountOfEnrolledCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	courseCount := &domain.CourseCount{
+		ActiveCourse:    activeCourse,
+		CompletedCourse: completedCourse,
+		EnrolledCourse:  enrolledCourse,
+	}
+	return courseCount, nil
 }

@@ -178,7 +178,7 @@ func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
 		return
 	}
 
-	count, err := h.svc.GetCourseCountOfEnrolledStudent(ctx, userPayload.UserId)
+	count, err := h.svc.GetCountOfEnrolledActiveCompletedCourse(ctx, userPayload.UserId)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -187,9 +187,9 @@ func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
 
 	ctx.JSON(200, gin.H{
 
-		"enrolled_course":  count,
-		"active_course":    10,
-		"completed_course": 15,
+		"enrolled_course":  count.EnrolledCourse,
+		"active_course":    count.ActiveCourse,
+		"completed_course": count.CompletedCourse,
 	})
 
 }

@@ -177,13 +177,55 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 	return courseList, totalCount, nil
 }
 
-func (er *EnrollmentRepository) GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error) {
+func (er *EnrollmentRepository) GetCountOfCompeltedCourse(ctx context.Context, userId uuid.UUID) (int, error) {
 	var count int
 	query, args, err := sq.
 		Select("Count(*)").
-		From("enrollments").
+		From("USER_COURSE_PROGRESS").
+		Where(sq.Eq{"user_id": userId}).
+		Where("IS_COMPLETED = TRUE").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	err = er.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+
+}
+
+func (er *EnrollmentRepository) GetCountOfEnrolledCourse(ctx context.Context, userId uuid.UUID) (int, error) {
+	var count int
+	query, args, err := sq.
+		Select("Count(*)").
+		From("ENROLLMENTS").
 		Where(sq.Eq{"user_id": userId}).
 		Where("deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	err = er.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+
+}
+
+func (er *EnrollmentRepository) GetActiveCourse(ctx context.Context, userId uuid.UUID) (int, error) {
+	var count int
+	query, args, err := sq.
+		Select("Count(*)").
+		From("USER_COURSE_PROGRESS AS UCP").
+		Where(sq.Eq{"user_id": userId}).
+		Where("	ucp.last_accessed_at >= NOW() - INTERVAL '1 hour'").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
