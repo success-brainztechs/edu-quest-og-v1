@@ -56,7 +56,7 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, cou
 	return nil
 
 }
-func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error) {
+func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
 
 	if page <= 0 {
 		page = 1
@@ -65,7 +65,7 @@ func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Con
 		size = 9
 	}
 
-	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size)
+	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size, filter)
 
 }
 

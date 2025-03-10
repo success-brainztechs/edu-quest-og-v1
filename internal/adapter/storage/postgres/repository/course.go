@@ -508,7 +508,6 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	query := sq.
 		Select(
 			`c.id`,
-
 			`c.title`,
 			`c.price`,
 			`c.cover_image`,
@@ -531,7 +530,6 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	}
 	if len(usersIDs) > 0 {
 		query = query.Where(sq.Eq{"c.created_by": usersIDs})
-
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
@@ -548,18 +546,8 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 
 	var courseList []*domain.CourseList
 
-	//detailMap := make(map[uuid.UUID]*domain.CourseList)
-
 	for rows.Next() {
 		var course domain.CourseList
-
-		// var(courseID uuid.UUID
-		// courseTitle string
-		// price  sql.NullString
-		// cover_image
-
-		// )
-		// var course domain.CourseList
 
 		err := rows.Scan(
 			&course.ID,

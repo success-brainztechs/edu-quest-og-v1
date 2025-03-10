@@ -122,6 +122,10 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 	size := ctx.Query("size")
 	parsedsize, _ := strconv.ParseUint(size, 0, 64)
 
+	completed := ctx.Query("completed")
+
+	active := ctx.Query("active")
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 
 	if !exists {
@@ -134,7 +138,19 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
 		return
 	}
-	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize)
+
+	if active == "true" && completed == "true" {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Cannot filter by both active and completed courses."})
+		return
+	}
+
+	filter := ""
+	if active == "true" {
+		filter = "active"
+	} else if completed == "true" {
+		filter = "completed"
+	}
+	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize, filter)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

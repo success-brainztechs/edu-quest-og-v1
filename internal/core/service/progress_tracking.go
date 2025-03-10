@@ -46,11 +46,12 @@ func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context
 }
 
 func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, lessProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error) {
-	// err := lp.enrollservice.IsStudentEnrolled(ctx, lessProgress.UserId,  lessProgress.CourseId)
 
-	// if err != nil {
-	// 	return nil, err
-	// }
+	err := lp.enrollservice.IsStudentEnrolled(ctx, lessProgress.UserId, lessProgress.CourseId)
+
+	if err != nil {
+		return nil, err
+	}
 
 	chapter_id, err := lp.LessonService.GetChapterIDFromLessonID(ctx, lessProgress.LessonId)
 	if err != nil {

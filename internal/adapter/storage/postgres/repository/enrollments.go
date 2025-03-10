@@ -108,7 +108,7 @@ func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.C
 
 }
 
-func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error) {
+func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
 	var rating, price sql.NullString
 	var totalCount int
 
@@ -121,7 +121,6 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			"r.rating",
 			"cc.name",
 			"UCP.PROGRESS_PERCENTAGE",
-
 			"COUNT(*) OVER () AS total_count",
 		).
 		From("enrollments AS e").
@@ -136,6 +135,13 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 		GroupBy("e.user_id, c.id, r.rating, p.id, cc.id,UCP.PROGRESS_PERCENTAGE").
 		OrderBy("c.created_at DESC").
 		Limit(size).Offset((page - 1) * size)
+
+	if filter == "active" {
+		query = query.Where(" UCP.LAST_ACCESSED_AT >= NOW() - INTERVAL '5 hours'")
+	}
+	if filter == "completed" {
+		query = query.Where("ucp.is_completed = true")
+	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
 	if err != nil {
