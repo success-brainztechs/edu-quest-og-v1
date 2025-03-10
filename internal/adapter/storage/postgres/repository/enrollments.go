@@ -22,11 +22,11 @@ func NewEnrollmentRepository(db *postgres.DB) *EnrollmentRepository {
 
 func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments, courseProgress *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
 
-	tx, err := er.DB.Begin(ctx) // Start a transactio
+	tx, err := er.DB.Begin(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer tx.Rollback(ctx) // Ensure rollback if any error occurs
+	defer tx.Rollback(ctx)
 	enrollmentquery, enrollmentargs, err := sq.
 		Insert("enrollments").
 		Columns("id", "course_id", "user_id", "created_at", "updated_at").
@@ -77,7 +77,6 @@ func (er *EnrollmentRepository) GetEnrolledStudentIDByCourseId(ctx context.Conte
 		Select("EXISTS(SELECT 1 FROM enrollments  WHERE course_id = ? AND user_id = ? AND deleted_at IS NULL)").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	print(query)
 
 	if err != nil {
 		return false, err
@@ -109,7 +108,7 @@ func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.C
 
 }
 
-func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
+func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error) {
 	var rating, price sql.NullString
 	var totalCount int
 
@@ -121,17 +120,20 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			"c.price",
 			"r.rating",
 			"cc.name",
+			"UCP.PROGRESS_PERCENTAGE",
+
 			"COUNT(*) OVER () AS total_count",
 		).
 		From("enrollments AS e").
 		Join("courses AS c ON c.id = e.course_id").
+		LeftJoin("USER_COURSE_PROGRESS AS UCP ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID").
 		LeftJoin("course_category AS cc ON cc.id = c.category_id").
 		LeftJoin("ratings AS r ON r.course_id = c.id").
 		LeftJoin("users AS u ON u.id = c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		Where(sq.Eq{"e.user_id": userID}).
 		Where("e.deleted_at IS NULL").
-		GroupBy("e.user_id, c.id, r.rating, p.id, cc.id").
+		GroupBy("e.user_id, c.id, r.rating, p.id, cc.id,UCP.PROGRESS_PERCENTAGE").
 		OrderBy("c.created_at DESC").
 		Limit(size).Offset((page - 1) * size)
 
@@ -146,10 +148,10 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 	}
 	defer rows.Close()
 
-	var courseList []*domain.CourseList
+	var courseList []*domain.CourseListForEnrolledStudent
 
 	for rows.Next() {
-		var course domain.CourseList
+		var course domain.CourseListForEnrolledStudent
 
 		err := rows.Scan(
 			&course.Profile,
@@ -158,6 +160,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			&price,
 			&rating,
 			&course.Category,
+			&course.ProgressPercent,
 			&totalCount,
 		)
 		if err != nil {

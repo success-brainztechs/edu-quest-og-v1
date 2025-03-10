@@ -31,7 +31,7 @@ func NewRouter(
 
 	v3 := router.Group("/student").Use(authMiddleware(token))
 	{
-		v3.GET("/enroll/lesson/chapter-complete", progressHandler.IsChapterComplete)
+		v3.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
 		v3.POST("/enroll", enrollmentHandler.Enroll)
 		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
 		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)

@@ -16,6 +16,10 @@ type ProgressTrackingRepository interface {
 	GetCompletedLessonCountByCourseID(ctx context.Context, userID, courseID uuid.UUID) (int, error)
 	UpdateCourseProgressPercent(ctx context.Context, ucp *domain.User_Course_Progress) error
 	GetCountOfCompletedLessonsByChapterID(ctx context.Context, userID, chapterID uuid.UUID) (int, error)
+	//InsertIntoChapterProgress(ctx context.Context, userID, CourseId, chapter_ID uuid.UUID) (uuid.UUID, error)
+	InsertIntoChapterProgress(ctx context.Context, progess *domain.User_Chapter_Progress) (uuid.UUID, error)
+	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
+	UpdateCourseToCompleted(ctx context.Context, ucp *domain.User_Course_Progress) error
 }
 
 type ProgressTrackingService interface {
@@ -23,5 +27,5 @@ type ProgressTrackingService interface {
 	//InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error)
 	UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.User_Course_Progress) error
 	GetProgressPercentage(ctx context.Context, ucp *domain.User_Course_Progress) (*domain.User_Course_Progress, error)
-	IsChapterCompleted(ctx context.Context, ulp *domain.User_Lesson_Progress) (bool, error)
+	IsChapterCompleted(ctx context.Context, ev *domain.Event) (bool, error)
 }

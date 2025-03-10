@@ -101,7 +101,8 @@ func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 
 	if err != nil {
 
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": err})
+
 		return
 
 	}
@@ -150,6 +151,7 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 			"rating":          c.Rating,
 			"image":           c.CoverImage,
 			"category":        c.Category,
+			"progressPercent": c.ProgressPercent,
 		})
 	}
 

@@ -48,3 +48,11 @@ type CourseList struct {
 	Category    string
 	Total_count int
 }
+type CourseListForEnrolledStudent struct {
+	Courses
+	Profile         string
+	Rating          int
+	Category        string
+	Total_count     int
+	ProgressPercent float32
+}

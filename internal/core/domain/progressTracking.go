@@ -16,7 +16,7 @@ type User_Course_Progress struct {
 	LastAccessedAt       time.Time
 	CreatedAt            time.Time
 	UpdateAt             time.Time
-	LastAccessedLessonID uuid.UUID
+	LastAccessedLessonID *uuid.UUID
 }
 
 type User_Lesson_Progress struct {
@@ -28,4 +28,22 @@ type User_Lesson_Progress struct {
 	CompletedAt time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type User_Chapter_Progress struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ChapterID    uuid.UUID
+	CourseID     uuid.UUID
+	Is_Completed bool
+	CompletedAt  time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type Event struct {
+	UserID    uuid.UUID
+	CourseID  uuid.UUID
+	ChapterID uuid.UUID
+	LessonID  uuid.UUID
 }

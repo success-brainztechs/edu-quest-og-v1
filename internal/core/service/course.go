@@ -179,7 +179,7 @@ func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID
 
 func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 	// check enrollment
-	err := s.enrollmentService.IsStudentEnrolled(ctx, courseID, userID)
+	err := s.enrollmentService.IsStudentEnrolled(ctx, userID, courseID)
 	if err != nil {
 		return nil, err
 	}

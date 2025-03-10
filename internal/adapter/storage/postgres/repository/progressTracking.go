@@ -142,6 +142,25 @@ func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Co
 	return nil
 
 }
+func (pt *ProgressTrackingRepository) UpdateCourseToCompleted(ctx context.Context, ucp *domain.User_Course_Progress) error {
+
+	query, args, err := sq.Update("user_course_progress").
+		Set("is_completed", true).
+		Set("completed_at", time.Now()).
+		Where(sq.Eq{"course_id": ucp.CourseID}).
+		Where(sq.Eq{"user_id": ucp.UserId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	_, err = pt.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+	return nil
+
+}
 
 func (pr *ProgressTrackingRepository) GetCountOfCompletedLessonsByChapterID(ctx context.Context, userID, chapterID uuid.UUID) (int, error) {
 	query, args, err := sq.Select("COUNT(ulp.id) AS completed_count").
@@ -166,4 +185,46 @@ func (pr *ProgressTrackingRepository) GetCountOfCompletedLessonsByChapterID(ctx 
 	}
 
 	return completedCount, nil
+}
+
+func (pt *ProgressTrackingRepository) InsertIntoChapterProgress(ctx context.Context, progress *domain.User_Chapter_Progress) (uuid.UUID, error) {
+
+	query, args, err := sq.
+		Insert("user_chapter_progress").
+		Columns("id", "user_id", "chapter_id", "course_id", "is_completed", "completed_at").
+		Values(progress.ID, progress.UserID, progress.ChapterID, progress.CourseID, progress.Is_Completed, time.Now()).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+
+	}
+
+	var cp uuid.UUID
+
+	err = pt.DB.QueryRow(ctx, query, args...).Scan(&cp)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return cp, nil
+}
+
+func (pr *ProgressTrackingRepository) GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("cousre_id").
+		From("user_lesson_progress").Where(sq.Eq{"lesson_id": LessonId}).PlaceholderFormat(sq.Dollar).ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	var courseID uuid.UUID
+	err = pr.DB.QueryRow(ctx, query, args...).Scan(&courseID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return courseID, nil
 }

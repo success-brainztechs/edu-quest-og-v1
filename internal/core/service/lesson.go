@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,7 +49,6 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		if err != nil {
 			return nil, err
 		}
-		fmt.Print("count offff lessonnn", count)
 
 	}
 
@@ -176,7 +174,6 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 			if err != nil {
 				return err
 			}
-			fmt.Print("count offff lessonnn", count)
 
 		}
 		if count == 0 {
@@ -215,7 +212,6 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 			if err != nil {
 				return err
 			}
-			fmt.Print("count offff lessonnn", count)
 
 		}
 		if count == 0 {

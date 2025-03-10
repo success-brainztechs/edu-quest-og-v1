@@ -12,6 +12,8 @@ import (
 	"main.go/internal/adapter/handler/http"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/adapter/storage/postgres/repository"
+	"main.go/internal/adapter/worker"
+	"main.go/internal/core/domain"
 	"main.go/internal/core/service"
 )
 
@@ -73,41 +75,20 @@ func main() {
 	LessonService := service.NewLessonService(LessonRepo)
 	LessonHandler := http.NewLessonHandler(LessonService)
 
+	// Create the job channel to serve as an adapter port.
+	jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
+
+	// Instantiate the domain service with the job channel.
+	jobService := service.NewJobService(jobChan)
+
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
-	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService)
+	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
 
-	// // Create the job channel to serve as an adapter port.
-	// jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
+	processor := worker.NewConsoleJobProcessor(ProgressService)
 
-	// // Instantiate the domain service with the job channel.
-	// jobService := service.NewJobService(jobChan)
-
-	// // Create a concrete job processor adapter.
-	// processor := worker.NewConsoleJobProcessor()
-
-	// // Start the background job worker.
-	// worker.StartJobWorker(jobChan, processor)
-
-	// // Simulate the application triggering background jobs with event names.
-	// events := []struct {
-	// 	eventName string
-	// 	payload   string
-	// }{
-	// 	{"check-mark-as-completed", "Order #12345"},
-	// 	{"check-mark-as-completed", "Task #67890"},
-	// 	{"other-event", "Data for unhandled event"},
-	// }
-
-	// for _, evt := range events {
-	// 	fmt.Printf("Main: Creating job with event '%s' and payload: %s\n", evt.eventName, evt.payload)
-	// 	jobService.CreateJob(evt.eventName, evt.payload)
-	// 	time.Sleep(500 * time.Millisecond)
-	// }
-
-	// // Give the worker some time to process before exiting.
-	// time.Sleep(3 * time.Second)
-	// close(jobChan)
+	// Start the background job worker.
+	worker.StartJobWorker(jobChan, processor)
 
 	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler)
 	if err != nil {

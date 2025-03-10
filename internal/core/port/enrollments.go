@@ -11,15 +11,15 @@ import (
 type EnrollmentRepository interface {
 	InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments, courseProgress *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error)
 	GetEnrolledStudentIDByCourseId(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (bool, error)
-	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error)
 	GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
 	GetEnrollmentIdByCourseIdAndUserID(ctx context.Context, CourseId uuid.UUID, userID uuid.UUID) (uuid.UUID, error)
+	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error)
 }
 
 type EnrollmentService interface {
 	Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error)
 	//Enroll(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
-	IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error
-	GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error)
+	IsStudentEnrolled(ctx context.Context, userID, courseID uuid.UUID) error
 	GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
+	GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error)
 }

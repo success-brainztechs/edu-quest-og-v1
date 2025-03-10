@@ -220,7 +220,8 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	// Build response
 	response := CourseResponse{
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
+			ID: courseDetail.ID,
+
 			CourseTitle:       courseDetail.CourseTitle,
 			CategoryName:      courseDetail.CourseCategory.Name,
 			CourseLevel:       courseDetail.CourseLevel,
@@ -453,9 +454,10 @@ type CourseDetailsForStudent struct {
 }
 
 type ProfileResponse struct {
-	FirstName   string `json:"first_name"`
-	LastName    string `json:"last_name"`
-	Designation string `json:"designation"`
+	FirstName   string    `json:"first_name"`
+	LastName    string    `json:"last_name"`
+	Designation string    `json:"designation"`
+	UserID      uuid.UUID `json:"user_id"`
 }
 type CourseReponse struct {
 	ID                uuid.UUID `json:"course_id"`
@@ -524,9 +526,11 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			FirstName:   courseDetail.Profile.FirstName,
 			LastName:    courseDetail.Profile.LastName,
 			Designation: courseDetail.Profile.Designation,
+			UserID:      courseDetail.CreatedBy,
 		},
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
+			ID: courseDetail.ID,
+
 			CourseTitle:       courseDetail.CourseTitle,
 			CategoryName:      courseDetail.CourseCategory.Name,
 			CourseLevel:       courseDetail.CourseLevel,
@@ -586,7 +590,7 @@ type CourseDetailsForEnrolledStudent struct {
 	Chapters              []ChapterResponseForEnrolledStudent `json:"chapters"`
 	Status                string                              `json:"status"`
 	Count                 int                                 `json:"count"`
-	Last_viewed_lesson_id uuid.UUID                           `json:"last_viewd_lesson_id"`
+	Last_viewed_lesson_id *string                             `json:"last_viewd_lesson_id"`
 }
 type ChapterResponseForEnrolledStudent struct {
 	ID          uuid.UUID                          `json:"chapter_id"`
@@ -634,8 +638,15 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 	}
 	// Build response
 	response := CourseDetailsForEnrolledStudent{
-		Last_viewed_lesson_id: courseDetail.Last_viewed_lesson_id,
-		Count:                 courseDetail.ChapterCount,
+		Last_viewed_lesson_id: func() *string {
+			if courseDetail.Last_viewed_lesson_id == uuid.Nil {
+				return nil
+			}
+
+			str := courseDetail.Last_viewed_lesson_id.String()
+			return &str
+		}(),
+		Count: courseDetail.ChapterCount,
 		Profile: ProfileResponse{
 			FirstName:   courseDetail.Profile.FirstName,
 			LastName:    courseDetail.Profile.LastName,

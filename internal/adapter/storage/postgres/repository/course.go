@@ -238,9 +238,6 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
-	print(query)
-	print(args)
-
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +253,8 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 
 	for rows.Next() {
 		var (
-			courseID           uuid.UUID
+			courseID uuid.UUID
+
 			courseTitle        string
 			courseLevel        string
 			coverImage         string
@@ -283,6 +281,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		// Scan the row into variables
 		if err := rows.Scan(
 			&courseID,
+
 			&courseTitle,
 			&courseLevel,
 			&coverImage,
@@ -312,7 +311,8 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			courseDetail = &domain.CourseDetails{
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
-						ID:                courseID,
+						ID: courseID,
+
 						CourseTitle:       courseTitle,
 						CourseLevel:       courseLevel,
 						CoverImage:        coverImage,
@@ -508,6 +508,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	query := sq.
 		Select(
 			`c.id`,
+
 			`c.title`,
 			`c.price`,
 			`c.cover_image`,
@@ -671,6 +672,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"P.firstname",
 		"P.lastname",
 		"P.DESIGNATION",
+		"P.USER_ID",
 		"C.ID AS course_id",
 		"C.TITLE",
 		"C.LEVEL",
@@ -725,6 +727,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			firstname          string
 			lastname           string
 			designation        sql.NullString
+			createdBy          uuid.UUID
 			courseID           uuid.UUID
 			courseTitle        string
 			courseLevel        string
@@ -752,6 +755,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&firstname,
 			&lastname,
 			&designation,
+			&createdBy,
 			&courseID,
 			&courseTitle,
 			&courseLevel,
@@ -789,6 +793,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
 						ID:                courseID,
+						CreatedBy:         createdBy,
 						CourseTitle:       courseTitle,
 						CourseLevel:       courseLevel,
 						CoverImage:        coverImage,

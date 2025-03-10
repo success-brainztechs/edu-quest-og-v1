@@ -41,9 +41,9 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 // 	ed.EnrollmentID = enrollmetId
 // }
 
-func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
+func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, courseId uuid.UUID) error {
 
-	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseID, userID)
+	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseId, userID)
 
 	if err != nil {
 		return err
@@ -56,7 +56,7 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, u
 	return nil
 
 }
-func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
+func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseListForEnrolledStudent, int, error) {
 
 	if page <= 0 {
 		page = 1

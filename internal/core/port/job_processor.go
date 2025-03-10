@@ -8,3 +8,7 @@ import (
 type JobProcessor interface {
 	Process(job domain.Job) error
 }
+
+type JobService interface {
+	CreateJob(eventName string, payload domain.JobPayload)
+}

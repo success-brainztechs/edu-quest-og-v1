@@ -14,29 +14,17 @@ type ProgressTrackingService struct {
 	repo          port.ProgressTrackingRepository
 	enrollservice port.EnrollmentService
 	LessonService port.LessonService
+	jobService    port.JobService
 }
 
-func NewProgressTrackingService(Repo port.ProgressTrackingRepository, enrollservice port.EnrollmentService, ls port.LessonService) *ProgressTrackingService {
-	return &ProgressTrackingService{repo: Repo, enrollservice: enrollservice, LessonService: ls}
+func NewProgressTrackingService(
+	Repo port.ProgressTrackingRepository,
+	enrollservice port.EnrollmentService,
+	ls port.LessonService,
+	js port.JobService,
+) *ProgressTrackingService {
+	return &ProgressTrackingService{repo: Repo, enrollservice: enrollservice, LessonService: ls, jobService: js}
 }
-
-// func (lp *ProgressTrackingService) InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error) {
-
-// 	err := lp.enrollservice.IsStudentEnrolled(ctx, courseProgress.CourseID, courseProgress.UserId)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	courseProgress.Id = uuid.New()
-
-// 	coursetrack, err := lp.repo.InsertIntoUserCourseProgress(ctx, courseProgress)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	return coursetrack, nil
-
-// }
 
 func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.User_Course_Progress) error {
 
@@ -47,7 +35,7 @@ func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context
 
 	}
 
-	err = lp.repo.UpdateUserProgressCourseTimeStamp(ctx, id, courseProgress.LastAccessedLessonID)
+	err = lp.repo.UpdateUserProgressCourseTimeStamp(ctx, id, *courseProgress.LastAccessedLessonID)
 
 	if err != nil {
 		return err
@@ -58,28 +46,44 @@ func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context
 }
 
 func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, lessProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error) {
+	// err := lp.enrollservice.IsStudentEnrolled(ctx, lessProgress.UserId,  lessProgress.CourseId)
 
-	err := lp.enrollservice.IsStudentEnrolled(ctx, lessProgress.CourseId, lessProgress.UserId)
+	// if err != nil {
+	// 	return nil, err
+	// }
+
+	chapter_id, err := lp.LessonService.GetChapterIDFromLessonID(ctx, lessProgress.LessonId)
 	if err != nil {
 		return nil, err
 	}
 
 	lessProgress.ID = uuid.New()
 
-	// validate lesson id
-
+	// Insert lesson progress
 	lsstrack, err := lp.repo.InsertIntoUserLessonProgress(ctx, lessProgress)
 	if err != nil {
 		return nil, err
 	}
 
-	// invoke queue
+	// Enqueue job for progress calculation
+	lp.jobService.CreateJob("calculate-progress", domain.JobPayload{
+		UserID:   lessProgress.UserId,
+		CourseID: lessProgress.CourseId,
+	})
+
+	// Enqueue job for chapter completion check
+	lp.jobService.CreateJob("check-chapter-completion", domain.JobPayload{
+		UserID:    lessProgress.UserId,
+		LessonID:  lessProgress.LessonId,
+		CourseID:  lessProgress.CourseId,
+		ChapterID: chapter_id,
+	})
 
 	return lsstrack, nil
-
 }
 
 func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, ucp *domain.User_Course_Progress) (*domain.User_Course_Progress, error) {
+
 	totalNumberOfLesson, err := lp.LessonService.GetLessonCountByCourseID(ctx, ucp.CourseID)
 	if err != nil {
 		return nil, err
@@ -108,26 +112,27 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 	if err != nil {
 		return nil, err
 	}
+	if ucp.ProgressPercentage == 100.00 {
+		err = lp.repo.UpdateCourseToCompleted(ctx, ucp)
+		if err != nil {
+			return nil, err
+		}
+
+	}
 
 	return ucp, nil
 
 }
 
-func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ulp *domain.User_Lesson_Progress) (bool, error) {
+func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ev *domain.Event) (bool, error) {
 
-	chapter_id, err := lp.LessonService.GetChapterIDFromLessonID(ctx, ulp.LessonId)
-	if err != nil {
-		return false, err
-	}
-
-	fmt.Println("you got this chapter_id", chapter_id)
-	lesson_count, err := lp.LessonService.GetLessonCountByChapterId(ctx, chapter_id)
+	lesson_count, err := lp.LessonService.GetLessonCountByChapterId(ctx, ev.ChapterID)
 	if err != nil {
 		return false, err
 	}
 	fmt.Println("this chapter has this much of lesson", lesson_count)
 
-	completed_lesson, err := lp.repo.GetCountOfCompletedLessonsByChapterID(ctx, ulp.UserId, chapter_id)
+	completed_lesson, err := lp.repo.GetCountOfCompletedLessonsByChapterID(ctx, ev.UserID, ev.ChapterID)
 	if err != nil {
 		return false, err
 	}
@@ -136,5 +141,20 @@ func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ulp *
 	if lesson_count != completed_lesson {
 		return false, nil
 	}
+
+	progess := domain.User_Chapter_Progress{
+		ID:           uuid.New(),
+		ChapterID:    ev.ChapterID,
+		CourseID:     ev.CourseID,
+		UserID:       ev.UserID,
+		Is_Completed: true,
+	}
+
+	_, err = lp.repo.InsertIntoChapterProgress(ctx, &progess)
+
+	if err != nil {
+		return false, err
+	}
+
 	return true, nil
 }
