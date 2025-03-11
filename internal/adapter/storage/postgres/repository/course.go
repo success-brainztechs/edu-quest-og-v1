@@ -894,7 +894,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					USERS U
 					JOIN PROFILE P ON P.USER_ID = U.ID
 					AND P.DELETED_AT IS NULL
-					LIMIT 1
 			),
 			COURSE_DETAIL AS (
 				SELECT
