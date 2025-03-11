@@ -15,7 +15,7 @@ func NewJobService(output chan<- domain.Job) *JobService {
 }
 
 // CreateJob generates a new job with the given event name and payload.
-func (s *JobService) CreateJob(eventName, payload string) {
+func (s *JobService) CreateJob(eventName string, payload domain.JobPayload) {
 	job := domain.Job{
 		ID:        generateJobID(),
 		EventName: eventName,

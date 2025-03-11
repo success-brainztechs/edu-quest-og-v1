@@ -238,9 +238,6 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
-	print(query)
-	print(args)
-
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +253,8 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 
 	for rows.Next() {
 		var (
-			courseID           uuid.UUID
+			courseID uuid.UUID
+
 			courseTitle        string
 			courseLevel        string
 			coverImage         string
@@ -283,6 +281,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		// Scan the row into variables
 		if err := rows.Scan(
 			&courseID,
+
 			&courseTitle,
 			&courseLevel,
 			&coverImage,
@@ -312,7 +311,8 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			courseDetail = &domain.CourseDetails{
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
-						ID:                courseID,
+						ID: courseID,
+
 						CourseTitle:       courseTitle,
 						CourseLevel:       courseLevel,
 						CoverImage:        coverImage,
@@ -530,7 +530,6 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	}
 	if len(usersIDs) > 0 {
 		query = query.Where(sq.Eq{"c.created_by": usersIDs})
-
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
@@ -547,18 +546,8 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 
 	var courseList []*domain.CourseList
 
-	//detailMap := make(map[uuid.UUID]*domain.CourseList)
-
 	for rows.Next() {
 		var course domain.CourseList
-
-		// var(courseID uuid.UUID
-		// courseTitle string
-		// price  sql.NullString
-		// cover_image
-
-		// )
-		// var course domain.CourseList
 
 		err := rows.Scan(
 			&course.ID,
@@ -671,6 +660,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"P.firstname",
 		"P.lastname",
 		"P.DESIGNATION",
+		"P.USER_ID",
 		"C.ID AS course_id",
 		"C.TITLE",
 		"C.LEVEL",
@@ -725,6 +715,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			firstname          string
 			lastname           string
 			designation        sql.NullString
+			createdBy          uuid.UUID
 			courseID           uuid.UUID
 			courseTitle        string
 			courseLevel        string
@@ -742,10 +733,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			lessonOrder        sql.NullInt16
 			videoID            uuid.NullUUID
 			pdfID              uuid.NullUUID
-
-			videoTitle sql.NullString
-			pdfTitle   sql.NullString
-			count      int
+			videoTitle         sql.NullString
+			pdfTitle           sql.NullString
+			count              int
 		)
 
 		// Scan the row into variables
@@ -753,6 +743,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&firstname,
 			&lastname,
 			&designation,
+			&createdBy,
 			&courseID,
 			&courseTitle,
 			&courseLevel,
@@ -781,6 +772,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			courseDetail = &domain.CourseDetailsForStudent{
 
 				ChapterCount: count,
+
 				Profile: &domain.Profile{
 					FirstName:   firstname,
 					LastName:    lastname,
@@ -789,6 +781,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
 						ID:                courseID,
+						CreatedBy:         createdBy,
 						CourseTitle:       courseTitle,
 						CourseLevel:       courseLevel,
 						CoverImage:        coverImage,
@@ -867,7 +860,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 
 	return courseDetail, nil
 }
-func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
+func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 
 	query, args, err := sq.Select(
 		"P.firstname",
@@ -894,6 +887,8 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		"PDF.pdf_url",
 		"V.TITLE AS video_title",
 		"PDF.TITLE AS pdf_title",
+		"COALESCE(UP.IS_COMPLETED, FALSE)",
+		"UCP.last_viewed_lesson_id AS last_viewed_lesson_id",
 		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
 	).
 		From("COURSES C").
@@ -904,6 +899,8 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
+		LeftJoin("USER_LESSON_PROGRESS UP ON UP.LESSON_ID = L.ID AND UP.COURSE_ID = C.ID AND UP.USER_ID = ?", userId).
+		LeftJoin(" USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = C.ID AND UCP.USER_ID  = ?", userId).
 		Where(sq.Eq{"C.ID": courseID}).
 		Where(sq.Eq{"Ch.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
@@ -926,32 +923,33 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 	for rows.Next() {
 		var (
-			firstname          string
-			lastname           string
-			designation        sql.NullString
-			courseID           uuid.UUID
-			courseTitle        string
-			courseLevel        string
-			coverImage         string
-			courseStatus       string
-			courseDescription  string
-			categoryName       string
-			chapterID          uuid.NullUUID
-			chapterTitle       sql.NullString
-			chapterDescription sql.NullString
-			chapterOrder       sql.NullInt16
-			chapterStatus      sql.NullString
-			lessonId           uuid.NullUUID
-			lessonType         sql.NullString
-			lessonOrder        sql.NullInt16
-			videoID            uuid.NullUUID
-			videoUrl           sql.NullString
-			pdfID              uuid.NullUUID
-			PdfUrl             sql.NullString
-
-			videoTitle sql.NullString
-			pdfTitle   sql.NullString
-			count      int
+			firstname             string
+			lastname              string
+			designation           sql.NullString
+			courseID              uuid.UUID
+			courseTitle           string
+			courseLevel           string
+			coverImage            string
+			courseStatus          string
+			courseDescription     string
+			categoryName          string
+			chapterID             uuid.NullUUID
+			chapterTitle          sql.NullString
+			chapterDescription    sql.NullString
+			chapterOrder          sql.NullInt16
+			chapterStatus         sql.NullString
+			lessonId              uuid.NullUUID
+			lessonType            sql.NullString
+			lessonOrder           sql.NullInt16
+			videoID               uuid.NullUUID
+			videoUrl              sql.NullString
+			pdfID                 uuid.NullUUID
+			PdfUrl                sql.NullString
+			videoTitle            sql.NullString
+			pdfTitle              sql.NullString
+			is_completed          bool
+			last_viewed_lesson_id uuid.NullUUID
+			count                 int
 		)
 
 		// Scan the row into variables
@@ -980,15 +978,20 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&PdfUrl,
 			&videoTitle,
 			&pdfTitle,
+			&is_completed,
+			&last_viewed_lesson_id,
 			&count,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		if courseDetail == nil {
+
 			courseDetail = &domain.CourseDetailsForStudent{
 
-				ChapterCount: count,
+				Last_viewed_lesson_id: last_viewed_lesson_id.UUID,
+				ChapterCount:          count,
+
 				Profile: &domain.Profile{
 					FirstName:   firstname,
 					LastName:    lastname,
@@ -1033,9 +1036,10 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 					lessonAgg := domain.LessonAggregate{
 						Lessons: domain.Lessons{
-							ID:         lessonId.UUID,
-							LessonType: lessonType.String,
-							Order:      int(lessonOrder.Int16),
+							ID:          lessonId.UUID,
+							LessonType:  lessonType.String,
+							Order:       int(lessonOrder.Int16),
+							IsCompleted: is_completed,
 						},
 					}
 

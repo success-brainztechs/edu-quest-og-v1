@@ -220,7 +220,8 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	// Build response
 	response := CourseResponse{
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
+			ID: courseDetail.ID,
+
 			CourseTitle:       courseDetail.CourseTitle,
 			CategoryName:      courseDetail.CourseCategory.Name,
 			CourseLevel:       courseDetail.CourseLevel,
@@ -453,9 +454,10 @@ type CourseDetailsForStudent struct {
 }
 
 type ProfileResponse struct {
-	FirstName   string `json:"first_name"`
-	LastName    string `json:"last_name"`
-	Designation string `json:"designation"`
+	FirstName   string    `json:"first_name"`
+	LastName    string    `json:"last_name"`
+	Designation string    `json:"designation"`
+	UserID      uuid.UUID `json:"user_id"`
 }
 type CourseReponse struct {
 	ID                uuid.UUID `json:"course_id"`
@@ -492,6 +494,18 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 
 	id := ctx.Param("course_id")
 
+	// payload, exists := ctx.Get(authorizationPayloadKey)
+	// if !exists {
+	// 	ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+	// 	return
+	// }
+
+	// userPayload, ok := payload.(*domain.TokenPayload)
+	// if !ok {
+	// 	ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+	// 	return
+	// }
+
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{
@@ -512,9 +526,11 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			FirstName:   courseDetail.Profile.FirstName,
 			LastName:    courseDetail.Profile.LastName,
 			Designation: courseDetail.Profile.Designation,
+			UserID:      courseDetail.CreatedBy,
 		},
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
+			ID: courseDetail.ID,
+
 			CourseTitle:       courseDetail.CourseTitle,
 			CategoryName:      courseDetail.CourseCategory.Name,
 			CourseLevel:       courseDetail.CourseLevel,
@@ -569,11 +585,27 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 }
 
 type CourseDetailsForEnrolledStudent struct {
-	Profile  ProfileResponse   `json:"profile"`
-	Course   CourseReponse     `json:"course"`
-	Chapters []ChapterResponse `json:"chapters"`
-	Status   string            `json:"status"`
-	Count    int
+	Profile               ProfileResponse                     `json:"profile"`
+	Course                CourseReponse                       `json:"course"`
+	Chapters              []ChapterResponseForEnrolledStudent `json:"chapters"`
+	Status                string                              `json:"status"`
+	Count                 int                                 `json:"count"`
+	Last_viewed_lesson_id *string                             `json:"last_viewd_lesson_id"`
+}
+type ChapterResponseForEnrolledStudent struct {
+	ID          uuid.UUID                          `json:"chapter_id"`
+	Title       string                             `json:"title"`
+	Description string                             `json:"description"`
+	Order       int                                `json:"order"`
+	Lesson      []LessonResponseForEnrolledStudent `json:"lessons"`
+}
+type LessonResponseForEnrolledStudent struct {
+	ID          uuid.UUID      `json:"lesson_id"`
+	Order       int            `json:"order"`
+	LessonType  string         `json:"type"`
+	Video       *VideoResponse `json:"video"`
+	Pdf         *PdfResponse   `json:"pdf"`
+	IsCompleted bool           `json:"is_completed"`
 }
 
 func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
@@ -606,6 +638,14 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 	}
 	// Build response
 	response := CourseDetailsForEnrolledStudent{
+		Last_viewed_lesson_id: func() *string {
+			if courseDetail.Last_viewed_lesson_id == uuid.Nil {
+				return nil
+			}
+
+			str := courseDetail.Last_viewed_lesson_id.String()
+			return &str
+		}(),
 		Count: courseDetail.ChapterCount,
 		Profile: ProfileResponse{
 			FirstName:   courseDetail.Profile.FirstName,
@@ -620,25 +660,26 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 			CourseDescription: courseDetail.CourseDescription,
 			CoverImage:        courseDetail.CoverImage,
 		},
-		Chapters: make([]ChapterResponse, 0),
+		Chapters: make([]ChapterResponseForEnrolledStudent, 0),
 		Status:   courseDetail.Status,
 	}
 
 	for _, chapter := range courseDetail.Chapters {
-		chapterResp := ChapterResponse{
+		chapterResp := ChapterResponseForEnrolledStudent{
 			ID:          chapter.ID,
 			Title:       chapter.Title,
 			Description: chapter.Description,
 			Order:       chapter.Order,
-			Lesson:      make([]LessonResponse, 0),
+			Lesson:      make([]LessonResponseForEnrolledStudent, 0),
 		}
 
 		for _, lesson := range chapter.Lessons {
 
-			lessonResp := LessonResponse{
-				ID:         lesson.ID,
-				LessonType: lesson.LessonType,
-				Order:      lesson.Order,
+			lessonResp := LessonResponseForEnrolledStudent{
+				ID:          lesson.ID,
+				LessonType:  lesson.LessonType,
+				Order:       lesson.Order,
+				IsCompleted: lesson.IsCompleted,
 			}
 
 			switch lesson.LessonType {

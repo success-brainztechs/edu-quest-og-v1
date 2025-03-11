@@ -14,3 +14,9 @@ type Enrollments struct {
 	UpdatedAt time.Time
 	DeletedAt time.Time
 }
+
+type CourseCount struct {
+	EnrolledCourse  int
+	CompletedCourse int
+	ActiveCourse    int
+}

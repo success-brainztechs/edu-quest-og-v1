@@ -18,17 +18,17 @@ func NewEnrollmentService(Repo port.EnrollmentRepository, lrepo port.EnrollmentL
 	return &EnrollmentService{repo: Repo, lessonRepo: lrepo}
 }
 
-func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments) (*domain.Enrollments, error) {
+func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
 
 	e.ID = uuid.New()
-
-	ess, err := Ens.repo.InsertEnrolledStudent(ctx, e)
+	cp.Id = uuid.New()
+	ess, cps, err := Ens.repo.InsertEnrolledStudent(ctx, e, cp)
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return ess, nil
+	return ess, cps, nil
 
 }
 
@@ -41,9 +41,9 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments)
 // 	ed.EnrollmentID = enrollmetId
 // }
 
-func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, userID uuid.UUID) error {
+func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, courseId uuid.UUID) error {
 
-	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseID, userID)
+	b, err := Ens.repo.GetEnrolledStudentIDByCourseId(ctx, courseId, userID)
 
 	if err != nil {
 		return err
@@ -56,7 +56,7 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, courseID, u
 	return nil
 
 }
-func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64) ([]*domain.CourseList, int, error) {
+func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
 
 	if page <= 0 {
 		page = 1
@@ -65,10 +65,27 @@ func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Con
 		size = 9
 	}
 
-	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size)
+	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size, filter)
 
 }
 
-func (ens *EnrollmentService) GetCourseCountOfEnrolledStudent(ctx context.Context, userID uuid.UUID) (int, error) {
-	return ens.repo.GetCourseCountOfEnrolledStudent(ctx, userID)
+func (ens *EnrollmentService) GetCountOfEnrolledActiveCompletedCourse(ctx context.Context, userID uuid.UUID) (*domain.CourseCount, error) {
+	activeCourse, err := ens.repo.GetActiveCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	completedCourse, err := ens.repo.GetCountOfCompeltedCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	enrolledCourse, err := ens.repo.GetCountOfEnrolledCourse(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	courseCount := &domain.CourseCount{
+		ActiveCourse:    activeCourse,
+		CompletedCourse: completedCourse,
+		EnrolledCourse:  enrolledCourse,
+	}
+	return courseCount, nil
 }

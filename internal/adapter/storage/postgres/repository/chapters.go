@@ -216,7 +216,6 @@ func (chr *ChaptersRepository) DeleteChapterByID(ctx context.Context, chapter_id
 		return err
 	}
 
-	fmt.Print("for pdf", pquery)
 	_, err = chr.DB.Exec(ctx, pquery, args...)
 
 	if err != nil {

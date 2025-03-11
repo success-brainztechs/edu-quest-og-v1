@@ -21,6 +21,7 @@ func NewRouter(
 	chapterHandler ChapterHandler,
 	lessonHandler LessonHandler,
 	enrollmentHandler EnrollmentHandler,
+
 	progressHandler ProgressTrackingHandler,
 
 ) (*Router, error) {
@@ -30,11 +31,14 @@ func NewRouter(
 
 	v3 := router.Group("/student").Use(authMiddleware(token))
 	{
+		v3.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
 		v3.POST("/enroll", enrollmentHandler.Enroll)
 		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
 		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
 		v3.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
 		v3.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
+		v3.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
+		v3.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
 
 	}
 

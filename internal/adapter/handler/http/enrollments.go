@@ -43,13 +43,16 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	// Bind and validate the request
-
+	courseTracking := domain.User_Course_Progress{
+		CourseID: req.CourseId,
+		UserId:   userPayload.UserId,
+	}
 	enrollStudent := domain.Enrollments{
 		CourseID: req.CourseId,
 		UserID:   userPayload.UserId,
 	}
 
-	estudent, err := h.svc.Enroll(ctx, &enrollStudent)
+	estudent, CourseTrack, err := h.svc.Enroll(ctx, &enrollStudent, &courseTracking)
 
 	if err != nil {
 
@@ -58,8 +61,9 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	ctx.JSON(200, gin.H{
-		"id":      estudent.ID,
-		"Message": "enrolled successfully",
+		"enrollement_id":    estudent.ID,
+		"CourseTracking_id": CourseTrack.Id,
+		"Message":           "enrolled successfully",
 	})
 
 }
@@ -97,7 +101,8 @@ func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 
 	if err != nil {
 
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": err})
+
 		return
 
 	}
@@ -117,6 +122,10 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 	size := ctx.Query("size")
 	parsedsize, _ := strconv.ParseUint(size, 0, 64)
 
+	completed := ctx.Query("completed")
+
+	active := ctx.Query("active")
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 
 	if !exists {
@@ -129,7 +138,19 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
 		return
 	}
-	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize)
+
+	if active == "true" && completed == "true" {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Cannot filter by both active and completed courses."})
+		return
+	}
+
+	filter := ""
+	if active == "true" {
+		filter = "active"
+	} else if completed == "true" {
+		filter = "completed"
+	}
+	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize, filter)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -146,6 +167,7 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 			"rating":          c.Rating,
 			"image":           c.CoverImage,
 			"category":        c.Category,
+			"progressPercent": c.ProgressPercent,
 		})
 	}
 
@@ -172,7 +194,7 @@ func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
 		return
 	}
 
-	count, err := h.svc.GetCourseCountOfEnrolledStudent(ctx, userPayload.UserId)
+	count, err := h.svc.GetCountOfEnrolledActiveCompletedCourse(ctx, userPayload.UserId)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -181,9 +203,9 @@ func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
 
 	ctx.JSON(200, gin.H{
 
-		"enrolled_course":  count,
-		"active_course":    10,
-		"completed_course": 15,
+		"enrolled_course":  count.EnrolledCourse,
+		"active_course":    count.ActiveCourse,
+		"completed_course": count.CompletedCourse,
 	})
 
 }

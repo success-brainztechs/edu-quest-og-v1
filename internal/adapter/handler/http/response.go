@@ -30,13 +30,14 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 }
 
 type profileResponse struct {
-	FirstName  string `json:"firstname"`
-	MiddleName string `json:"middlename"`
-	LastName   string `json:"lastname"`
-	Phone      string `json:"phone"`
-	Bio        string `json:"bio"`
-	Email      string `json:"email"`
-	Roletype   string `json:"role_type"`
+	FirstName  string    `json:"firstname"`
+	MiddleName string    `json:"middlename"`
+	LastName   string    `json:"lastname"`
+	Phone      string    `json:"phone"`
+	Bio        string    `json:"bio"`
+	Email      string    `json:"email"`
+	Roletype   string    `json:"role_type"`
+	Id         uuid.UUID `json:"user_id"`
 }
 
 func getDetailsResponse(profile *domain.Profile, roletype string) profileResponse {
@@ -48,5 +49,6 @@ func getDetailsResponse(profile *domain.Profile, roletype string) profileRespons
 		Bio:        profile.Bio,
 		Email:      profile.Email,
 		Roletype:   roletype,
+		Id:         profile.User_ID,
 	}
 }
