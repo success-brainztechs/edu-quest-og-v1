@@ -862,54 +862,88 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 }
 func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 
-	query, args, err := sq.Select(
-		"P.firstname",
-		"P.lastname",
-		"P.DESIGNATION",
-		"C.ID AS course_id",
-		"C.TITLE",
-		"C.LEVEL",
-		"C.COVER_IMAGE",
-		"C.DESCRIPTION",
-		"C.STATUS",
-		"CAT.NAME AS category_name",
-		"CH.ID AS chapter_id",
-		"CH.TITLE AS chapter_title",
-		"CH.DESCRIPTION AS chapter_description",
-		"CH.CHAPTER_ORDER",
-		"CH.STATUS AS chapter_status",
-		"L.ID AS lesson_id",
-		"L.LESSON_TYPE",
-		"L.LESSON_ORDER",
-		"V.ID",
-		"V.Video_url",
-		"PDF.ID",
-		"PDF.pdf_url",
-		"V.TITLE AS video_title",
-		"PDF.TITLE AS pdf_title",
-		"COALESCE(UP.IS_COMPLETED, FALSE)",
-		"UCP.last_viewed_lesson_id AS last_viewed_lesson_id",
-		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
-	).
-		From("COURSES C").
-		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
-		Join("PROFILE P ON P.USER_ID = U.ID AND P.DELETED_AT IS NULL").
-		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
-		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
-		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
-		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
-		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
-		LeftJoin("USER_LESSON_PROGRESS UP ON UP.LESSON_ID = L.ID AND UP.COURSE_ID = C.ID AND UP.USER_ID = ?", userId).
-		LeftJoin(" USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = C.ID AND UCP.USER_ID  = ?", userId).
-		Where(sq.Eq{"C.ID": courseID}).
-		Where(sq.Eq{"Ch.status": "published"}).
-		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-
-	if err != nil {
-		return nil, err
+	args := []interface{}{
+		userId,
+		courseID,
 	}
+
+	query := `
+		WITH
+			STUDENT_PROGRESS AS (
+				SELECT
+					UCP.LAST_VIEWED_LESSON_ID,
+					ULP.LESSON_ID,
+					ULP.IS_COMPLETED AS IS_COMPLETED
+				FROM
+					ENROLLMENTS E
+					LEFT JOIN USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID
+					LEFT JOIN USER_LESSON_PROGRESS ULP ON ULP.COURSE_ID = E.COURSE_ID AND ULP.USER_ID = E.USER_ID
+				WHERE
+					E.USER_ID = $1
+					AND E.COURSE_ID = $2
+			),
+			INSTRUCTOR_INFO AS (
+				SELECT
+					U.ID AS CREATED_BY,
+					P.FIRSTNAME AS INSTRUCTOR_FIRSTNAME,
+					P.LASTNAME AS INSTRUCTOR_LASTNAME,
+					P.DESIGNATION
+				FROM
+					USERS U
+					JOIN PROFILE P ON P.USER_ID = U.ID
+					AND P.DELETED_AT IS NULL
+			),
+			COURSE_DETAIL AS (
+				SELECT
+					C.ID AS COURSE_ID,
+					C.TITLE,
+					C.LEVEL,
+					C.COVER_IMAGE,
+					C.DESCRIPTION,
+					C.STATUS,
+					CAT.NAME AS CATEGORY_NAME,
+					CH.ID AS CHAPTER_ID,
+					CH.TITLE AS CHAPTER_TITLE,
+					CH.DESCRIPTION AS CHAPTER_DESCRIPTION,
+					CH.CHAPTER_ORDER,
+					CH.STATUS AS CHAPTER_STATUS,
+					L.ID AS LESSON_ID,
+					L.LESSON_TYPE,
+					L.LESSON_ORDER,
+					V.ID AS VIDEO,
+					V.VIDEO_URL,
+					V.TITLE AS VIDEO_TITLE,
+					PDF.ID,
+					PDF.PDF_URL,
+					PDF.TITLE AS PDF_TITLE,
+					COUNT(CH.ID) OVER (
+						PARTITION BY
+							C.ID
+					) AS TOTAL_CHAPTER_COUNT,
+					C.CREATED_BY
+				FROM
+					COURSES C
+					JOIN USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL
+					JOIN COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID AND CAT.DELETED_AT IS NULL
+					LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL AND CH.STATUS = 'published'
+					LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
+					LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
+					LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
+				WHERE
+					C.ID = $2
+				ORDER BY
+					CH.CHAPTER_ORDER,
+					L.LESSON_ORDER
+			)
+		SELECT
+			I.*,
+			S.*,
+			C.*
+		FROM
+			COURSE_DETAIL C
+			JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
+			LEFT JOIN STUDENT_PROGRESS S ON S.LESSON_ID = C.LESSON_ID
+	`
 
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
@@ -923,6 +957,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 	for rows.Next() {
 		var (
+			instructorID          uuid.UUID
 			firstname             string
 			lastname              string
 			designation           sql.NullString
@@ -947,16 +982,20 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			PdfUrl                sql.NullString
 			videoTitle            sql.NullString
 			pdfTitle              sql.NullString
-			is_completed          bool
+			is_completed          sql.NullBool
 			last_viewed_lesson_id uuid.NullUUID
 			count                 int
 		)
 
 		// Scan the row into variables
 		if err := rows.Scan(
+			&instructorID,
 			&firstname,
 			&lastname,
 			&designation,
+			&last_viewed_lesson_id,
+			&lessonId,
+			&is_completed,
 			&courseID,
 			&courseTitle,
 			&courseLevel,
@@ -974,13 +1013,12 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&lessonOrder,
 			&videoID,
 			&videoUrl,
+			&videoTitle,
 			&pdfID,
 			&PdfUrl,
-			&videoTitle,
 			&pdfTitle,
-			&is_completed,
-			&last_viewed_lesson_id,
 			&count,
+			&instructorID,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
@@ -996,6 +1034,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					FirstName:   firstname,
 					LastName:    lastname,
 					Designation: designation.String,
+					User_ID:     instructorID,
 				},
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
@@ -1039,7 +1078,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 							ID:          lessonId.UUID,
 							LessonType:  lessonType.String,
 							Order:       int(lessonOrder.Int16),
-							IsCompleted: is_completed,
+							IsCompleted: is_completed.Bool,
 						},
 					}
 
