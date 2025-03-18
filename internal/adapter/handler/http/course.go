@@ -18,12 +18,20 @@ func NewCourseHandler(service port.CourseService) *CourseHandler {
 	return &CourseHandler{svc: service}
 }
 
+// type Level string
+
+// const (
+// 	Beginner     Level = "beginner"
+// 	Intermediate Level = "intermediate"
+// 	Advance      Level = "advance"
+// )
+
 type NewCourseRequest struct {
-	Title       string `json:"title"`
-	Category    string `json:"category"`
-	Level       string `json:"level"`
-	Description string `json:"description"`
-	ImageUrt    string `json:"image_url"`
+	Title       string `json:"title"  binding:"required,min=3" `
+	Category    string `json:"category" binding:"required"`
+	Level       string `json:"level" binding:"required,oneof=beginner intermediate advance"`
+	Description string `json:"description" binding:"required,min=10"`
+	ImageUrl    string `json:"image_url" binding:"required"`
 }
 
 func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
@@ -31,8 +39,15 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	var req NewCourseRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+		return
 
 	}
 	token := authorizationPayloadKey
@@ -40,8 +55,8 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
-		CourseLevel:       req.Level,
-		CoverImage:        req.ImageUrt,
+		CourseLevel:       string(req.Level),
+		CoverImage:        req.ImageUrl,
 		CreatedBy:         payload.UserId,
 	}
 
@@ -53,14 +68,22 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 		CourseCategory: &courseCategory,
 	}
 
-	_, err := h.svc.RegisterCourse(ctx, &courseAggregate)
+	c, err := h.svc.RegisterCourse(ctx, &courseAggregate)
 	if err != nil {
+		if err == domain.ErrDataNotFound {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid category. Please select a valid category"})
+			return
+		}
+		if err == domain.ErrConflictingData {
+			ctx.JSON(http.StatusConflict, gin.H{"error": "Course already exists. Please change the title of the course."})
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
 	ctx.JSON(200, gin.H{
-		"course_id": courseAggregate.Courses.ID,
+		"course_id": c.Courses.ID,
 		"message":   "Course Created Successfully",
 	})
 

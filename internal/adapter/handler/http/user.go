@@ -4,6 +4,7 @@ package http
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -39,8 +40,15 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 		return
 	}
 
+	whitespace := strings.Contains(req.FirstName, " ") || strings.Contains(req.LastName, " ") || strings.Contains(req.Password, " ")
+
+	if whitespace {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "name and password cannot contain space"})
+		return
+	}
+
 	user := domain.User{
-		UserName: req.Email,
+		UserName: strings.ToLower(req.Email),
 		Password: req.Password,
 	}
 	userAggregate := domain.UserAggregate{
@@ -57,6 +65,11 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	// Call the service layer
 	_, err := h.svc.Register(ctx, &userAggregate)
 	if err != nil {
+		if err == domain.ErrConflictingData {
+			ctx.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -92,21 +105,36 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 }
 
 type updateUserRequest struct {
-	FirstName   string `json:"firstname"`
+	FirstName   string `json:"firstname" binding:"min=2"`
 	MiddleName  string `json:"middlename"`
-	LastName    string `json:"lastname"`
-	Phonenumber string `json:"phone"`
+	LastName    string `json:"lastname" binding:"min=2"`
+	Phonenumber string `json:"phone" binding:"len=10,numeric"`
 	Bio         string `json:"bio"`
 }
 
 func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 	var req updateUserRequest
 
-	if err := ctx.ShouldBindJSON(&req); err != nil {
+	err := ctx.ShouldBindJSON(&req)
+
+	if err != nil {
+
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
+
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
+	whitespace := strings.Contains(req.FirstName, " ") || strings.Contains(req.LastName, " ") || strings.Contains(req.MiddleName, " ")
+	if whitespace {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "name and password cannot contain space"})
+		return
+	}
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -141,16 +169,22 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 }
 
 type UpdatePasswordRequest struct {
-	OldPassword string `json:"old_password"`
-	NewPassWord string `json:"new_password"`
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassWord string `json:"new_password" binding:"required,min=8"`
 }
 
 func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 	var req UpdatePasswordRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
+
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
 		return
 	}
 
@@ -174,6 +208,16 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 
 	err = h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userID)
 	if err != nil {
+
+		if err == domain.ErrConflictingData {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Old password cannot be new password"})
+			return
+		}
+		if err == domain.ErrDataNotFound {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "old password is incorrect"})
+			return
+		}
+
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 

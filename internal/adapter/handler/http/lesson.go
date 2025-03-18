@@ -19,22 +19,22 @@ func NewLessonHandler(service port.LessonService) *LessonHandler {
 
 type VideoRequest struct {
 	Id       *string `json:"ïd,omitempty"`
-	Title    string  `json:"title"`
-	VideoUrl string  `json:"content_url"`
+	Title    string  `json:"title"  binding:"required,min=3" `
+	VideoUrl string  `json:"content_url" binding:"required"`
 }
 type PdfRequest struct {
 	Id     *string `json:"ïd,omitempty"`
-	Title  string  `json:"title"`
-	PdfUrl string  `json:"content_url"`
+	Title  string  `json:"title"  binding:"required,min=3" `
+	PdfUrl string  `json:"content_url" binding:"required"`
 }
 type QuizRequest struct {
 	Id      *string `json:"ïd,omitempty"`
-	Title   string  `json:"title"`
-	QuizUrl string  `json:"content_url"`
+	Title   string  `json:"title"  binding:"required,min=3" `
+	QuizUrl string  `json:"content_url" binding:"required"`
 }
 
 type NewLessonRequest struct {
-	Type  string        `json:"type"`
+	Type  string        `json:"type" binding:"required"`
 	Order int           `json:"order"`
 	Video *VideoRequest `json:"video"`
 	Pdf   *PdfRequest   `json:"pdf"`
@@ -45,13 +45,23 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	var req NewLessonRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
+
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error ": errors})
 		return
+
 	}
 
 	cid := ctx.Param("chapter_id")
 	parsedID, err := uuid.Parse(cid)
 	if err != nil {
+
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
 		return
 	}
@@ -111,6 +121,10 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 
 	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
 	if err != nil {
+		if err == domain.ErrConflictingData {
+			ctx.JSON(http.StatusConflict, gin.H{"error": "lesson with the same title already exists in this chapter"})
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -204,5 +218,5 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(200, gin.H{"message": "Lesson deleted successfully"})
+	ctx.JSON(http.StatusNoContent, gin.H{"message": "Lesson deleted successfully"})
 }

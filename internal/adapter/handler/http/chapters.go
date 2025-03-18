@@ -18,17 +18,24 @@ func NewChapterHandler(service port.ChapterService) *ChapterHandler {
 }
 
 type NewChapterRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	Title       string `json:"title" binding:"required,min=3"`
+	Description string `json:"description" binding:"required,min=10"`
 	Order       int    `json:"order"`
 }
 
 func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 
 	var req NewChapterRequest
+
 	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
 		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+			"error": errors})
 		return
 	}
 
@@ -52,6 +59,10 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 
 	newChapter, err := h.svc.CreateChapter(ctx, chapter)
 	if err != nil {
+		if err == domain.ErrConflictingData {
+			ctx.JSON(http.StatusConflict, gin.H{"error": "Chapter already exists. Please change the title of the chapter."})
+			return
+		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
 		return
 	}

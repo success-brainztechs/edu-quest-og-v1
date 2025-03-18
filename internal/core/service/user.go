@@ -51,7 +51,7 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	user, err = s.repo.CreateUser(ctx, user)
 
 	if err != nil {
-		return nil, errors.New("error creating User")
+		return nil, err
 	}
 
 	// Insert profile
@@ -85,11 +85,16 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 		return err
 	}
+	if oldpass == newPass {
+		return domain.ErrConflictingData
+
+	}
+
 	err = util.CheckPasswordHash(oldpass, user.Password)
 
 	if err != nil {
 
-		return err
+		return domain.ErrDataNotFound
 
 	}
 

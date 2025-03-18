@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"main.go/internal/core/port"
@@ -23,14 +24,17 @@ type loginrequest struct {
 }
 
 func (ah *AuthHandler) Login(ctx *gin.Context) {
-	var request loginrequest
+	var req loginrequest
 
-	if err := ctx.ShouldBindBodyWithJSON(&request); err != nil {
+	if err := ctx.ShouldBindBodyWithJSON(&req); err != nil {
+
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	token, err := ah.Service.Login(ctx, request.Email, request.Password)
+	email := strings.ToLower(req.Email)
+
+	token, err := ah.Service.Login(ctx, email, req.Password)
 	if err != nil {
 		ctx.JSON(500, gin.H{"error:": err.Error()})
 		return

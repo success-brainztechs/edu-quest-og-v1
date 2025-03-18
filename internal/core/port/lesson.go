@@ -25,7 +25,8 @@ type LessonRepository interface {
 	DeleteVideoByID(ctx context.Context, videoID uuid.UUID) error
 	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 	LessonCountByChapterID(ctx context.Context, chapterID uuid.UUID) (int, error)
-	
+	IsLessonTitleExist(ctx context.Context, title string, chapter_id uuid.UUID) (bool, error)
+
 	GetChapterIDFromLessonID(ctx context.Context, lesson_id uuid.UUID) (uuid.UUID, error)
 }
 
@@ -36,5 +37,4 @@ type LessonService interface {
 	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	GetChapterIDFromLessonID(ctx context.Context, lessonId uuid.UUID) (uuid.UUID, error)
-	
 }

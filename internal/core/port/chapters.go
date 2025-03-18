@@ -9,6 +9,7 @@ import (
 
 type ChaptersRepository interface {
 	NewChapter(ctx context.Context, course *domain.Chapters) (*domain.Chapters, error)
+	IsChapterTitleExist(ctx context.Context, title string, course_id uuid.UUID) (bool, error)
 	GetChapterByID(ctx context.Context, chid uuid.UUID) (*domain.Chapters, error)
 	UpdateChapter(ctx context.Context, chapter *domain.Chapters) (*domain.Chapters, error)
 	GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)

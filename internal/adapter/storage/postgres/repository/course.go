@@ -48,10 +48,42 @@ func (cr *CourseRepository) CreateCourse(ctx context.Context, course *domain.Cou
 	)
 
 	if err != nil {
+		if errCode := cr.DB.ErrorCode(err); errCode == "23505" {
+			return nil, domain.ErrConflictingData
+		}
 		return nil, err
 	}
 	return course, nil
 
+}
+
+func (cr *CourseRepository) IsCourseTitleExists(ctx context.Context, title string, createdBy uuid.UUID) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("courses").
+		Where(sq.And{
+			sq.Eq{"title": title},
+			sq.Eq{"created_by": createdBy},
+			sq.Expr("deleted_at IS NULL"), // Ensure only active courses are checked
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&exists)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return true, nil
 }
 
 func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error) {
@@ -67,8 +99,16 @@ func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, cou
 		return uuid.Nil, err
 	}
 	var categoryId uuid.UUID
+
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(&categoryId)
-	return categoryId, err
+
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return uuid.Nil, domain.ErrDataNotFound
+		}
+		return uuid.Nil, err
+	}
+	return categoryId, nil
 
 }
 func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error) {
@@ -85,7 +125,14 @@ func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.
 
 	var course_id uuid.UUID
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(&course_id)
-	return course_id, err
+
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return uuid.Nil, domain.ErrDataNotFound
+		}
+		return uuid.Nil, err
+	}
+	return course_id, nil
 }
 func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error) {
 	var course domain.Courses
@@ -189,10 +236,6 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 		courses = append(courses, c)
 	}
 
-	if err = rows.Err(); err != nil {
-		return nil, err
-	}
-
 	return courses, nil
 }
 
@@ -208,7 +251,11 @@ func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status strin
 		return err
 	}
 	_, execErr := cr.DB.Exec(ctx, query, args...)
+
 	if execErr != nil {
+		if errCode := cr.DB.ErrorCode(err); errCode == "23505" {
+			return domain.ErrConflictingData
+		}
 		return execErr
 	}
 	return nil

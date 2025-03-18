@@ -212,6 +212,41 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 
 	return lessons, nil
 }
+func (lr *LessonRepository) IsLessonTitleExist(ctx context.Context, title string, chapter_id uuid.UUID) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("lessons l").
+		LeftJoin("videos v ON l.video_id = v.id").
+		LeftJoin("pdf p ON l.pdf_id = p.id").
+		LeftJoin("quiz q ON l.quiz_id = q.id").
+		Where(sq.And{
+			sq.Or{
+				sq.Eq{"v.title": title},
+				sq.Eq{"p.title": title},
+				sq.Eq{"q.title": title},
+			},
+			sq.Eq{"l.chapter_id": chapter_id},
+			sq.Expr("l.deleted_at IS NULL"),
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&exists)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return true, nil
+}
 
 func (lr *LessonRepository) GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.

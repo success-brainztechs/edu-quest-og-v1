@@ -22,6 +22,14 @@ func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentServic
 
 func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAggegate) (*domain.CourseAggegate, error) {
 
+	exists, err := s.repo.IsCourseTitleExists(ctx, c.Courses.CourseTitle, c.Courses.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, domain.ErrConflictingData
+	}
+
 	c.Courses.ID = uuid.New()
 	now := time.Now()
 
@@ -31,7 +39,7 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	id, err := s.repo.GetCategoryIdByCategoryName(ctx, c.CourseCategory.Name)
 
 	if err != nil {
-		return nil, errors.New("error Fetching category Name")
+		return nil, domain.ErrDataNotFound
 	}
 
 	c.Courses.Category = id
@@ -41,7 +49,7 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 		return nil, err
 	}
 
-	return course, err
+	return course, nil
 
 }
 
@@ -52,7 +60,7 @@ func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*do
 		return nil, err
 	}
 
-	return received_course, err
+	return received_course, nil
 
 }
 

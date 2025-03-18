@@ -42,6 +42,35 @@ func (cr *ChaptersRepository) NewChapter(ctx context.Context, chapter *domain.Ch
 	}
 	return chapter, nil
 }
+
+func (chr *ChaptersRepository) IsChapterTitleExist(ctx context.Context, title string, course_id uuid.UUID) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("chapters").
+		Where(sq.And{
+			sq.Eq{"title": title},
+			sq.Eq{"course_id": course_id},
+			sq.Expr("deleted_at IS NULL"),
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = chr.DB.QueryRow(ctx, query, args...).Scan(&exists)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return true, nil
+}
 func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
 	var deleted_at sql.NullTime
 	query, args, err := sq.

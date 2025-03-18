@@ -41,9 +41,11 @@ type (
 )
 
 func New() (*Container, error) {
-	err := godotenv.Load("D:/edu-quest/edu_quest_backend/.env")
-	if err != nil {
-		return nil, err
+	if os.Getenv("APP_ENV") != "production" {
+		err := godotenv.Load()
+		if err != nil {
+			return nil, err
+		}
 	}
 	app := &App{
 		Name: os.Getenv("APP_NAME"),

@@ -24,16 +24,23 @@ func NewChapterService(repo port.ChaptersRepository, crepo port.CourseRepository
 
 func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters) (*domain.Chapters, error) {
 
+	_, err := cs.courserepo.GetCourseIDByURI(ctx, ch.CourseID)
+	if err != nil {
+		return nil, errors.New("courseId error ")
+	}
+	exists, err := cs.repo.IsChapterTitleExist(ctx, ch.Title, ch.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, domain.ErrConflictingData
+	}
+
 	ch.ID = uuid.New()
 
 	now := time.Now()
 	ch.CreatedAt = now
 	ch.UpdatedAt = now
-
-	_, err := cs.courserepo.GetCourseIDByURI(ctx, ch.CourseID)
-	if err != nil {
-		return nil, errors.New("courseId error ")
-	}
 
 	chapter, err := cs.repo.NewChapter(ctx, ch)
 	if err != nil {

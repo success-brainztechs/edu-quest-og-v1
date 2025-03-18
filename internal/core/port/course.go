@@ -14,6 +14,7 @@ type CourseRepository interface {
 	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
 
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+	IsCourseTitleExists(ctx context.Context, title string, createdBy uuid.UUID) (bool, error)
 	GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error)
 	UpdateCourse(ctx context.Context, course *domain.Courses) (*domain.Courses, error)
 	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)

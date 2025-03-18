@@ -10,6 +10,7 @@ import (
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"main.go/internal/adapter/storage/postgres"
 	"main.go/internal/core/domain"
 )
@@ -44,7 +45,9 @@ func (ur *UserRepository) CreateUser(ctx context.Context, user *domain.UserAggre
 	)
 
 	if err != nil {
-		return nil, err
+		if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23505" {
+			return nil, domain.ErrConflictingData
+		}
 	}
 	return user, nil
 

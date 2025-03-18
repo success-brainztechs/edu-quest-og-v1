@@ -31,6 +31,24 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		return nil, errors.New("chapterID error")
 	}
 
+	var title string
+	switch lss.LessonType {
+	case "video":
+		title = lss.Video.Title
+	case "pdf":
+		title = lss.Pdf.Title
+	case "quiz":
+		title = lss.Quiz.Title
+	default:
+		return nil, errors.New("invalid lesson type")
+	}
+	exists, err := ls.Repo.IsLessonTitleExist(ctx, title, lss.ChapterID)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, domain.ErrConflictingData
+	}
 	lesson, err := ls.Repo.CreateLesson(ctx, lss)
 	if err != nil {
 		return nil, err
