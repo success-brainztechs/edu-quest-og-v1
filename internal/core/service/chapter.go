@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"time"
 
@@ -57,6 +58,8 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 		return nil, err
 	}
 
+	fmt.Println("thissssssssss issss creatorrrr id ", creatorID)
+	fmt.Println(" thisssssssssssss issssssss useridddd", userID)
 	// Check if the authenticated user is authorized
 	if creatorID != userID {
 		return nil, errors.New("unauthorized: you are not the owner of this chapter's course")
@@ -64,24 +67,22 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 
 	exisitingChapter, err := cs.repo.GetChapterByID(ctx, chapter.ID)
 	if err != nil {
-		if errors.Is(err, domain.ErrDataNotFound) {
-			return nil, err
-		}
 		return nil, err
 	}
+
 	// Check if there's any actual data to update
-	emptyData := chapter.Description == "" &&
-		chapter.Title == ""
+	// emptyData := chapter.Description == "" &&
+	// 	chapter.Title == ""
 
-	if emptyData {
-		return nil, err
-	}
-	sameData := exisitingChapter.Title == chapter.Title &&
-		exisitingChapter.Description == chapter.Description
+	// if emptyData {
+	// 	return nil, err
+	// }
+	// sameData := exisitingChapter.Title == chapter.Title &&
+	// 	exisitingChapter.Description == chapter.Description
 
-	if sameData {
-		return nil, nil
-	}
+	// if sameData {
+	// 	return nil, nil
+	// }
 
 	chapter.ID = exisitingChapter.ID
 
@@ -89,7 +90,7 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	if err != nil {
 		return nil, err
 	}
-	return updatedChapter, err
+	return updatedChapter, nil
 
 }
 

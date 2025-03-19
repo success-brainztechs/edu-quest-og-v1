@@ -18,14 +18,6 @@ func NewCourseHandler(service port.CourseService) *CourseHandler {
 	return &CourseHandler{svc: service}
 }
 
-// type Level string
-
-// const (
-// 	Beginner     Level = "beginner"
-// 	Intermediate Level = "intermediate"
-// 	Advance      Level = "advance"
-// )
-
 type NewCourseRequest struct {
 	Title       string `json:"title"  binding:"required,min=3" `
 	Category    string `json:"category" binding:"required"`
@@ -349,6 +341,10 @@ func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
 	}
 	err = h.svc.DeleteCourse(ctx, parseId)
 	if err != nil {
+		if err == domain.ErrDataNotFound {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		}
+
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

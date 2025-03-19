@@ -89,28 +89,13 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 	case "pdf":
 		lesson_pdf, err := ls.Repo.GetPdfByLessonId(ctx, lesson.ID)
 		if err != nil {
-			if errors.Is(err, domain.ErrDataNotFound) {
-				return nil, err
-			}
 			return nil, err
-		}
-		emptyData := lesson_pdf.PdfUrl == "" &&
-			lesson_pdf.Title == ""
-
-		if emptyData {
-			return nil, err
-		}
-		sameData := lesson_pdf.PdfUrl == lss.Pdf.PdfUrl &&
-			lesson_pdf.Title == lss.Pdf.Title
-
-		if sameData {
-			return nil, nil
 		}
 
 		lss.Pdf.Id = lesson_pdf.Id
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
 		if err != nil {
-			return nil, err
+			return nil, nil
 		}
 
 		lss.Pdf = updatedLessonPdf
@@ -118,34 +103,19 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 	case "video":
 		lesson_video, err := ls.Repo.GetVideoByLessonId(ctx, lesson.ID)
 		if err != nil {
-			if errors.Is(err, domain.ErrDataNotFound) {
-				return nil, err
-			}
 			return nil, err
-		}
-		emptyData := lesson_video.VideoUrl == "" &&
-			lesson_video.Title == ""
-
-		if emptyData {
-			return nil, err
-		}
-		sameData := lesson_video.VideoUrl == lss.Video.VideoUrl &&
-			lesson_video.Title == lss.Video.Title
-
-		if sameData {
-			return nil, nil
 		}
 
 		lss.Video.Id = lesson_video.Id
 		updatedLessonVideo, err := ls.Repo.UpdateVideo(ctx, lss.Video)
 		if err != nil {
-			return nil, errors.New("updateee errorrrr")
+			return nil, err
 		}
 
 		lss.Video = updatedLessonVideo
 
 	default:
-		return nil, errors.New("unsupported lesson type")
+		return nil, err
 	}
 
 	return lss, nil

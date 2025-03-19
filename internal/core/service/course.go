@@ -143,7 +143,7 @@ func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) er
 	course, err := s.repo.GetCourseByID(ctx, courseId)
 	if err != nil {
 
-		return err
+		return domain.ErrDataNotFound
 	}
 
 	err = s.repo.DeleteCourseByID(ctx, course.ID)

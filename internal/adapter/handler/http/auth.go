@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"main.go/internal/core/domain"
 	"main.go/internal/core/port"
 )
 
@@ -27,6 +28,12 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 	var req loginrequest
 
 	if err := ctx.ShouldBindBodyWithJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
 
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -36,6 +43,10 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 
 	token, err := ah.Service.Login(ctx, email, req.Password)
 	if err != nil {
+		if err == domain.ErrDataNotFound {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email or password"})
+			return
+		}
 		ctx.JSON(500, gin.H{"error:": err.Error()})
 		return
 	}

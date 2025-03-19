@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"main.go/internal/core/domain"
 	"main.go/internal/core/port"
@@ -28,12 +27,12 @@ func (as *AuthService) Login(ctx context.Context, email, password string) (strin
 	user, err := as.Repo.GetUserByUserName(ctx, email)
 
 	if err != nil {
-		return "", errors.New("user not found")
+		return "", domain.ErrDataNotFound
 	}
 
 	err = util.CheckPasswordHash(password, user.Password)
 	if err != nil {
-		return "", errors.New("invalid email or password")
+		return "", domain.ErrDataNotFound
 
 	}
 	accessToken, err := as.ts.CreateToken(user)

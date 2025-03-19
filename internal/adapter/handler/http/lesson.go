@@ -164,24 +164,37 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 	lessonAggregate := &domain.LessonAggregate{
 		Lessons: lesson,
 	}
-
-	if req.Video != nil {
+	switch req.Type {
+	case "video":
+		if req.Video == nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "video_request is required for type 'video'"})
+			return
+		}
 		lessonAggregate.Video = &domain.Video{
 			Title:    req.Video.Title,
 			VideoUrl: req.Video.VideoUrl,
 		}
-	}
-	if req.Pdf != nil {
+
+	case "pdf":
+		if req.Pdf == nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "pdf_request is required for type 'pdf'"})
+			return
+		}
 		lessonAggregate.Pdf = &domain.Pdf{
-			Title:  req.Pdf.Title,
+			Title: req.Pdf.Title,
+
 			PdfUrl: req.Pdf.PdfUrl,
 		}
-	}
-	if req.Quiz != nil {
+	case "quiz":
+		if req.Quiz == nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "quiz_request is required for type 'quiz'"})
+			return
+		}
 		lessonAggregate.Quiz = &domain.Quiz{
 			Title:    req.Quiz.Title,
 			Quiz_url: req.Quiz.QuizUrl,
 		}
+
 	}
 
 	updatedLesson, err := lh.svc.UpdateLesson(ctx, lessonAggregate)

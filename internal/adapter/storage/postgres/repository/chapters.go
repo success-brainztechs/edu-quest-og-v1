@@ -72,14 +72,13 @@ func (chr *ChaptersRepository) IsChapterTitleExist(ctx context.Context, title st
 	return true, nil
 }
 func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error) {
-	var deleted_at sql.NullTime
 	query, args, err := sq.
-		Select("users.ID", "deleted_at").
-		From("chapters").Join("courses ON courses.id=chapters.course_id").
-		Join("users ON users.id=courses.created_by").
-		Where(sq.Eq{"chapters.id": chid}).
-		Where("chapters.deleted_at IS NULL").
-		Where("courses.deleted_at IS NULL").
+		Select("C.CREATED_BY").
+		From("CHAPTERS CH").
+		Join("COURSES C ON C.ID = CH.COURSE_ID").
+		Where(sq.Eq{"CH.ID": chid}).
+		Where("C.DELETED_AT IS NULL").
+		Where("CH.DELETED_AT IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -87,7 +86,7 @@ func (cr *ChaptersRepository) GetChapterOwnerbyID(ctx context.Context, chid uuid
 		return uuid.Nil, err
 	}
 	var id uuid.UUID
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(&id, &deleted_at)
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&id)
 	if err != nil {
 		return uuid.Nil, err
 	}

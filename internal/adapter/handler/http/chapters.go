@@ -80,6 +80,7 @@ type UpdateChapterRequest struct {
 
 func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	var req UpdateChapterRequest
+
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{
 			"error": err.Error()})
@@ -87,6 +88,7 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	}
 	cid := ctx.Param("chapter_id")
 	parsedID, err := uuid.Parse(cid)
+
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
 		return
@@ -113,8 +115,9 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	userID := tokenPayload.UserId
 
 	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, userID)
+
 	if err != nil {
-		ctx.JSON(304, gin.H{"error this": err.Error()})
+		ctx.JSON(500, gin.H{"error this": err.Error()})
 		return
 	}
 	ctx.JSON(200, gin.H{

@@ -23,12 +23,12 @@ func NewUserHandler(service port.UserService) *UserHandler {
 }
 
 type RegisterRequest struct {
-	FirstName  string `json:"firstname" binding:"required"`
-	LastName   string `json:"lastname" binding:"required"`
+	FirstName  string `json:"firstname" binding:"required,alpha"`
+	LastName   string `json:"lastname" binding:"required,alpha"`
 	MiddleName string `json:"middlename"`
 	Email      string `json:"email" binding:"required,email"`
 	Password   string `json:"password" binding:"required,min=8"`
-	RoleType   string `json:"roletype"`
+	RoleType   string `json:"roletype" binding:"required,oneof=ROLE_STUDENT ROLE_ADMIN ROLE_INSTRUCTOR"`
 }
 
 func (h *UserHandler) RegisterUser(ctx *gin.Context) {
@@ -36,14 +36,14 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			return
+		}
+
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	whitespace := strings.Contains(req.FirstName, " ") || strings.Contains(req.LastName, " ") || strings.Contains(req.Password, " ")
-
-	if whitespace {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "name and password cannot contain space"})
 		return
 	}
 
@@ -66,7 +66,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	_, err := h.svc.Register(ctx, &userAggregate)
 	if err != nil {
 		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			ctx.JSON(http.StatusConflict, gin.H{"error": "Email already in use. Please use a different email."})
 			return
 
 		}
@@ -76,7 +76,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	rsp := newUserResponse(&userAggregate)
 
 	// Respond with the result
-	ctx.JSON(200, rsp)
+	ctx.JSON(201, rsp)
 }
 
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
