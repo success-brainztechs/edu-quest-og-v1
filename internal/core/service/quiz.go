@@ -1,0 +1,64 @@
+package service
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"main.go/internal/core/domain"
+	"main.go/internal/core/port"
+)
+
+type QuizService struct {
+	Repo port.QuizRepository
+}
+
+func NewQuizService(repo port.QuizRepository) *QuizService {
+	return &QuizService{
+		Repo: repo,
+	}
+}
+
+func (qs *QuizService) CreateQuestion(ctx context.Context, ques *domain.QuestionAggregate) (*domain.QuestionAggregate, error) {
+
+	question, err := qs.Repo.CreateQuestion(ctx, ques)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return question, nil
+
+}
+
+func (qs *QuizService) UpdateQuestion(ctx context.Context, ques *domain.QuestionAggregate, deleted_ids []uuid.UUID) (*domain.QuestionAggregate, error) {
+
+	ques, err := qs.Repo.UpdateQuestion(ctx, ques)
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = qs.Repo.DeleteAnswerByIds(ctx, deleted_ids)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return ques, err
+}
+
+func (qs *QuizService) AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error) {
+	answers, err := qs.Repo.AddAnswersToQuestion(ctx, answers, question_id)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return answers, err
+}
+
+func (qs *QuizService) DeleteQuestionById(ctx context.Context, id uuid.UUID) error {
+	err := qs.Repo.DeleteQuestionById(ctx, id)
+
+	return err
+}

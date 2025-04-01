@@ -47,6 +47,7 @@ func New() (*Container, error) {
 			return nil, err
 		}
 	}
+
 	app := &App{
 		Name: os.Getenv("APP_NAME"),
 		Env:  os.Getenv("APP_ENV"),

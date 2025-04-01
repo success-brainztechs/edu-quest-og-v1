@@ -1,9 +1,9 @@
 -- +goose Up
 -- +goose StatementBegin
-ALTER TABLE chapters RENAME COLUMN order TO "order";
+ALTER TABLE "videos" RENAME COLUMN "url" TO "video_url";
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-SELECT 'down SQL query';
+ALTER TABLE "videos" RENAME COLUMN "video_url" TO "url";
 -- +goose StatementEnd

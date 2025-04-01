@@ -114,6 +114,35 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 
 		lss.Video = updatedLessonVideo
 
+	case "quiz":
+		lesson_quiz, err := ls.Repo.GetQuizByLessonId(ctx, lesson.ID)
+		if err != nil {
+			if errors.Is(err, domain.ErrDataNotFound) {
+				return nil, err
+			}
+			return nil, err
+		}
+		emptyData := lesson_quiz.Description == "" &&
+			lesson_quiz.Title == ""
+
+		if emptyData {
+			return nil, err
+		}
+		sameData := lesson_quiz.Description == lss.Quiz.Description &&
+			lesson_quiz.Title == lss.Quiz.Title
+
+		if sameData {
+			return nil, nil
+		}
+
+		lss.Quiz.Id = lesson_quiz.Id
+		updatedLessonQuiz, err := ls.Repo.UpdateQuiz(ctx, lss.Quiz)
+		if err != nil {
+			return nil, err
+		}
+
+		lss.Quiz = updatedLessonQuiz
+
 	default:
 		return nil, err
 	}
@@ -187,6 +216,44 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		if err != nil {
 			return err
 		}
+		count, err := s.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
+
+		if err != nil {
+			return err
+
+		}
+
+		if count > 0 {
+			err := s.Repo.UpdateChapterStatusToPublish(ctx, lss.ChapterID)
+
+			if err != nil {
+				return err
+			}
+
+		}
+		if count == 0 {
+			err := s.Repo.UpdateChapterStatusToDraft(ctx, lss.ChapterID)
+			if err != nil {
+				return err
+			}
+		}
+
+	case "quiz":
+		lesson_quiz, err := s.Repo.GetQuizByLessonId(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeleteQuizById(ctx, lesson_quiz.Id)
+		if err != nil {
+			return err
+		}
+
+		err = s.Repo.DeleteLessonByID(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+
 		count, err := s.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
 
 		if err != nil {

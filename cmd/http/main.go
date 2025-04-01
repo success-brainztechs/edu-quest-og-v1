@@ -75,6 +75,10 @@ func main() {
 	LessonService := service.NewLessonService(LessonRepo)
 	LessonHandler := http.NewLessonHandler(LessonService)
 
+	QuizRepo := repository.NewQuizRepository(db)
+	QuizService := service.NewQuizService(QuizRepo)
+	QuizHandler := http.NewQuizHandler(QuizService)
+
 	// Create the job channel to serve as an adapter port.
 	jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
 
@@ -90,7 +94,7 @@ func main() {
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler)
 	if err != nil {
 		fmt.Println(err)
 

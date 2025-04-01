@@ -28,9 +28,9 @@ type PdfRequest struct {
 	PdfUrl string  `json:"content_url" binding:"required"`
 }
 type QuizRequest struct {
-	Id      *string `json:"ïd,omitempty"`
-	Title   string  `json:"title"  binding:"required,min=3" `
-	QuizUrl string  `json:"content_url" binding:"required"`
+	Id          *string `json:"ïd,omitempty"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
 }
 
 type NewLessonRequest struct {
@@ -97,9 +97,9 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 			return
 		}
 		quiz = domain.Quiz{
-			Id:       uuid.New(),
-			Quiz_url: req.Quiz.QuizUrl,
-			Title:    req.Quiz.Title,
+			Id:          uuid.New(),
+			Description: req.Quiz.Description,
+			Title:       req.Quiz.Title,
 		}
 	default:
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid lesson type"})
@@ -126,6 +126,15 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 			return
 		}
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if newLesson.LessonType == "quiz" {
+		ctx.JSON(http.StatusOK, gin.H{
+			"lesson_id": newLesson.ID,
+			"quiz_id":   newLesson.QuizID,
+			"message":   "Lesson created successfully",
+		})
 		return
 	}
 
@@ -191,8 +200,8 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 			return
 		}
 		lessonAggregate.Quiz = &domain.Quiz{
-			Title:    req.Quiz.Title,
-			Quiz_url: req.Quiz.QuizUrl,
+			Title:       req.Quiz.Title,
+			Description: req.Quiz.Description,
 		}
 
 	}

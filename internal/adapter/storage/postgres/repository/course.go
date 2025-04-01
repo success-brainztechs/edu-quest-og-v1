@@ -544,6 +544,56 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 		return err
 	}
 
+	qquery, args, err := sq.
+		Update("quiz").
+		Set("deleted_at", time.Now()).
+		Where("id IN (SELECT quiz_id FROM lessons WHERE chapter_id IN (Select id FROM chapters Where course_id = ?))", courseID).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = cr.DB.Exec(ctx, qquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	rquery, args, err := sq.
+		Update("question").
+		Set("deleted_at", time.Now()).
+		Where("quiz_id IN (SELECT quiz_id FROM lessons WHERE chapter_id IN (Select id FROM chapters Where course_id = ?))", courseID).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = cr.DB.Exec(ctx, rquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	squery, args, err := sq.
+		Update("answer").
+		Set("deleted_at", time.Now()).
+		Where("question_id IN (SELECT id FROM question WHERE quiz_id IN (SELECT quiz_id FROM lessons WHERE chapter_id IN (Select id FROM chapters Where course_id = ?)))", courseID).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = cr.DB.Exec(ctx, squery, args...)
+
+	if err != nil {
+		return err
+	}
+
 	return nil
 
 }

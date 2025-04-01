@@ -7,11 +7,11 @@ import (
 )
 
 type Quiz struct {
-	Id        uuid.UUID
-	LessonID  uuid.UUID
-	Title     string
-	Quiz_url  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt time.Time
+	Id          uuid.UUID
+	LessonID    uuid.UUID
+	Title       string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   time.Time
 }

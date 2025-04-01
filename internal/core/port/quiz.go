@@ -1,0 +1,25 @@
+package port
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"main.go/internal/core/domain"
+)
+
+type QuizRepository interface {
+	CreateQuestion(ctx context.Context, question *domain.QuestionAggregate) (*domain.QuestionAggregate, error)
+	DeleteAnswerByIds(ctx context.Context, ids []uuid.UUID) error
+	DeleteAnswersByQuestionId(ctx context.Context, ques_id uuid.UUID) error
+	DeleteQuestionById(ctx context.Context, id uuid.UUID) error
+	GetQuestionById(ctx context.Context, Id uuid.UUID) (*domain.Question, error)
+	UpdateQuestion(ctx context.Context, question *domain.QuestionAggregate) (*domain.QuestionAggregate, error)
+	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
+}
+
+type QuizService interface {
+	CreateQuestion(ctx context.Context, ques *domain.QuestionAggregate) (*domain.QuestionAggregate, error)
+	UpdateQuestion(ctx context.Context, ques *domain.QuestionAggregate, deleted_ids []uuid.UUID) (*domain.QuestionAggregate, error)
+	DeleteQuestionById(ctx context.Context, id uuid.UUID) error
+	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
+}

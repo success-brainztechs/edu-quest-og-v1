@@ -174,22 +174,27 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		if lessons.Quiz != nil {
 			quizQuery, quizArgs, err := sq.
 				Insert("quiz").
-				Columns("id", "quiz_url", "created_at", "updated_at", "title", "lesson_id").
+				Columns("id", "description", "created_at", "updated_at", "title", "lesson_id").
 				Values(
 					lessons.Quiz.Id,
-					lessons.Quiz.Quiz_url,
+					lessons.Quiz.Description,
 					lessons.CreatedAt,
 					lessons.UpdatedAt,
 					lessons.Quiz.Title,
 					lessons.ID,
-				).
+				).Suffix("Returning id").
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
 			if err != nil {
 				return nil, err
 			}
 
-			if _, err := tx.Exec(ctx, quizQuery, quizArgs...); err != nil {
+			err = lr.DB.QueryRow(ctx, quizQuery, quizArgs...).Scan(
+				&lessons.QuizID,
+			)
+
+			if err != nil {
+				fmt.Println("Error Save Lesson:", err)
 				return nil, err
 			}
 
@@ -361,6 +366,36 @@ func (lr *LessonRepository) GetPdfByLessonId(ctx context.Context, lessonID uuid.
 	return &pdf, nil
 }
 
+func (lr *LessonRepository) GetQuizByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Quiz, error) {
+	var quiz domain.Quiz
+	var deleted_at sql.NullTime
+
+	query, args, err := sq.
+		Select("id", "description", "title", "deleted_at").
+		From("quiz").
+		Where(sq.Eq{"lesson_id": lessonID}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
+		&quiz.Id,
+		&quiz.Description,
+		&quiz.Title,
+		&deleted_at,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &quiz, nil
+}
+
 func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
 
 	switch lss.LessonType {
@@ -416,7 +451,7 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 
 	case "quiz":
 		query, args, err := sq.
-			Select("id", "quiz_url", "title", "lesson_id", "updated_at").
+			Select("id", "description", "title", "lesson_id", "updated_at").
 			From("quiz").
 			Where(sq.Eq{"id": lss.Quiz.Id}).
 			Where("deleted_at IS NULL").
@@ -429,7 +464,7 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 
 		err = lr.DB.QueryRow(ctx, query, args...).Scan(
 			&lss.Quiz.Id,
-			&lss.Quiz.Quiz_url,
+			&lss.Quiz.Description,
 			&lss.Quiz.Title,
 			&lss.Quiz.LessonID,
 			&lss.Quiz.UpdatedAt,
@@ -526,15 +561,15 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error) {
 
 	title := nullString(quiz.Title)
-	quiz_url := nullString(quiz.Quiz_url)
+	quiz_description := nullString(quiz.Description)
 
 	query, args, err := lr.DB.QueryBuilder.Update("quiz").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
-		Set("quiz_url", sq.Expr("COALESCE(?, description)", quiz_url)).
+		Set("description", sq.Expr("COALESCE(?, description)", quiz_description)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": quiz.Id}).
 		Where("deleted_at IS NULL").
-		Suffix("RETURNING id,quiz_url,title, updated_at").
+		Suffix("RETURNING id,description,title, updated_at").
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
@@ -544,7 +579,7 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (
 	row := lr.DB.QueryRow(ctx, query, args...)
 	if err := row.Scan(
 		&quiz.Id,
-		&quiz.Quiz_url,
+		&quiz.Description,
 		&quiz.Title,
 		&quiz.UpdatedAt,
 	); err != nil {
@@ -679,6 +714,62 @@ func (lr *LessonRepository) DeletePdfByID(ctx context.Context, pdfID uuid.UUID) 
 	return err
 
 }
+
+func (lr *LessonRepository) DeleteQuizById(ctx context.Context, quizID uuid.UUID) error {
+	query, args, err := sq.
+		Update("quiz").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": quizID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+
+	nquery, args, err := sq.
+		Update("question").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"quiz_id": quizID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = lr.DB.Exec(ctx, nquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	pquery, args, err := sq.
+		Update("answer").
+		Set("deleted_at", time.Now()).
+		Where("question_id IN (SELECT id FROM question WHERE quiz_id = ?)", quizID).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = lr.DB.Exec(ctx, pquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	return err
+
+}
+
 func (lr *LessonRepository) GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error) {
 	var count int
 

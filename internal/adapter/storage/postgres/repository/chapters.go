@@ -251,6 +251,56 @@ func (chr *ChaptersRepository) DeleteChapterByID(ctx context.Context, chapter_id
 		return err
 	}
 
+	qquery, args, err := sq.
+		Update("quiz").
+		Set("deleted_at", time.Now()).
+		Where("id IN (SELECT quiz_id FROM lessons WHERE chapter_id = ?)", chapter_id).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = chr.DB.Exec(ctx, qquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	rquery, args, err := sq.
+		Update("question").
+		Set("deleted_at", time.Now()).
+		Where("quiz_id IN (SELECT quiz_id FROM lessons WHERE chapter_id = ?)", chapter_id).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = chr.DB.Exec(ctx, rquery, args...)
+
+	if err != nil {
+		return err
+	}
+
+	squery, args, err := sq.
+		Update("answer").
+		Set("deleted_at", time.Now()).
+		Where("question_id IN (SELECT id FROM question WHERE quiz_id IN (SELECT quiz_id FROM lessons WHERE chapter_id = ?))", chapter_id).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = chr.DB.Exec(ctx, squery, args...)
+
+	if err != nil {
+		return err
+	}
+
 	return nil
 
 }
