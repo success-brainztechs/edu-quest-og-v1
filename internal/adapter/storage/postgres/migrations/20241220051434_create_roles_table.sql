@@ -5,7 +5,7 @@ CREATE TYPE "role_type_enum" AS ENUM ('ROLE_INSTRUCTOR', 'ROLE_STUDENT', 'ROLE_A
 
 CREATE TABLE "role" (
     "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    "role_type"  role_type_enum NOT NULL UNIQUE DEFAULT 'ROLE_INSTRUCTOR' ,
+    "role_type"  role_type_enum NOT NULL UNIQUE DEFAULT 'ROLE_STUDENT' ,
     "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     "deleted_at" TIMESTAMP NULL

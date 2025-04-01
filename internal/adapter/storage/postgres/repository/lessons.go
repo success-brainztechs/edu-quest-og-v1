@@ -304,7 +304,6 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 	return &lessons, nil
 }
 
-// GET Video by ID and LessonID
 func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
 	var deleted_at sql.NullTime
 
@@ -621,6 +620,26 @@ func (lr *LessonRepository) GetLessonCountByChapterId(ctx context.Context, chapt
 
 	// Return the count
 	return count, nil
+}
+func (lr *LessonRepository) UpdateLessonPreview(ctx context.Context, status bool, lessonID uuid.UUID) error {
+
+	query, args, err := sq.
+		Update("lessons").
+		Set("preview", status).
+		Where(sq.Eq{"id": lessonID}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("failed to build query: %w", err)
+	}
+	_, execErr := lr.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
 }
 
 func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error {

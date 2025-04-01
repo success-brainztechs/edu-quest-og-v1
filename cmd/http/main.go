@@ -89,12 +89,16 @@ func main() {
 	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
 
+	NotesRepo := repository.NewNotesRepository(db)
+	NoteService := service.NewNoteService(NotesRepo)
+	NotesHandler := http.NewNotesHandler(NoteService)
+
 	processor := worker.NewConsoleJobProcessor(ProgressService)
 
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler)
 	if err != nil {
 		fmt.Println(err)
 

@@ -218,6 +218,38 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 
 }
 
+type LessonPreviewRequest struct {
+	LessonID uuid.UUID `json:"lesson_id"`
+	Preview  bool      `json:"preview"`
+}
+
+func (lh *LessonHandler) UpdateLessonPreview(ctx *gin.Context) {
+	var req LessonPreviewRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	lid := ctx.Param("lesson_id")
+
+	parsedLessonID, err := uuid.Parse(lid)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+
+	err = lh.svc.UpdateLessonPreview(ctx, req.Preview, parsedLessonID)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"message": "Preview Updated",
+	})
+}
+
 func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 
 	//var lesson *domain.Lessons

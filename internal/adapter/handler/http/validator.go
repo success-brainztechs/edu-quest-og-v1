@@ -41,7 +41,7 @@ func ValidationErrorResponse(err error) map[string]string {
 				if e.Tag() == "required" {
 					errors["level"] = "Level is required."
 				} else if e.Tag() == "oneof" {
-					errors["level"] = "Level should be beginner ,intermediate or advance."
+					errors["level"] = "Level should be Beginner ,Intermediate or Advance."
 
 				}
 

@@ -4,12 +4,12 @@
 
 CREATE TABLE "profile" (
     "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(), 
-    "firstname" VARCHAR NOT NULL, 
-    "middlename" VARCHAR,
-    "lastname" VARCHAR NOT NULL, 
-    "phonenumber" VARCHAR, 
+    "first_name" VARCHAR NOT NULL, 
+    "middle_name" VARCHAR,
+    "last_name" VARCHAR NOT NULL, 
+    "phone_number" VARCHAR, 
     "email" VARCHAR NOT NULL UNIQUE, 
-    "DOB" varchar,
+    "dob" VARCHAR,
     "user_id" UUID NOT NULL, 
     "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP, 
     "updated_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP, 

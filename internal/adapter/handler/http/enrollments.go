@@ -101,7 +101,7 @@ func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 
 	if err != nil {
 
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": err})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"Error": err.Error()})
 
 		return
 

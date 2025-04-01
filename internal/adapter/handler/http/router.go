@@ -23,6 +23,7 @@ func NewRouter(
 	enrollmentHandler EnrollmentHandler,
 	progressHandler ProgressTrackingHandler,
 	quizHandler QuizHandler,
+	notesHandler NotesHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -62,12 +63,11 @@ func NewRouter(
 	{
 		v1.POST("/login", authHandler.Login)
 		v1.POST("/register", userHandler.RegisterUser)
-		v1.POST("/role", roleHandler.CreateRole)
 
 		authUser := router.Group("/users").Use(authMiddleware(token))
 
 		{
-			// authUser.POST("/role", roleHandler.CreateRole)
+			authUser.POST("/role", roleHandler.CreateRole)
 			authUser.GET("/me", userHandler.GetProfile)
 			authUser.PUT("/updatepassword", userHandler.UpdatePassword)
 			authUser.PUT("/update", userHandler.UpdateProfile)
@@ -93,12 +93,6 @@ func NewRouter(
 
 		}
 
-		authQuiz := router.Group("/quizzes").Use(authMiddleware(token), instructorMiddleware())
-		{
-			authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
-			authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
-			authQuiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
-		}
 	}
 
 	return &Router{

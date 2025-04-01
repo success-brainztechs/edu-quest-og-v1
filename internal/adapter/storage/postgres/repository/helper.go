@@ -30,6 +30,15 @@ func nullUUID(value uuid.UUID) uuid.NullUUID {
 		Valid: true,
 	}
 }
+func nullFloat64(value float64) sql.NullFloat64 {
+	if value == 0 {
+		return sql.NullFloat64{}
+	}
+	return sql.NullFloat64{
+		Float64: value,
+		Valid:   true,
+	}
+}
 
 // scanRows scans pgx.Rows into destSlice.
 // destSlice must be a pointer to a slice of struct pointers (e.g. []*User).

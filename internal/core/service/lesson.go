@@ -299,3 +299,8 @@ func (s *LessonService) GetLessonCountByChapterId(ctx context.Context, chapterID
 	return s.Repo.LessonCountByChapterID(ctx, chapterID)
 
 }
+
+func (s *LessonService) UpdateLessonPreview(ctx context.Context, status bool, lessonID uuid.UUID) error {
+	return s.Repo.UpdateLessonPreview(ctx, status, lessonID)
+
+}

@@ -176,6 +176,7 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 	category_id := nullUUID(course.Category)
 	level := nullString(course.CourseLevel)
 	cover_image := nullString(course.CoverImage)
+	price := nullFloat64(course.Price)
 
 	query, args, err := sq.Update("courses").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
@@ -185,7 +186,7 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 		Set("cover_image", sq.Expr("COALESCE(?, cover_image)", cover_image)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": course.ID}).
-		Suffix("RETURNING id, title, description, category_id, level, cover_image").
+		Suffix("RETURNING id, title, description, category_id, level, cover_image,price").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -201,6 +202,7 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 		&course.Category,
 		&course.CourseLevel,
 		&course.CoverImage,
+		&price,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("course not found; update failed")
@@ -238,6 +240,25 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 
 	return courses, nil
 }
+func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error {
+	query, args, err := sq.
+		Update("courses").
+		Set("price", price).
+		Where(sq.Eq{"id": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, execErr := cr.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
+}
 
 func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
 	query, args, err := sq.
@@ -265,9 +286,9 @@ func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status strin
 func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
 	query, args, err := sq.
 		Select(
-			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "cat.name",
+			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "c.price", "cat.name",
 			"ch.id", "ch.title", "ch.description", "ch.chapter_order", "ch.status",
-			"l.id", "l.lesson_type", "l.lesson_order", "l.video_id", "l.pdf_id", "l.quiz_id",
+			"l.id", "l.lesson_type", "l.lesson_order", "l.preview", "l.video_id", "l.pdf_id", "l.quiz_id",
 			"v.video_url", "v.title",
 			"p.pdf_url", "p.title",
 		).
@@ -300,13 +321,13 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 
 	for rows.Next() {
 		var (
-			courseID uuid.UUID
-
+			courseID           uuid.UUID
 			courseTitle        string
 			courseLevel        string
 			coverImage         string
-			courseStatus       string
 			courseDescription  string
+			courseStatus       string
+			coursePrice        float64
 			categoryName       string
 			chapterID          uuid.NullUUID
 			chapterTitle       sql.NullString
@@ -316,6 +337,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			lessonId           uuid.NullUUID
 			lessonType         sql.NullString
 			lessonOrder        sql.NullInt16
+			preview            bool
 			videoID            uuid.NullUUID
 			pdfID              uuid.NullUUID
 			quizID             uuid.NullUUID
@@ -328,12 +350,12 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 		// Scan the row into variables
 		if err := rows.Scan(
 			&courseID,
-
 			&courseTitle,
 			&courseLevel,
 			&coverImage,
 			&courseDescription,
 			&courseStatus,
+			&coursePrice,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
@@ -343,6 +365,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			&lessonId,
 			&lessonType,
 			&lessonOrder,
+			&preview,
 			&videoID,
 			&pdfID,
 			&quizID,
@@ -358,13 +381,13 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			courseDetail = &domain.CourseDetails{
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
-						ID: courseID,
-
+						ID:                courseID,
 						CourseTitle:       courseTitle,
 						CourseLevel:       courseLevel,
 						CoverImage:        coverImage,
 						CourseDescription: courseDescription,
 						Status:            courseStatus,
+						Price:             coursePrice,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName,
@@ -399,6 +422,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 							ID:         lessonId.UUID,
 							LessonType: lessonType.String,
 							Order:      int(lessonOrder.Int16),
+							Preview:    preview,
 						},
 					}
 
@@ -598,8 +622,9 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 
 }
 
-func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64) ([]*domain.CourseList, int, error) {
-	var rating, price sql.NullString
+func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error) {
+	var rating sql.NullString
+	var price sql.NullFloat64
 	var totalCount int
 
 	query := sq.
@@ -627,6 +652,14 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	}
 	if len(usersIDs) > 0 {
 		query = query.Where(sq.Eq{"c.created_by": usersIDs})
+	}
+	if searchTerm != "" {
+		query = query.Where(
+			sq.Or{
+				sq.Expr("c.title ILIKE ?", "%"+searchTerm+"%"),
+				sq.Expr("soundex(c.title) = soundex(?)", searchTerm),
+			},
+		)
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
@@ -659,13 +692,20 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 		if err != nil {
 			return nil, 0, err
 		}
+
+		if price.Valid {
+			course.Price = price.Float64
+		} else {
+			course.Price = 0
+		}
 		courseList = append(courseList, &course)
 
 	}
 	if err = rows.Err(); err != nil {
 		return nil, 0, err
 	}
-	return courseList, totalCount, err
+
+	return courseList, totalCount, nil
 
 }
 
@@ -774,8 +814,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"L.LESSON_TYPE",
 		"L.LESSON_ORDER",
 		"V.ID",
-		"PDF.ID",
 		"V.TITLE AS video_title",
+		"CASE WHEN L.PREVIEW = TRUE THEN V.VIDEO_URL ELSE NULL END AS VIDEO_URL",
+		"PDF.ID",
 		"PDF.TITLE AS pdf_title",
 		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
 	).
@@ -788,7 +829,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
 		Where(sq.Eq{"C.ID": courseID}).
-		Where(sq.Eq{"CH.status": "published"}).
+		Where(sq.Eq{"C.status": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -829,8 +870,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			lessonType         sql.NullString
 			lessonOrder        sql.NullInt16
 			videoID            uuid.NullUUID
-			pdfID              uuid.NullUUID
 			videoTitle         sql.NullString
+			VideoUrl           sql.NullString
+			pdfID              uuid.NullUUID
 			pdfTitle           sql.NullString
 			count              int
 		)
@@ -857,8 +899,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&lessonType,
 			&lessonOrder,
 			&videoID,
-			&pdfID,
 			&videoTitle,
+			&VideoUrl,
+			&pdfID,
 			&pdfTitle,
 			&count,
 		); err != nil {
@@ -923,8 +966,9 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 
 					if videoID.Valid {
 						lessonAgg.Video = &domain.Video{
-							Id:    videoID.UUID,
-							Title: videoTitle.String,
+							Id:       videoID.UUID,
+							Title:    videoTitle.String,
+							VideoUrl: VideoUrl.String,
 						}
 
 					}
@@ -936,6 +980,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 					}
 
 					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
+
 				}
 			}
 
@@ -964,8 +1009,91 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		courseID,
 	}
 
-	query := `
-		WITH
+	// query := `
+	// 	WITH
+	// 		STUDENT_PROGRESS AS (
+	// 			SELECT DISTINCT ON (ULP.LESSON_ID)
+	// 				UCP.LAST_VIEWED_LESSON_ID,
+	// 				ULP.LESSON_ID,
+	// 				ULP.IS_COMPLETED AS IS_COMPLETED,
+	// 				ULN.NOTES AS USER_NOTES
+
+	// 			FROM
+	// 				ENROLLMENTS E
+	// 				LEFT JOIN USER_COURSE_PROGRESS UCP
+	// 					ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID
+	// 				LEFT JOIN USER_LESSON_PROGRESS ULP
+	// 					ON ULP.COURSE_ID = E.COURSE_ID AND ULP.USER_ID = E.USER_ID
+	// 				LEFT JOIN USER_LESSON_NOTES ULN
+	// 					ON ULN.LESSON_ID = ULP.LESSON_ID AND ULP.USER_ID = E.USER_ID
+	// 			WHERE
+	// 				E.USER_ID = $1
+	// 				AND E.COURSE_ID = $2
+	// 		),
+	// 		INSTRUCTOR_INFO AS (
+	// 			SELECT
+	// 				U.ID AS CREATED_BY,
+	// 				P.FIRSTNAME AS INSTRUCTOR_FIRSTNAME,
+	// 				P.LASTNAME AS INSTRUCTOR_LASTNAME,
+	// 				P.DESIGNATION
+	// 			FROM
+	// 				USERS U
+	// 				JOIN PROFILE P ON P.USER_ID = U.ID
+	// 				AND P.DELETED_AT IS NULL
+	// 		),
+	// 		COURSE_DETAIL AS (
+	// 			SELECT
+	// 				C.ID AS COURSE_ID,
+	// 				C.TITLE,
+	// 				C.LEVEL,
+	// 				C.COVER_IMAGE,
+	// 				C.DESCRIPTION,
+	// 				C.STATUS,
+	// 				CAT.NAME AS CATEGORY_NAME,
+	// 				CH.ID AS CHAPTER_ID,
+	// 				CH.TITLE AS CHAPTER_TITLE,
+	// 				CH.DESCRIPTION AS CHAPTER_DESCRIPTION,
+	// 				CH.CHAPTER_ORDER,
+	// 				CH.STATUS AS CHAPTER_STATUS,
+	// 				L.ID AS LESSON_ID,
+	// 				L.LESSON_TYPE,
+	// 				L.LESSON_ORDER,
+	// 				V.ID AS VIDEO,
+	// 				V.VIDEO_URL,
+	// 				V.TITLE AS VIDEO_TITLE,
+	// 				PDF.ID,
+	// 				PDF.PDF_URL,
+	// 				PDF.TITLE AS PDF_TITLE,
+	// 				COUNT(CH.ID) OVER (
+	// 					PARTITION BY
+	// 						C.ID
+	// 				) AS TOTAL_CHAPTER_COUNT,
+	// 				C.CREATED_BY
+	// 			FROM
+	// 				COURSES C
+	// 				JOIN USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL
+	// 				JOIN COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID AND CAT.DELETED_AT IS NULL
+	// 				LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL AND CH.STATUS = 'published'
+	// 				LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
+	// 				LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
+	// 				LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
+	// 			WHERE
+	// 				C.ID = $2
+	// 			ORDER BY
+	// 				CH.CHAPTER_ORDER,
+	// 				L.LESSON_ORDER
+	// 		)
+	// 	SELECT
+	// 		I.*,
+	// 		S.*,
+	// 		C.*
+	// 	FROM
+	// 		COURSE_DETAIL C
+	// 		JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
+	// 		LEFT JOIN STUDENT_PROGRESS S ON S.LESSON_ID = C.LESSON_ID
+	// `
+
+	query := ` WITH
 			STUDENT_PROGRESS AS (
 				SELECT DISTINCT ON (ULP.LESSON_ID)
 					UCP.LAST_VIEWED_LESSON_ID,
@@ -977,6 +1105,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 						ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID
 					LEFT JOIN USER_LESSON_PROGRESS ULP 
 						ON ULP.COURSE_ID = E.COURSE_ID AND ULP.USER_ID = E.USER_ID
+					
 				WHERE
 					E.USER_ID = $1
 					AND E.COURSE_ID = $2
@@ -1015,6 +1144,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					PDF.ID,
 					PDF.PDF_URL,
 					PDF.TITLE AS PDF_TITLE,
+					ULN.NOTES AS USER_NOTES,
 					COUNT(CH.ID) OVER (
 						PARTITION BY
 							C.ID
@@ -1028,6 +1158,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
 					LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
 					LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
+					LEFT JOIN USER_LESSON_NOTES ULN ON ULN.LESSON_ID = L.ID
 				WHERE
 					C.ID = $2
 				ORDER BY
@@ -1042,7 +1173,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			COURSE_DETAIL C
 			JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
 			LEFT JOIN STUDENT_PROGRESS S ON S.LESSON_ID = C.LESSON_ID
-	`
+`
 
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
@@ -1081,6 +1212,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			PdfUrl                sql.NullString
 			videoTitle            sql.NullString
 			pdfTitle              sql.NullString
+			usernote              sql.NullString
 			is_completed          sql.NullBool
 			last_viewed_lesson_id uuid.NullUUID
 			count                 int
@@ -1116,6 +1248,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&pdfID,
 			&PdfUrl,
 			&pdfTitle,
+			&usernote,
 			&count,
 			&instructorID,
 		); err != nil {
@@ -1178,6 +1311,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 							LessonType:  lessonType.String,
 							Order:       int(lessonOrder.Int16),
 							IsCompleted: is_completed.Bool,
+							Notes:       usernote.String,
 						},
 					}
 

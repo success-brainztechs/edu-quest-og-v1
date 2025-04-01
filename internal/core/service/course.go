@@ -138,6 +138,10 @@ func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, c
 
 }
 
+func (s *CourseService) UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error {
+	return s.repo.UpdateCoursePrice(ctx, price, courseID)
+}
+
 func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) error {
 
 	course, err := s.repo.GetCourseByID(ctx, courseId)
@@ -162,7 +166,7 @@ func (s *CourseService) GetInstructorNameOfPublishedCourse(ctx context.Context) 
 	return s.repo.GetInstructorNameOfPublishedCourse(ctx)
 
 }
-func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64) ([]*domain.CourseList, int, error) {
+func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64, searchstring string) ([]*domain.CourseList, int, error) {
 	var categoryIDs []string
 	var userIDs []string
 
@@ -179,7 +183,7 @@ func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userPar
 		size = 9
 	}
 
-	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs, page, size)
+	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs, page, size, searchstring)
 }
 func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 	return s.repo.GetCourseDetailsForStudent(ctx, courseID)

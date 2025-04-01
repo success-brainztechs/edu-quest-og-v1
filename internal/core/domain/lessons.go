@@ -12,6 +12,8 @@ type Lessons struct {
 	LessonType  string
 	Order       int
 	IsCompleted bool
+	Notes       string
+	Preview     bool
 	VideoID     *uuid.UUID
 	PdfID       *uuid.UUID
 	QuizID      *uuid.UUID

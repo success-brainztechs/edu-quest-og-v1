@@ -15,7 +15,7 @@ type Courses struct {
 	CoverImage        string
 	CreatedBy         uuid.UUID
 	Status            string
-	Price             string
+	Price             float64
 	RatingID          uuid.UUID
 	CreatedAt         time.Time
 	UpdatedAt         time.Time

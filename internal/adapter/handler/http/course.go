@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -21,7 +22,7 @@ func NewCourseHandler(service port.CourseService) *CourseHandler {
 type NewCourseRequest struct {
 	Title       string `json:"title"  binding:"required,min=3" `
 	Category    string `json:"category" binding:"required"`
-	Level       string `json:"level" binding:"required,oneof=beginner intermediate advance"`
+	Level       string `json:"level" binding:"required,oneof=Beginner Intermediate Advance"`
 	Description string `json:"description" binding:"required,min=10"`
 	ImageUrl    string `json:"image_url" binding:"required"`
 }
@@ -47,7 +48,7 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
-		CourseLevel:       string(req.Level),
+		CourseLevel:       strings.ToLower(req.Level),
 		CoverImage:        req.ImageUrl,
 		CreatedBy:         payload.UserId,
 	}
@@ -149,7 +150,7 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 		ID:                parsedID,
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
-		CourseLevel:       req.Level,
+		CourseLevel:       strings.ToLower(req.Level),
 		CoverImage:        req.ImageUrt,
 	}
 
@@ -184,6 +185,7 @@ type LessonResponse struct {
 	ID         uuid.UUID      `json:"lesson_id"`
 	Order      int            `json:"order"`
 	LessonType string         `json:"type"`
+	Preview    bool           `json:"preview"`
 	Video      *VideoResponse `json:"video"`
 	Pdf        *PdfResponse   `json:"pdf"`
 }
@@ -235,8 +237,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	// Build response
 	response := CourseResponse{
 		Course: CourseReponse{
-			ID: courseDetail.ID,
-
+			ID:                courseDetail.ID,
 			CourseTitle:       courseDetail.CourseTitle,
 			CategoryName:      courseDetail.CourseCategory.Name,
 			CourseLevel:       courseDetail.CourseLevel,
@@ -263,6 +264,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 				ID:         lesson.ID,
 				LessonType: lesson.LessonType,
 				Order:      lesson.Order,
+				Preview:    lesson.Preview,
 			}
 
 			switch lesson.LessonType {
@@ -294,9 +296,10 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 
 type UpdateCourseStatus struct {
 	Status string `json:"status"`
+	Price  string `json:"price" `
 }
 
-func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
+func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 
 	var req UpdateCourseStatus
 
@@ -317,17 +320,38 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 		return
 	}
 
-	err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
+	if req.Status != "" {
 
-	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
 
+	if req.Price != "" {
+
+		parsePrice, err := strconv.ParseFloat(req.Price, 64)
+
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{
+				"error": err.Error(),
+			})
+		}
+
+		err = h.svc.UpdateCoursePrice(ctx, parsePrice, parsedID)
+		if err != nil {
+
+			ctx.JSON(http.StatusBadRequest, gin.H{
+				"error": err.Error(),
+			})
+
+		}
+
+	}
 	ctx.JSON(http.StatusOK, gin.H{
 		"status": "status changed",
 	})
-
 }
 
 func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
@@ -386,16 +410,16 @@ func (h *CourseHandler) GetSingleDetailOfCourse(ctx *gin.Context) {
 func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 
 	category := ctx.Query("category_id")
-	print(category)
 	userID := ctx.Query("instructor_id")
 	page_no := ctx.Query("page")
+	searchstring := ctx.Query("search")
 
 	parsedpage, _ := strconv.ParseUint(page_no, 0, 64)
 
 	size := ctx.Query("size")
 	parsedsize, _ := strconv.ParseUint(size, 0, 64)
 
-	courses, total_count, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize)
+	courses, total_count, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize, searchstring)
 
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -485,6 +509,7 @@ type CourseReponse struct {
 	CourseLevel       string    `json:"level"`
 	CourseDescription string    `json:"description"`
 	CoverImage        string    `json:"image_url"`
+	Price             float64   `json:"price"`
 }
 
 // Define a response struct for chapters with only the required fields
@@ -504,6 +529,7 @@ type LessonResponseForStudent struct {
 }
 type VideoResponsForStudentForStudent struct {
 	VideoTitle string `json:"title"`
+	VideoURL   string `json:"content_url"`
 }
 type PdfResponsForStudentForStudent struct {
 	PdfTitle string `json:"title"`
@@ -512,18 +538,6 @@ type PdfResponsForStudentForStudent struct {
 func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 
 	id := ctx.Param("course_id")
-
-	// payload, exists := ctx.Get(authorizationPayloadKey)
-	// if !exists {
-	// 	ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-	// 	return
-	// }
-
-	// userPayload, ok := payload.(*domain.TokenPayload)
-	// if !ok {
-	// 	ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
-	// 	return
-	// }
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
@@ -555,6 +569,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			CourseLevel:       courseDetail.CourseLevel,
 			CourseDescription: courseDetail.CourseDescription,
 			CoverImage:        courseDetail.CoverImage,
+			Price:             courseDetail.Price,
 		},
 		Chapters: make([]ChapterResponseForStudent, 0),
 		Status:   courseDetail.Status,
@@ -583,6 +598,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 				if lesson.Video != nil {
 					lessonResp.Video = &VideoResponsForStudentForStudent{
 						VideoTitle: lesson.Video.Title,
+						VideoURL:   lesson.Video.VideoUrl,
 					}
 				}
 			case "pdf":
@@ -625,6 +641,7 @@ type LessonResponseForEnrolledStudent struct {
 	Video       *VideoResponse `json:"video"`
 	Pdf         *PdfResponse   `json:"pdf"`
 	IsCompleted bool           `json:"is_completed"`
+	Notes       string         `json:"notes"`
 }
 
 func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
@@ -699,6 +716,7 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 				LessonType:  lesson.LessonType,
 				Order:       lesson.Order,
 				IsCompleted: lesson.IsCompleted,
+				Notes:       lesson.Notes,
 			}
 
 			switch lesson.LessonType {
