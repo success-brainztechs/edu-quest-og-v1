@@ -39,6 +39,9 @@ func NewRouter(
 		v3.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
 		v3.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
 		v3.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
+		v3.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
+		v3.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
+		v3.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 
 	}
 
@@ -81,7 +84,7 @@ func NewRouter(
 			authCourse.GET("/course-category", courseHandler.GetAllCategory)
 			authCourse.GET(":id", courseHandler.GetCourseDetails)
 			authCourse.DELETE(":id", courseHandler.DeleteCourse)
-			authCourse.PUT(":id/status", courseHandler.UpdateCourseStatus)
+			authCourse.PUT(":id/status-price", courseHandler.UpdateCourseStatusAndPrice)
 			authCourse.PUT(":id", courseHandler.UpdateCourse)
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)

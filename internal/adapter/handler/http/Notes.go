@@ -71,6 +71,52 @@ func (h *NotesHandler) CreateNotes(ctx *gin.Context) {
 	})
 
 }
+func (h *NotesHandler) GetNotes(ctx *gin.Context) {
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		return
+	}
+
+	id := ctx.Param("lesson_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		// Handle invalid UUID
+		ctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid UUID format",
+		})
+		return
+	}
+
+	notes, err := h.svc.GetNotesByLessonIDAndUserID(ctx, tokenPayload.UserId, parsedID)
+
+	if err != nil {
+		if err == domain.ErrDataNotFound {
+			ctx.JSON(404, gin.H{
+				"error": err.Error(),
+			})
+			return
+
+		}
+
+		ctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{
+		"notes": notes,
+	})
+
+}
 
 func (h *NotesHandler) UpdateNotes(ctx *gin.Context) {
 

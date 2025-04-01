@@ -284,6 +284,7 @@ func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status strin
 }
 
 func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
+
 	query, args, err := sq.
 		Select(
 			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "c.price", "cat.name",
@@ -327,7 +328,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			coverImage         string
 			courseDescription  string
 			courseStatus       string
-			coursePrice        float64
+			coursePrice        sql.NullFloat64
 			categoryName       string
 			chapterID          uuid.NullUUID
 			chapterTitle       sql.NullString
@@ -387,7 +388,7 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 						CoverImage:        coverImage,
 						CourseDescription: courseDescription,
 						Status:            courseStatus,
-						Price:             coursePrice,
+						Price:             coursePrice.Float64,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName,
@@ -1009,90 +1010,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		courseID,
 	}
 
-	// query := `
-	// 	WITH
-	// 		STUDENT_PROGRESS AS (
-	// 			SELECT DISTINCT ON (ULP.LESSON_ID)
-	// 				UCP.LAST_VIEWED_LESSON_ID,
-	// 				ULP.LESSON_ID,
-	// 				ULP.IS_COMPLETED AS IS_COMPLETED,
-	// 				ULN.NOTES AS USER_NOTES
-
-	// 			FROM
-	// 				ENROLLMENTS E
-	// 				LEFT JOIN USER_COURSE_PROGRESS UCP
-	// 					ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID
-	// 				LEFT JOIN USER_LESSON_PROGRESS ULP
-	// 					ON ULP.COURSE_ID = E.COURSE_ID AND ULP.USER_ID = E.USER_ID
-	// 				LEFT JOIN USER_LESSON_NOTES ULN
-	// 					ON ULN.LESSON_ID = ULP.LESSON_ID AND ULP.USER_ID = E.USER_ID
-	// 			WHERE
-	// 				E.USER_ID = $1
-	// 				AND E.COURSE_ID = $2
-	// 		),
-	// 		INSTRUCTOR_INFO AS (
-	// 			SELECT
-	// 				U.ID AS CREATED_BY,
-	// 				P.FIRSTNAME AS INSTRUCTOR_FIRSTNAME,
-	// 				P.LASTNAME AS INSTRUCTOR_LASTNAME,
-	// 				P.DESIGNATION
-	// 			FROM
-	// 				USERS U
-	// 				JOIN PROFILE P ON P.USER_ID = U.ID
-	// 				AND P.DELETED_AT IS NULL
-	// 		),
-	// 		COURSE_DETAIL AS (
-	// 			SELECT
-	// 				C.ID AS COURSE_ID,
-	// 				C.TITLE,
-	// 				C.LEVEL,
-	// 				C.COVER_IMAGE,
-	// 				C.DESCRIPTION,
-	// 				C.STATUS,
-	// 				CAT.NAME AS CATEGORY_NAME,
-	// 				CH.ID AS CHAPTER_ID,
-	// 				CH.TITLE AS CHAPTER_TITLE,
-	// 				CH.DESCRIPTION AS CHAPTER_DESCRIPTION,
-	// 				CH.CHAPTER_ORDER,
-	// 				CH.STATUS AS CHAPTER_STATUS,
-	// 				L.ID AS LESSON_ID,
-	// 				L.LESSON_TYPE,
-	// 				L.LESSON_ORDER,
-	// 				V.ID AS VIDEO,
-	// 				V.VIDEO_URL,
-	// 				V.TITLE AS VIDEO_TITLE,
-	// 				PDF.ID,
-	// 				PDF.PDF_URL,
-	// 				PDF.TITLE AS PDF_TITLE,
-	// 				COUNT(CH.ID) OVER (
-	// 					PARTITION BY
-	// 						C.ID
-	// 				) AS TOTAL_CHAPTER_COUNT,
-	// 				C.CREATED_BY
-	// 			FROM
-	// 				COURSES C
-	// 				JOIN USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL
-	// 				JOIN COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID AND CAT.DELETED_AT IS NULL
-	// 				LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL AND CH.STATUS = 'published'
-	// 				LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
-	// 				LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
-	// 				LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
-	// 			WHERE
-	// 				C.ID = $2
-	// 			ORDER BY
-	// 				CH.CHAPTER_ORDER,
-	// 				L.LESSON_ORDER
-	// 		)
-	// 	SELECT
-	// 		I.*,
-	// 		S.*,
-	// 		C.*
-	// 	FROM
-	// 		COURSE_DETAIL C
-	// 		JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
-	// 		LEFT JOIN STUDENT_PROGRESS S ON S.LESSON_ID = C.LESSON_ID
-	// `
-
 	query := ` WITH
 			STUDENT_PROGRESS AS (
 				SELECT DISTINCT ON (ULP.LESSON_ID)
@@ -1144,7 +1061,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					PDF.ID,
 					PDF.PDF_URL,
 					PDF.TITLE AS PDF_TITLE,
-					ULN.NOTES AS USER_NOTES,
 					COUNT(CH.ID) OVER (
 						PARTITION BY
 							C.ID
@@ -1158,7 +1074,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 					LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
 					LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
 					LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
-					LEFT JOIN USER_LESSON_NOTES ULN ON ULN.LESSON_ID = L.ID
 				WHERE
 					C.ID = $2
 				ORDER BY
@@ -1212,7 +1127,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			PdfUrl                sql.NullString
 			videoTitle            sql.NullString
 			pdfTitle              sql.NullString
-			usernote              sql.NullString
 			is_completed          sql.NullBool
 			last_viewed_lesson_id uuid.NullUUID
 			count                 int
@@ -1248,7 +1162,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			&pdfID,
 			&PdfUrl,
 			&pdfTitle,
-			&usernote,
 			&count,
 			&instructorID,
 		); err != nil {
@@ -1311,7 +1224,6 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 							LessonType:  lessonType.String,
 							Order:       int(lessonOrder.Int16),
 							IsCompleted: is_completed.Bool,
-							Notes:       usernote.String,
 						},
 					}
 

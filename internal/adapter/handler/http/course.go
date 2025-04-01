@@ -641,7 +641,6 @@ type LessonResponseForEnrolledStudent struct {
 	Video       *VideoResponse `json:"video"`
 	Pdf         *PdfResponse   `json:"pdf"`
 	IsCompleted bool           `json:"is_completed"`
-	Notes       string         `json:"notes"`
 }
 
 func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
@@ -716,7 +715,6 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 				LessonType:  lesson.LessonType,
 				Order:       lesson.Order,
 				IsCompleted: lesson.IsCompleted,
-				Notes:       lesson.Notes,
 			}
 
 			switch lesson.LessonType {
