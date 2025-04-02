@@ -57,7 +57,7 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	// Insert profile
 	user, err = s.repo.CreateProfile(ctx, user)
 	if err != nil {
-		return nil, errors.New("error Creating Profile")
+		return nil, err
 	}
 	return user, nil
 

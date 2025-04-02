@@ -96,6 +96,12 @@ func NewRouter(
 
 		}
 
+		authQuiz := router.Group("/quizzes").Use(authMiddleware(token), instructorMiddleware())
+		{
+			authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
+			authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
+			authQuiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
+		}
 	}
 
 	return &Router{
