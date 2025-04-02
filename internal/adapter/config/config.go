@@ -42,7 +42,7 @@ type (
 
 func New() (*Container, error) {
 	if os.Getenv("APP_ENV") != "production" {
-		err := godotenv.Load("/home/biththal/Desktop/edu_quest_backend/.env")
+		err := godotenv.Load()
 		if err != nil {
 			return nil, err
 		}
