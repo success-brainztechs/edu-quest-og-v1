@@ -188,6 +188,7 @@ type LessonResponse struct {
 	Preview    bool           `json:"preview"`
 	Video      *VideoResponse `json:"video"`
 	Pdf        *PdfResponse   `json:"pdf"`
+	Quiz       *QuizResponse  `json:"quiz"`
 }
 type VideoResponsForStudent struct {
 	VideoTitle string `json:"title"`
@@ -203,9 +204,27 @@ type PdfResponse struct {
 	PdfTitle   string `json:"title"`
 	ContentUrl string `json:"content_url"`
 }
+type QuizResponse struct {
+	QuizId      uuid.UUID          `json:"quiz_id"`
+	QuizTitle   string             `json:"title"`
+	Description string             `json:"description"`
+	Question    []QuestionResponse `json:"questions"`
+}
+
+type QuestionResponse struct {
+	QuestionID          uuid.UUID        `json:"question_id"`
+	QuestionTitle       string           `json:"title"`
+	QuestionType        string           `json:"type"`
+	QuestionExplanation string           `json:"explanation"`
+	Answers             []answerResponse `json:"answers"`
+}
+type answerResponse struct {
+	AnswerId  uuid.UUID `json:"answer_id"`
+	Answer    string    `json:"answer"`
+	IsCorrect bool      `json:"is_correct"`
+}
 
 func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
-
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
@@ -219,70 +238,94 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	}
 
 	id := ctx.Param("id")
-
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
 		return
 	}
 
 	courseDetail, err := h.svc.GetDetailCourse(ctx, userPayload.UserId, parsedID)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	// Build response
 	response := CourseResponse{
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
-			CourseTitle:       courseDetail.CourseTitle,
-			CategoryName:      courseDetail.CourseCategory.Name,
-			CourseLevel:       courseDetail.CourseLevel,
-			CourseDescription: courseDetail.CourseDescription,
-			CoverImage:        courseDetail.CoverImage,
+			ID:                courseDetail.CourseAggegate.Courses.ID,
+			CourseTitle:       courseDetail.CourseAggegate.Courses.CourseTitle,
+			CategoryName:      courseDetail.CourseAggegate.CourseCategory.Name,
+			CourseLevel:       courseDetail.CourseAggegate.Courses.CourseLevel,
+			CourseDescription: courseDetail.CourseAggegate.Courses.CourseDescription,
+			CoverImage:        courseDetail.CourseAggegate.Courses.CoverImage,
 		},
-		Chapters: make([]ChapterResponse, 0),
-		Status:   courseDetail.Status,
+		Status:   courseDetail.CourseAggegate.Courses.Status,
+		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
 	}
 
-	// Map chapters & lessons
 	for _, chapter := range courseDetail.Chapters {
 		chapterResp := ChapterResponse{
-			ID:          chapter.ID,
-			Title:       chapter.Title,
-			Description: chapter.Description,
-			Order:       chapter.Order,
-			Lesson:      make([]LessonResponse, 0),
+			ID:          chapter.Chapters.ID,
+			Title:       chapter.Chapters.Title,
+			Description: chapter.Chapters.Description,
+			Order:       chapter.Chapters.Order,
+			Lesson:      make([]LessonResponse, 0, len(chapter.Lessons)),
 		}
 
 		for _, lesson := range chapter.Lessons {
-
 			lessonResp := LessonResponse{
-				ID:         lesson.ID,
-				LessonType: lesson.LessonType,
-				Order:      lesson.Order,
-				Preview:    lesson.Preview,
+				ID:         lesson.Lessons.ID,
+				LessonType: lesson.Lessons.LessonType,
+				Order:      lesson.Lessons.Order,
+				Preview:    lesson.Lessons.Preview,
 			}
 
-			switch lesson.LessonType {
-			case "video":
-				if lesson.Video != nil {
-					lessonResp.Video = &VideoResponse{
-						VideoTitle: lesson.Video.Title,
-						ContentUrl: lesson.Video.VideoUrl,
-					}
+			// Handle video content
+			if lesson.Video != nil {
+				lessonResp.Video = &VideoResponse{
+					VideoTitle: lesson.Video.Title,
+					ContentUrl: lesson.Video.VideoUrl,
 				}
-			case "pdf":
-				if lesson.Pdf != nil {
-					lessonResp.Pdf = &PdfResponse{
-						PdfTitle:   lesson.Pdf.Title,
-						ContentUrl: lesson.Pdf.PdfUrl,
-					}
+			}
+
+			// Handle PDF content
+			if lesson.Pdf != nil {
+				lessonResp.Pdf = &PdfResponse{
+					PdfTitle:   lesson.Pdf.Title,
+					ContentUrl: lesson.Pdf.PdfUrl,
+				}
+			}
+
+			// Handle quiz content
+			if lesson.Quiz != nil {
+				quizResp := QuizResponse{
+					QuizId:      lesson.Quiz.Id,
+					QuizTitle:   lesson.Quiz.Title,
+					Description: lesson.Quiz.Description,
+					Question:    make([]QuestionResponse, 0, len(lesson.Quiz.Questions)),
 				}
 
+				for _, question := range lesson.Quiz.Questions {
+					questionResp := QuestionResponse{
+						QuestionID:          question.Id,
+						QuestionTitle:       question.Title,
+						QuestionType:        question.Type,
+						QuestionExplanation: question.Explanation,
+						Answers:             make([]answerResponse, 0, len(question.Answers)),
+					}
+
+					for _, answer := range question.Answers {
+						questionResp.Answers = append(questionResp.Answers, answerResponse{
+							AnswerId:  answer.Id,
+							Answer:    answer.Answer,
+							IsCorrect: answer.IsCorrect,
+						})
+					}
+
+					quizResp.Question = append(quizResp.Question, questionResp)
+				}
+
+				lessonResp.Quiz = &quizResp
 			}
 
 			chapterResp.Lesson = append(chapterResp.Lesson, lessonResp)

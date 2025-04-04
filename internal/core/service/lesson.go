@@ -116,6 +116,7 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 
 	case "quiz":
 		lesson_quiz, err := ls.Repo.GetQuizByLessonId(ctx, lesson.ID)
+
 		if err != nil {
 			if errors.Is(err, domain.ErrDataNotFound) {
 				return nil, err
@@ -128,6 +129,7 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		if emptyData {
 			return nil, err
 		}
+
 		sameData := lesson_quiz.Description == lss.Quiz.Description &&
 			lesson_quiz.Title == lss.Quiz.Title
 

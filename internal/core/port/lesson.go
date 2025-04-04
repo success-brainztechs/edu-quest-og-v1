@@ -17,7 +17,9 @@ type LessonRepository interface {
 	GetQuizByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Quiz, error)
 	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
-	UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
+	UpdateQuiz(ctx context.Context, quiz *domain.QuizAggregate) (*domain.QuizAggregate, error)
+	//UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.QuizAggregate, error)
+	//UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error
 	UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error

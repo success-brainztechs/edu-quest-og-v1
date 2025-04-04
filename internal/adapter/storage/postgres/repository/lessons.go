@@ -557,7 +557,7 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 
 	return pdf, nil
 }
-func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error) {
+func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.QuizAggregate) (*domain.QuizAggregate, error) {
 
 	title := nullString(quiz.Title)
 	quiz_description := nullString(quiz.Description)

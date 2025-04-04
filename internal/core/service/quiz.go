@@ -62,3 +62,7 @@ func (qs *QuizService) DeleteQuestionById(ctx context.Context, id uuid.UUID) err
 
 	return err
 }
+
+func (qs *QuizService) GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error) {
+	return qs.Repo.GetQuizDetailsByLessonID(ctx, lessonID)
+}

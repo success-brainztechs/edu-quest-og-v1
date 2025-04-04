@@ -69,6 +69,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	var video domain.Video
 	var pdf domain.Pdf
 	var quiz domain.Quiz
+	var quizAgg domain.QuizAggregate
 
 	switch req.Type {
 	case "video":
@@ -97,10 +98,15 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 			return
 		}
 		quiz = domain.Quiz{
+
 			Id:          uuid.New(),
 			Description: req.Quiz.Description,
 			Title:       req.Quiz.Title,
 		}
+		quizAgg = domain.QuizAggregate{
+			Quiz: quiz,
+		}
+
 	default:
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid lesson type"})
 		return
@@ -116,7 +122,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		Lessons: lesson,
 		Video:   &video,
 		Pdf:     &pdf,
-		Quiz:    &quiz,
+		Quiz:    &quizAgg,
 	}
 
 	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
@@ -199,9 +205,12 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "quiz_request is required for type 'quiz'"})
 			return
 		}
-		lessonAggregate.Quiz = &domain.Quiz{
+		update_quiz := domain.Quiz{
 			Title:       req.Quiz.Title,
 			Description: req.Quiz.Description,
+		}
+		lessonAggregate.Quiz = &domain.QuizAggregate{
+			Quiz: update_quiz,
 		}
 
 	}

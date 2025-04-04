@@ -26,5 +26,12 @@ type LessonAggregate struct {
 	Lessons
 	Video *Video
 	Pdf   *Pdf
-	Quiz  *Quiz
+	Quiz  *QuizAggregate
+}
+
+type LessonAggregates struct {
+	Lessons
+	Video  *Video
+	Pdf    *Pdf
+	Quizes []QuizAggregate
 }
