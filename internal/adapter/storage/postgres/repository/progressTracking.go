@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	sq "github.com/Masterminds/squirrel"
-	"main.go/internal/adapter/storage/postgres"
-	"main.go/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 type ProgressTrackingRepository struct {

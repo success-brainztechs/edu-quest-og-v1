@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port"
 )
 
 type EnrollmentHandler struct {

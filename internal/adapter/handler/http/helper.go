@@ -1,8 +1,8 @@
 package http
 
 import (
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/gin-gonic/gin"
-	"main.go/internal/core/domain"
 )
 
 func getAuthPayload(ctx *gin.Context, key string) *domain.TokenPayload {

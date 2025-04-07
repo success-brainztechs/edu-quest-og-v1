@@ -8,9 +8,9 @@ package service_test
 // 	"github.com/brianvoe/gofakeit"
 // 	"github.com/golang/mock/gomock"
 // 	"github.com/google/uuid"
-// 	"main.go/internal/core/domain"
-// 	"main.go/internal/core/port/mock"
-// 	"main.go/internal/core/service"
+// 	"github.com/brainztechs/edu-quest/internal/core/domain"
+// 	"github.com/brainztechs/edu-quest/internal/core/port/mock"
+// 	"github.com/brainztechs/edu-quest/internal/core/service"
 // )
 
 // type registerCourseTestedInput struct {

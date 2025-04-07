@@ -10,7 +10,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	uuid "github.com/google/uuid"
-	domain "main.go/internal/core/domain"
+	domain "github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 // MockCourseRepository is a mock of CourseRepository interface.

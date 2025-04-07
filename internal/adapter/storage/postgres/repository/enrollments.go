@@ -8,8 +8,8 @@ import (
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 
-	"main.go/internal/adapter/storage/postgres"
-	"main.go/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 type EnrollmentRepository struct {

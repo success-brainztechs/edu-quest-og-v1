@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port"
 )
 
 type AuthHandler struct {

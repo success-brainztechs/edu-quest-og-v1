@@ -3,9 +3,9 @@ package service
 import (
 	"context"
 
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port"
-	"main.go/internal/core/util"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/brainztechs/edu-quest/internal/core/util"
 )
 
 type AuthService struct {

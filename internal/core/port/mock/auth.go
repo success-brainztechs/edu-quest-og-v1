@@ -9,7 +9,7 @@ import (
 	reflect "reflect"
 
 	gomock "github.com/golang/mock/gomock"
-	domain "main.go/internal/core/domain"
+	domain "github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 // MockTokenService is a mock of TokenService interface.

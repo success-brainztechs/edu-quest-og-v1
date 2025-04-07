@@ -3,8 +3,8 @@ package http
 import (
 	"time"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
-	"main.go/internal/core/domain"
 )
 
 type userResponse struct {

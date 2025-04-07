@@ -3,9 +3,9 @@ package http
 import (
 	"net/http"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port"
 )
 
 /*pattern for  handler function is create a struct of the handler inside which you take the reference of the service

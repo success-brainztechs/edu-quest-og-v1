@@ -1,9 +1,9 @@
 package http
 
 import (
+	"github.com/brainztechs/edu-quest/internal/adapter/config"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
-	"main.go/internal/adapter/config"
-	"main.go/internal/core/port"
 )
 
 // Router is a wrapper for HTTP router

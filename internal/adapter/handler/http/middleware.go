@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
-	"main.go/internal/core/port"
 )
 
 const (

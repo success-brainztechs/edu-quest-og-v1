@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"os"
 
-	auth "main.go/internal/adapter/auth/jwt"
-	"main.go/internal/adapter/config"
-	"main.go/internal/adapter/handler/http"
-	"main.go/internal/adapter/storage/postgres"
-	"main.go/internal/adapter/storage/postgres/repository"
-	"main.go/internal/adapter/worker"
-	"main.go/internal/core/domain"
-	"main.go/internal/core/service"
+	auth "github.com/brainztechs/edu-quest/internal/adapter/auth/jwt"
+	"github.com/brainztechs/edu-quest/internal/adapter/config"
+	"github.com/brainztechs/edu-quest/internal/adapter/handler/http"
+	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
+	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres/repository"
+	"github.com/brainztechs/edu-quest/internal/adapter/worker"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/service"
 )
 
 func main() {

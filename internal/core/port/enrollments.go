@@ -3,8 +3,8 @@ package port
 import (
 	"context"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
-	"main.go/internal/core/domain"
 )
 
 //go:generate mockgen -source=course.go -destination=mock/course.go -package=mock

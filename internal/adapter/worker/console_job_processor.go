@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 )
 
 // ConsoleJobProcessor is an adapter that processes jobs by printing to the console.

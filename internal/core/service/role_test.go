@@ -5,12 +5,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port/mock"
+	"github.com/brainztechs/edu-quest/internal/core/service"
 	"github.com/golang/mock/gomock"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"main.go/internal/core/domain"
-	"main.go/internal/core/port/mock"
-	"main.go/internal/core/service"
 )
 
 type roleTestInput struct {

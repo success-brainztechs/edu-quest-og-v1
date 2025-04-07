@@ -1,7 +1,7 @@
 package port
 
 import (
-	"main.go/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 // JobProcessor defines a port for processing jobs.

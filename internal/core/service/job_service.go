@@ -1,7 +1,7 @@
 package service
 
 import (
-	"main.go/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 // JobService is a domain service that creates jobs.

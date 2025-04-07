@@ -3,7 +3,7 @@ package port
 import (
 	"context"
 
-	"main.go/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 )
 
 //go:generate mockgen -source=role.go -destination=mock/role.go -package=mock

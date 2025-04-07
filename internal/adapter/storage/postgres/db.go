@@ -5,10 +5,10 @@ import (
 	"fmt"
 
 	"github.com/Masterminds/squirrel"
+	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/lib/pq"
-	"main.go/internal/adapter/config"
 )
 
 type DB struct {
