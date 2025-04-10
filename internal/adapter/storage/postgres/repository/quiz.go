@@ -333,6 +333,57 @@ func (qr *QuizRepository) DeleteQuestionById(ctx context.Context, id uuid.UUID) 
 	return err
 }
 
+func (qr *QuizRepository) InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds) ([]domain.StudentAnswers, error) {
+	var singleStudentAns domain.StudentAnswers
+	var totalStudentAns []domain.StudentAnswers
+
+	for _, ansId := range QuestionAnswers.AnswerIds {
+
+		columns := []string{
+			"student_id", "quiz_id", "question_id", "answer_id",
+		}
+
+		values := []any{
+			studentId,
+			quizId,
+			QuestionAnswers.QuestionId,
+			ansId,
+		}
+
+		query, args, err := sq.
+			Insert("student_answers").
+			Columns(columns...).
+			Values(values...).
+			Suffix("Returning id, student_id, quiz_id, question_id, answer_id, created_at, updated_at").
+			PlaceholderFormat(sq.Dollar).
+			ToSql()
+
+		if err != nil {
+			fmt.Println("Error Save Answer:", err)
+			return nil, err
+		}
+
+		err = qr.DB.QueryRow(ctx, query, args...).Scan(
+			&singleStudentAns.Id,
+			&singleStudentAns.StudentId,
+			&singleStudentAns.QuizId,
+			&singleStudentAns.QuestionId,
+			&singleStudentAns.AnswerId,
+			&singleStudentAns.CreatedAt,
+			&singleStudentAns.UpdatedAt,
+		)
+
+		if err != nil {
+			fmt.Println("Error Save Answer:", err)
+			return nil, err
+		}
+
+		totalStudentAns = append(totalStudentAns, singleStudentAns)
+	}
+
+	return totalStudentAns, nil
+}
+
 func (qr *QuizRepository) GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error) {
 
 	args := []interface{}{

@@ -21,3 +21,8 @@ type QuestionAggregate struct {
 	Question
 	Answers []Answer
 }
+
+type QuestionAnswerIds struct {
+	QuestionId uuid.UUID
+	AnswerIds  []uuid.UUID
+}
