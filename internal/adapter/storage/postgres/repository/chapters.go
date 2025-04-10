@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/lib/pq"
-	"main.go/internal/adapter/storage/postgres"
-	"main.go/internal/core/domain"
 )
 
 type ChaptersRepository struct {
