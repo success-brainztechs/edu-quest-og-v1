@@ -569,6 +569,10 @@ type LessonResponseForStudent struct {
 	LessonType string                            `json:"type"`
 	Video      *VideoResponsForStudentForStudent `json:"video"`
 	Pdf        *PdfResponsForStudentForStudent   `json:"pdf"`
+	Quiz       *QuizResponseForStudent           `json:"quiz"`
+}
+type QuizResponseForStudent struct {
+	QuizTitle string `json:"title"`
 }
 type VideoResponsForStudentForStudent struct {
 	VideoTitle string `json:"title"`
@@ -650,6 +654,12 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 						PdfTitle: lesson.Pdf.Title,
 					}
 				}
+			case "quiz":
+				if lesson.Quiz != nil {
+					lessonResp.Quiz = &QuizResponseForStudent{
+						QuizTitle: lesson.Quiz.Title,
+					}
+				}
 
 			}
 
@@ -678,12 +688,30 @@ type ChapterResponseForEnrolledStudent struct {
 	Lesson      []LessonResponseForEnrolledStudent `json:"lessons"`
 }
 type LessonResponseForEnrolledStudent struct {
-	ID          uuid.UUID      `json:"lesson_id"`
-	Order       int            `json:"order"`
-	LessonType  string         `json:"type"`
-	Video       *VideoResponse `json:"video"`
-	Pdf         *PdfResponse   `json:"pdf"`
-	IsCompleted bool           `json:"is_completed"`
+	ID          uuid.UUID                       `json:"lesson_id"`
+	Order       int                             `json:"order"`
+	LessonType  string                          `json:"type"`
+	Video       *VideoResponse                  `json:"video"`
+	Pdf         *PdfResponse                    `json:"pdf"`
+	Quiz        *QuizResponseForEnrolledStudent `json:"quiz"`
+	IsCompleted bool                            `json:"is_completed"`
+}
+type QuizResponseForEnrolledStudent struct {
+	QuizId      uuid.UUID                            `json:"quiz_id"`
+	QuizTitle   string                               `json:"title"`
+	Description string                               `json:"description"`
+	Question    []QuestionResponseForEnrolledStudent `json:"questions"`
+}
+
+type QuestionResponseForEnrolledStudent struct {
+	QuestionID    uuid.UUID                          `json:"question_id"`
+	QuestionTitle string                             `json:"title"`
+	QuestionType  string                             `json:"type"`
+	Answers       []AnswerResponseForEnrolledStudent `json:"answers"`
+}
+type AnswerResponseForEnrolledStudent struct {
+	AnswerId uuid.UUID `json:"answer_id"`
+	Answer   string    `json:"answer"`
 }
 
 func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
@@ -752,7 +780,6 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 		}
 
 		for _, lesson := range chapter.Lessons {
-
 			lessonResp := LessonResponseForEnrolledStudent{
 				ID:          lesson.ID,
 				LessonType:  lesson.LessonType,
@@ -775,7 +802,35 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 						ContentUrl: lesson.Pdf.PdfUrl,
 					}
 				}
+			case "quiz":
+				if lesson.Quiz != nil {
+					quizResp := QuizResponseForEnrolledStudent{
+						QuizId:      lesson.Quiz.Id,
+						QuizTitle:   lesson.Quiz.Title,
+						Description: lesson.Quiz.Description,
+						Question:    make([]QuestionResponseForEnrolledStudent, 0, len(lesson.Quiz.Questions)),
+					}
 
+					for _, question := range lesson.Quiz.Questions {
+						questionResp := QuestionResponseForEnrolledStudent{
+							QuestionID:    question.Id,
+							QuestionTitle: question.Title,
+							QuestionType:  question.Type,
+							Answers:       make([]AnswerResponseForEnrolledStudent, 0, len(question.Answers)),
+						}
+
+						for _, answer := range question.Answers {
+							questionResp.Answers = append(questionResp.Answers, AnswerResponseForEnrolledStudent{
+								AnswerId: answer.Id,
+								Answer:   answer.Answer,
+							})
+						}
+
+						quizResp.Question = append(quizResp.Question, questionResp)
+					}
+
+					lessonResp.Quiz = &quizResp
+				}
 			}
 
 			chapterResp.Lesson = append(chapterResp.Lesson, lessonResp)

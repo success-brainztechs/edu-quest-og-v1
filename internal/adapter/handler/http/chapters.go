@@ -148,3 +148,29 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 
 	ctx.JSON(200, gin.H{"deleted_chapter": chapter.ID})
 }
+
+type UpdateChapterOrder struct {
+	ChapterIDs []uuid.UUID `json:"chapter_ids"`
+}
+
+func (h *ChapterHandler) ReorderChapter(ctx *gin.Context) {
+
+	var req UpdateChapterOrder
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	err := h.svc.UpdateChapterOrder(ctx, req.ChapterIDs)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"message": "chapter Reordered",
+	})
+
+}

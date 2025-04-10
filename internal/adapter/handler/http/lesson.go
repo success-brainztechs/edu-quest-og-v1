@@ -283,3 +283,29 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusNoContent, gin.H{"message": "Lesson deleted successfully"})
 }
+
+type UpdateLessonOrderRequest struct {
+	LessonIDs []uuid.UUID `json:"lesson_ids"`
+}
+
+func (lh *LessonHandler) ReorderLesson(ctx *gin.Context) {
+
+	var req UpdateLessonOrderRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	err := lh.svc.UpdateLessonOrder(ctx, req.LessonIDs)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"message": "Reordered Lessons",
+	})
+
+}

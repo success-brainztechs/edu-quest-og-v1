@@ -10,6 +10,7 @@ import (
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/lib/pq"
 
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -867,4 +868,22 @@ func (lr *LessonRepository) GetChapterIDFromLessonID(ctx context.Context, lesson
 	}
 
 	return chapter_id, nil
+}
+
+func (lr *LessonRepository) UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error {
+	query := `
+	WITH input_data(id, ord) AS (
+		SELECT * FROM unnest($1::uuid[]) WITH ORDINALITY
+	)
+	UPDATE lessons SET 
+		lesson_order = input_data.ord
+	FROM input_data 
+	WHERE lessons.id = input_data.id;
+`
+
+	_, err := lr.DB.Exec(ctx, query, pq.Array(lessonIDs))
+	if err != nil {
+		return fmt.Errorf("failed to update lesson order: %w", err)
+	}
+	return nil
 }

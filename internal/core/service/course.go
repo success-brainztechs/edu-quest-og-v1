@@ -117,10 +117,6 @@ func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uu
 	return s.repo.GetDetailCourse(ctx, userID, courseID)
 }
 
-// func (s *CourseService) GetDetailCourse1(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
-// 	return s.repo.GetDetailCourse1(ctx, userID, courseID)
-// }
-
 func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
 
 	if status != "draft" && status != "published" && status != "archived" {

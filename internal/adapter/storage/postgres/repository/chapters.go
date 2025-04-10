@@ -12,6 +12,9 @@ import (
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/lib/pq"
+	"main.go/internal/adapter/storage/postgres"
+	"main.go/internal/core/domain"
 )
 
 type ChaptersRepository struct {
@@ -303,4 +306,23 @@ func (chr *ChaptersRepository) DeleteChapterByID(ctx context.Context, chapter_id
 
 	return nil
 
+}
+
+func (chr *ChaptersRepository) UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error {
+	query := `
+WITH input_data(id, ord) AS (
+		SELECT * FROM unnest($1::uuid[]) WITH ORDINALITY
+	)
+  UPDATE chapters SET 
+    chapter_order = input_data.ord
+  FROM input_data 
+  WHERE chapters.id = input_data.id;
+
+`
+
+	_, err := chr.DB.Exec(ctx, query, pq.Array(chapterIDs))
+	if err != nil {
+		return fmt.Errorf("failed to update chapter order: %w", err)
+	}
+	return nil
 }

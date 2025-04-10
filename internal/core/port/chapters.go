@@ -14,10 +14,12 @@ type ChaptersRepository interface {
 	UpdateChapter(ctx context.Context, chapter *domain.Chapters) (*domain.Chapters, error)
 	GetChapterOwnerbyID(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)
 	DeleteChapterByID(ctx context.Context, chapterID uuid.UUID) error
+	UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error
 }
 
 type ChapterService interface {
 	CreateChapter(ctx context.Context, course *domain.Chapters) (*domain.Chapters, error)
 	UpdateChapters(ctx context.Context, chapter *domain.Chapters, userID uuid.UUID) (*domain.Chapters, error)
 	DeleteChapter(ctx context.Context, chapter *domain.Chapters) error
+	UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error
 }

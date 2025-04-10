@@ -306,3 +306,7 @@ func (s *LessonService) UpdateLessonPreview(ctx context.Context, status bool, le
 	return s.Repo.UpdateLessonPreview(ctx, status, lessonID)
 
 }
+
+func (s *LessonService) UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error {
+	return s.Repo.UpdateLessonOrder(ctx, lessonIDs)
+}

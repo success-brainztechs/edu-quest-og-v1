@@ -26,11 +26,12 @@ type CourseRepository interface {
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 	GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	//GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID, userId uuid.UUID) (*domain.CourseDetailsForStudent, error)
-	GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
+	//GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetChapterCount(ctx context.Context, course_id uuid.UUID) (int, error)
 	GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error)
 	UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error
 	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error)
+	GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)

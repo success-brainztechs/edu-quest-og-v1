@@ -89,10 +89,12 @@ func NewRouter(
 			authCourse.POST("", courseHandler.CreateCourse)
 			authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
 			authCourse.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
+			authCourse.PUT("/:id/chapters/reorder", chapterHandler.ReorderChapter)
 			authCourse.DELETE("/:id/chapters/:chapter_id", chapterHandler.DeleteChapter)
 			authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
 			authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
 			authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id/preview", lessonHandler.UpdateLessonPreview)
+			authCourse.PUT("/:id/chapters/:chapter_id/lessons/reorder", lessonHandler.ReorderLesson)
 			authCourse.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
 
 		}

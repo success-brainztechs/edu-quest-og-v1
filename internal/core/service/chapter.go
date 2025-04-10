@@ -94,3 +94,7 @@ func (s *ChapterService) DeleteChapter(ctx context.Context, chapter *domain.Chap
 	return nil
 
 }
+
+func (s ChapterService) UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error {
+	return s.repo.UpdateChapterOrder(ctx, chapterIDs)
+}
