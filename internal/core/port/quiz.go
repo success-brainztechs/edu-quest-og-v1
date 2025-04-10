@@ -15,6 +15,7 @@ type QuizRepository interface {
 	GetQuestionById(ctx context.Context, Id uuid.UUID) (*domain.Question, error)
 	UpdateQuestion(ctx context.Context, question *domain.QuestionAggregate) (*domain.QuestionAggregate, error)
 	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
+	InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds) ([]domain.StudentAnswers, error)
 }
 
 type QuizService interface {
@@ -22,4 +23,5 @@ type QuizService interface {
 	UpdateQuestion(ctx context.Context, ques *domain.QuestionAggregate, deleted_ids []uuid.UUID) (*domain.QuestionAggregate, error)
 	DeleteQuestionById(ctx context.Context, id uuid.UUID) error
 	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
+	InsertQuizAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers []domain.QuestionAnswerIds) ([]domain.StudentAnswers, error)
 }

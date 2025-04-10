@@ -62,3 +62,20 @@ func (qs *QuizService) DeleteQuestionById(ctx context.Context, id uuid.UUID) err
 
 	return err
 }
+
+func (qs *QuizService) InsertQuizAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers []domain.QuestionAnswerIds) ([]domain.StudentAnswers, error) {
+
+	var InsertedStudentAnswers []domain.StudentAnswers
+
+	for _, QnA := range QuestionAnswers {
+		studentAnswers, err := qs.Repo.InsertSubmittedAnswers(ctx, studentId, quizId, QnA)
+
+		if err != nil {
+			return nil, err
+		}
+
+		InsertedStudentAnswers = append(InsertedStudentAnswers, studentAnswers...)
+	}
+
+	return InsertedStudentAnswers, nil
+}

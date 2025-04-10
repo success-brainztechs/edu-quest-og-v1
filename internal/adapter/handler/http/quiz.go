@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -252,5 +253,97 @@ func (h *QuizHandler) DeleteQuestionById(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"message": "Question deleted",
+	})
+}
+
+type QuestionsAnswers struct {
+	QuestionId string   `json:"question_id"`
+	AnswerIds  []string `json:"answer_ids"`
+}
+
+type InsertQuizAnswersRequest struct {
+	SubmittedAnswers []QuestionsAnswers `json:"submitted_answers"`
+}
+
+func (h *QuizHandler) InsertQuizAnswers(ctx *gin.Context) {
+	quizId := ctx.Param("id")
+
+	parseQuizId, err := uuid.Parse(quizId)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+
+	fmt.Println("DO I GET HERE ?")
+
+	// The following is for userID from authorization token (Bearer)
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		return
+	}
+	userID, err := uuid.Parse(userPayload.UserId.String())
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+
+	var req InsertQuizAnswersRequest
+
+	if err := ctx.BindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	fmt.Println("DO I GET HERE ?")
+	var QuestionAnswers []domain.QuestionAnswerIds
+	var QuestionAnswer domain.QuestionAnswerIds
+
+	for _, i := range req.SubmittedAnswers {
+
+		QuesId, err := uuid.Parse(i.QuestionId)
+
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+			return
+		}
+
+		var ansIds []uuid.UUID
+
+		for _, a := range i.AnswerIds {
+			ansId, err := uuid.Parse(a)
+
+			if err != nil {
+				ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+				return
+			}
+
+			ansIds = append(ansIds, ansId)
+		}
+
+		QuestionAnswer.QuestionId = QuesId
+		QuestionAnswer.AnswerIds = ansIds
+
+		QuestionAnswers = append(QuestionAnswers, QuestionAnswer)
+	}
+
+	InsertedStudentAnswers, err := h.svc.InsertQuizAnswers(ctx, userID, parseQuizId, QuestionAnswers)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"message":       "Submission recorded",
+		"inserted_data": InsertedStudentAnswers,
 	})
 }
