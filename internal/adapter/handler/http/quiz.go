@@ -254,3 +254,25 @@ func (h *QuizHandler) DeleteQuestionById(ctx *gin.Context) {
 		"message": "Question deleted",
 	})
 }
+
+func (h *QuizHandler) GetQuzDetailsFromLessonID(ctx *gin.Context) {
+
+	lessonID := ctx.Param("lesson_id")
+
+	parseLessonID, err := uuid.Parse(lessonID)
+
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		return
+	}
+	details, err := h.svc.GetQuizDetailsByLessonID(ctx, parseLessonID)
+
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "details could not be fetched"})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"details": details,
+	})
+}

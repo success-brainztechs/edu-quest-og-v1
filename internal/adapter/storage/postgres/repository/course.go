@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -284,41 +285,98 @@ func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status strin
 }
 
 func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
+	query := `
+WITH
+    COURSE_DETAIL AS (
+        SELECT
+            C.ID AS COURSE_ID,
+            C.TITLE,
+            C.LEVEL,
+            C.COVER_IMAGE,
+            C.DESCRIPTION,
+            C.STATUS,
+            C.PRICE,
+            CAT.NAME AS CATEGORY_NAME,
+            CH.ID AS CHAPTER_ID,
+            CH.TITLE AS CHAPTER_TITLE,
+            CH.DESCRIPTION AS CHAPTER_DESCRIPTION,
+            CH.CHAPTER_ORDER,
+            CH.STATUS AS CHAPTER_STATUS,
+            L.ID AS LESSON_ID,
+            L.LESSON_TYPE,
+            L.LESSON_ORDER,
+            L.PREVIEW,
+            V.ID AS VIDEO_ID,
+            V.VIDEO_URL,
+            V.TITLE AS VIDEO_TITLE,
+            PDF.ID AS PDF_ID,
+            PDF.PDF_URL,
+            PDF.TITLE AS PDF_TITLE
+        FROM
+            COURSES C
+            JOIN USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL
+            JOIN COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID AND CAT.DELETED_AT IS NULL
+            LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL 
+            LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
+            LEFT JOIN VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL
+            LEFT JOIN PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL
+        WHERE
+            C.ID = $1 AND
+            C.CREATED_BY = $2
+        ORDER BY
+            CH.CHAPTER_ORDER,
+            L.LESSON_ORDER
+    ),
+    QUIZ_DETAIL AS (
+        SELECT
+            Q.LESSON_ID,
+            Q.ID AS QUIZ_ID,
+            Q.TITLE AS QUIZ_TITLE,
+            Q.DESCRIPTION AS QUIZ_DESCRIPTION,
+            JSON_AGG(
+                JSON_BUILD_OBJECT(
+                    'question_id', QUES.ID,
+                    'title', QUES.TITLE,
+                    'type', QUES.TYPE,
+                    'explanation', QUES.EXPLANATION,
+                    'answers', (
+                        SELECT JSON_AGG(
+                            JSON_BUILD_OBJECT(
+                                'answer_id', A.ID,
+                                'answer', A.ANSWER,
+                                'is_correct', A.IS_CORRECT
+                            )
+                        )
+                        FROM ANSWER A
+                        WHERE A.QUESTION_ID = QUES.ID AND A.DELETED_AT IS NULL
+                    )
+                )
+            ) FILTER (WHERE QUES.ID IS NOT NULL) AS QUESTIONS
+        FROM
+            QUIZ Q
+            LEFT JOIN QUESTION QUES ON QUES.QUIZ_ID = Q.ID AND QUES.DELETED_AT IS NULL
+        WHERE
+            Q.DELETED_AT IS NULL
+        GROUP BY
+            Q.LESSON_ID, Q.ID, Q.TITLE, Q.DESCRIPTION
+    )
+SELECT
+    C.*,
+    Q.*
+FROM
+    COURSE_DETAIL C
+    LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID
+`
 
-	query, args, err := sq.
-		Select(
-			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "c.price", "cat.name",
-			"ch.id", "ch.title", "ch.description", "ch.chapter_order", "ch.status",
-			"l.id", "l.lesson_type", "l.lesson_order", "l.preview", "l.video_id", "l.pdf_id", "l.quiz_id",
-			"v.video_url", "v.title",
-			"p.pdf_url", "p.title",
-		).
-		From("courses c").
-		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
-		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
-		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
-		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
-		LeftJoin("PDF P ON P.LESSON_ID = L.ID AND P.DELETED_AT IS NULL").
-		Where(sq.And{
-			sq.Eq{"c.id": courseID},
-			sq.Eq{"c.created_by": userID},
-		}).
-		OrderBy("ch.chapter_order ASC", "l.lesson_order ASC").
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-
+	rows, err := cr.DB.Query(ctx, query, courseID, userID)
 	if err != nil {
-		return nil, err
-	}
-
-	rows, err := cr.DB.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to execute query: %w", err)
 	}
 	defer rows.Close()
 
-	var courseDetail *domain.CourseDetails
+	var courseDetail domain.CourseDetails
 	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
+	lessonMap := make(map[uuid.UUID]*domain.LessonAggregate)
 
 	for rows.Next() {
 		var (
@@ -338,17 +396,20 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			lessonId           uuid.NullUUID
 			lessonType         sql.NullString
 			lessonOrder        sql.NullInt16
-			preview            bool
+			preview            sql.NullBool
 			videoID            uuid.NullUUID
-			pdfID              uuid.NullUUID
-			quizID             uuid.NullUUID
 			videoUrl           sql.NullString
 			videoTitle         sql.NullString
+			pdfID              uuid.NullUUID
 			pdfUrl             sql.NullString
 			pdfTitle           sql.NullString
+			quizLessonID       uuid.NullUUID
+			quizID             uuid.NullUUID
+			quizTitle          sql.NullString
+			quizDescription    sql.NullString
+			questionsJson      []byte
 		)
 
-		// Scan the row into variables
 		if err := rows.Scan(
 			&courseID,
 			&courseTitle,
@@ -368,18 +429,22 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 			&lessonOrder,
 			&preview,
 			&videoID,
-			&pdfID,
-			&quizID,
 			&videoUrl,
 			&videoTitle,
+			&pdfID,
 			&pdfUrl,
 			&pdfTitle,
+			&quizLessonID,
+			&quizID,
+			&quizTitle,
+			&quizDescription,
+			&questionsJson,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
-		if courseDetail == nil {
-			courseDetail = &domain.CourseDetails{
+		if courseDetail.CourseAggegate.Courses.ID == uuid.Nil {
+			courseDetail = domain.CourseDetails{
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
 						ID:                courseID,
@@ -390,20 +455,15 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 						Status:            courseStatus,
 						Price:             coursePrice.Float64,
 					},
-					CourseCategory: &domain.CourseCategory{
-						Name: categoryName,
-					},
+					CourseCategory: &domain.CourseCategory{Name: categoryName},
 				},
 				Chapters: []domain.ChapterAggregate{},
 			}
-
 		}
 
-		// If the chapter exists, append it to the chapters slice
 		if chapterID.Valid {
 			if _, exists := chapterMap[chapterID.UUID]; !exists {
 				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
-
 					Chapters: domain.Chapters{
 						ID:          chapterID.UUID,
 						CourseID:    courseID,
@@ -415,56 +475,287 @@ func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseI
 					Lessons: []domain.LessonAggregate{},
 				}
 			}
-			if lessonId.Valid {
-				if _, exists := chapterMap[chapterID.UUID]; exists {
+		}
 
-					lessonAgg := domain.LessonAggregate{
-						Lessons: domain.Lessons{
-							ID:         lessonId.UUID,
-							LessonType: lessonType.String,
-							Order:      int(lessonOrder.Int16),
-							Preview:    preview,
+		if lessonId.Valid {
+			if _, exists := lessonMap[lessonId.UUID]; !exists {
+				lessonAgg := domain.LessonAggregate{
+					Lessons: domain.Lessons{
+						ID:         lessonId.UUID,
+						LessonType: lessonType.String,
+						Order:      int(lessonOrder.Int16),
+						Preview:    preview.Bool,
+					},
+				}
+
+				if videoID.Valid {
+					lessonAgg.Video = &domain.Video{
+						Id:       videoID.UUID,
+						Title:    videoTitle.String,
+						VideoUrl: videoUrl.String,
+					}
+				}
+
+				if pdfID.Valid {
+					lessonAgg.Pdf = &domain.Pdf{
+						Id:     pdfID.UUID,
+						Title:  pdfTitle.String,
+						PdfUrl: pdfUrl.String,
+					}
+				}
+
+				if quizID.Valid && len(questionsJson) > 0 {
+					var questions []struct {
+						QuestionID  uuid.UUID `json:"question_id"`
+						Title       string    `json:"title"`
+						Type        string    `json:"type"`
+						Explanation string    `json:"explanation"`
+						Answers     []struct {
+							AnswerID  uuid.UUID `json:"answer_id"`
+							Answer    string    `json:"answer"`
+							IsCorrect bool      `json:"is_correct"`
+						} `json:"answers"`
+					}
+
+					if err := json.Unmarshal(questionsJson, &questions); err != nil {
+						return nil, fmt.Errorf("failed to unmarshal questions: %w", err)
+					}
+
+					quizAgg := domain.QuizAggregate{
+						Quiz: domain.Quiz{
+							Id:          quizID.UUID,
+							Title:       quizTitle.String,
+							Description: quizDescription.String,
 						},
+						Questions: make([]domain.QuestionAggregate, 0, len(questions)),
 					}
 
-					if videoID.Valid {
-						lessonAgg.Video = &domain.Video{
-							Id:       videoID.UUID,
-							Title:    videoTitle.String,
-							VideoUrl: videoUrl.String,
+					for _, q := range questions {
+						question := domain.QuestionAggregate{
+							Question: domain.Question{
+								Id:          q.QuestionID,
+								Title:       q.Title,
+								Type:        q.Type,
+								Explanation: q.Explanation,
+							},
+							Answers: make([]domain.Answer, 0, len(q.Answers)),
 						}
 
-					}
-					if pdfID.Valid {
-						lessonAgg.Pdf = &domain.Pdf{
-							Id:     pdfID.UUID,
-							Title:  pdfTitle.String,
-							PdfUrl: pdfUrl.String,
+						for _, a := range q.Answers {
+							question.Answers = append(question.Answers, domain.Answer{
+								Id:        a.AnswerID,
+								Answer:    a.Answer,
+								IsCorrect: a.IsCorrect,
+							})
 						}
+
+						quizAgg.Questions = append(quizAgg.Questions, question)
 					}
 
+					lessonAgg.Quiz = &quizAgg
+				}
+
+				lessonMap[lessonId.UUID] = &lessonAgg
+				if chapterID.Valid {
 					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
 				}
 			}
-
 		}
-
 	}
 
-	if err = rows.Err(); err != nil {
-		return nil, fmt.Errorf("row iteration error: %w", err)
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error while iterating rows: %w", err)
 	}
 
-	if courseDetail == nil {
-		return nil, fmt.Errorf("course not found or unauthorized")
+	for _, chapter := range chapterMap {
+		courseDetail.Chapters = append(courseDetail.Chapters, *chapter)
 	}
 
-	for _, ch := range chapterMap {
-		courseDetail.Chapters = append(courseDetail.Chapters, *ch)
-	}
-
-	return courseDetail, nil
+	return &courseDetail, nil
 }
+
+// func (cr *CourseRepository) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
+
+// 	query, args, err := sq.
+// 		Select(
+// 			"c.id", "c.title", "c.level", "c.cover_image", "c.description", "c.status", "c.price", "cat.name",
+// 			"ch.id", "ch.title", "ch.description", "ch.chapter_order", "ch.status",
+// 			"l.id", "l.lesson_type", "l.lesson_order", "l.preview", "l.video_id", "l.pdf_id", "l.quiz_id",
+// 			"v.video_url", "v.title",
+// 			"p.pdf_url", "p.title",
+// 		).
+// 		From("courses c").
+// 		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
+// 		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
+// 		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
+// 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
+// 		LeftJoin("PDF P ON P.LESSON_ID = L.ID AND P.DELETED_AT IS NULL").
+// 		Where(sq.And{
+// 			sq.Eq{"c.id": courseID},
+// 			sq.Eq{"c.created_by": userID},
+// 		}).
+// 		OrderBy("ch.chapter_order ASC", "l.lesson_order ASC").
+// 		PlaceholderFormat(sq.Dollar).
+// 		ToSql()
+
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	rows, err := cr.DB.Query(ctx, query, args...)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	defer rows.Close()
+
+// 	var courseDetail *domain.CourseDetails
+// 	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
+
+// 	for rows.Next() {
+// 		var (
+// 			courseID           uuid.UUID
+// 			courseTitle        string
+// 			courseLevel        string
+// 			coverImage         string
+// 			courseDescription  string
+// 			courseStatus       string
+// 			coursePrice        sql.NullFloat64
+// 			categoryName       string
+// 			chapterID          uuid.NullUUID
+// 			chapterTitle       sql.NullString
+// 			chapterDescription sql.NullString
+// 			chapterOrder       sql.NullInt16
+// 			chapterStatus      sql.NullString
+// 			lessonId           uuid.NullUUID
+// 			lessonType         sql.NullString
+// 			lessonOrder        sql.NullInt16
+// 			preview            bool
+// 			videoID            uuid.NullUUID
+// 			pdfID              uuid.NullUUID
+// 			quizID             uuid.NullUUID
+// 			videoUrl           sql.NullString
+// 			videoTitle         sql.NullString
+// 			pdfUrl             sql.NullString
+// 			pdfTitle           sql.NullString
+// 		)
+
+// 		// Scan the row into variables
+// 		if err := rows.Scan(
+// 			&courseID,
+// 			&courseTitle,
+// 			&courseLevel,
+// 			&coverImage,
+// 			&courseDescription,
+// 			&courseStatus,
+// 			&coursePrice,
+// 			&categoryName,
+// 			&chapterID,
+// 			&chapterTitle,
+// 			&chapterDescription,
+// 			&chapterOrder,
+// 			&chapterStatus,
+// 			&lessonId,
+// 			&lessonType,
+// 			&lessonOrder,
+// 			&preview,
+// 			&videoID,
+// 			&pdfID,
+// 			&quizID,
+// 			&videoUrl,
+// 			&videoTitle,
+// 			&pdfUrl,
+// 			&pdfTitle,
+// 		); err != nil {
+// 			return nil, fmt.Errorf("failed to scan row: %w", err)
+// 		}
+
+// 		if courseDetail == nil {
+// 			courseDetail = &domain.CourseDetails{
+// 				CourseAggegate: domain.CourseAggegate{
+// 					Courses: domain.Courses{
+// 						ID:                courseID,
+// 						CourseTitle:       courseTitle,
+// 						CourseLevel:       courseLevel,
+// 						CoverImage:        coverImage,
+// 						CourseDescription: courseDescription,
+// 						Status:            courseStatus,
+// 						Price:             coursePrice.Float64,
+// 					},
+// 					CourseCategory: &domain.CourseCategory{
+// 						Name: categoryName,
+// 					},
+// 				},
+// 				Chapters: []domain.ChapterAggregate{},
+// 			}
+
+// 		}
+
+// 		// If the chapter exists, append it to the chapters slice
+// 		if chapterID.Valid {
+// 			if _, exists := chapterMap[chapterID.UUID]; !exists {
+// 				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
+
+// 					Chapters: domain.Chapters{
+// 						ID:          chapterID.UUID,
+// 						CourseID:    courseID,
+// 						Title:       chapterTitle.String,
+// 						Description: chapterDescription.String,
+// 						Status:      chapterStatus.String,
+// 						Order:       int(chapterOrder.Int16),
+// 					},
+// 					Lessons: []domain.LessonAggregate{},
+// 				}
+// 			}
+// 			if lessonId.Valid {
+// 				if _, exists := chapterMap[chapterID.UUID]; exists {
+
+// 					lessonAgg := domain.LessonAggregate{
+// 						Lessons: domain.Lessons{
+// 							ID:         lessonId.UUID,
+// 							LessonType: lessonType.String,
+// 							Order:      int(lessonOrder.Int16),
+// 							Preview:    preview,
+// 						},
+// 					}
+
+// 					if videoID.Valid {
+// 						lessonAgg.Video = &domain.Video{
+// 							Id:       videoID.UUID,
+// 							Title:    videoTitle.String,
+// 							VideoUrl: videoUrl.String,
+// 						}
+
+// 					}
+// 					if pdfID.Valid {
+// 						lessonAgg.Pdf = &domain.Pdf{
+// 							Id:     pdfID.UUID,
+// 							Title:  pdfTitle.String,
+// 							PdfUrl: pdfUrl.String,
+// 						}
+// 					}
+
+// 					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
+// 				}
+// 			}
+
+// 		}
+
+// 	}
+
+// 	if err = rows.Err(); err != nil {
+// 		return nil, fmt.Errorf("row iteration error: %w", err)
+// 	}
+
+// 	if courseDetail == nil {
+// 		return nil, fmt.Errorf("course not found or unauthorized")
+// 	}
+
+// 	for _, ch := range chapterMap {
+// 		courseDetail.Chapters = append(courseDetail.Chapters, *ch)
+// 	}
+
+// 	return courseDetail, nil
+// }
 
 func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.UUID) error {
 

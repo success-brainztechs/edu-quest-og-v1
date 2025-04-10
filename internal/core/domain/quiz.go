@@ -15,3 +15,8 @@ type Quiz struct {
 	UpdatedAt   time.Time
 	DeletedAt   time.Time
 }
+
+type QuizAggregate struct {
+	Quiz
+	Questions []QuestionAggregate
+}

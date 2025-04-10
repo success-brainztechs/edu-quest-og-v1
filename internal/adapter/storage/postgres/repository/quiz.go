@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -9,6 +10,9 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"main.go/internal/adapter/storage/postgres"
+	"main.go/internal/core/domain"
 )
 
 type QuizRepository struct {
@@ -327,4 +331,83 @@ func (qr *QuizRepository) DeleteQuestionById(ctx context.Context, id uuid.UUID) 
 	_, err = qr.DB.Exec(ctx, query, args...)
 
 	return err
+}
+
+func (qr *QuizRepository) GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error) {
+
+	args := []interface{}{
+		lessonID,
+	}
+
+	query := `
+	 SELECT
+        Q.LESSON_ID,
+        Q.ID AS QUIZ_ID,
+        Q.TITLE AS QUIZ_TITLE,
+        Q.DESCRIPTION AS QUIZ_DESCRIPTION,
+        JSON_AGG(
+            JSON_BUILD_OBJECT(
+                'id', QUES.ID,
+                'title', QUES.TITLE,
+                'type', QUES.TYPE,
+                'explanation', QUES.EXPLANATION,
+                'answers', (
+                    SELECT JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'id', A.ID,
+                            'answer', A.ANSWER,
+                            'is_correct', A.IS_CORRECT
+                        )
+                    )
+                    FROM ANSWER A
+                    WHERE A.QUESTION_ID = QUES.ID AND A.DELETED_AT IS NULL
+                )
+            )
+        ) FILTER (WHERE QUES.ID IS NOT NULL) AS QUESTIONS
+    FROM
+        QUIZ Q
+        LEFT JOIN QUESTION QUES ON QUES.QUIZ_ID = Q.ID AND QUES.DELETED_AT IS NULL
+    WHERE
+        Q.LESSON_ID = $1 AND Q.DELETED_AT IS NULL
+    GROUP BY
+        Q.LESSON_ID, Q.ID, Q.TITLE, Q.DESCRIPTION
+	`
+
+	var (
+		lessonIDStr     uuid.UUID
+		quizId          uuid.UUID
+		quizTitle       string
+		quizDescription string
+		questionJson    []byte
+	)
+	err := qr.DB.QueryRow(ctx, query, args...).Scan(
+		&lessonIDStr,
+		&quizId,
+		&quizTitle,
+		&quizDescription,
+		&questionJson,
+	)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, err
+		}
+		return nil, err
+	}
+	var question []domain.QuestionAggregate
+	if len(questionJson) > 0 {
+		if err := json.Unmarshal(questionJson, &question); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal questions:%w", err)
+		}
+	}
+	quiz := domain.Quiz{
+		Id:          quizId,
+		LessonID:    lessonIDStr,
+		Title:       quizTitle,
+		Description: quizDescription,
+	}
+	return &domain.QuizAggregate{
+		Quiz:      quiz,
+		Questions: question,
+	}, nil
+
 }

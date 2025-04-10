@@ -16,8 +16,7 @@ type Chapters struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	DeletedAt   time.Time
-
-	Lessons []Lessons
+	Lessons     []Lessons
 }
 
 type ChapterAggregate struct {

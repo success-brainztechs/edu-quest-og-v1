@@ -92,6 +92,7 @@ func NewRouter(
 			authCourse.DELETE("/:id/chapters/:chapter_id", chapterHandler.DeleteChapter)
 			authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
 			authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
+			authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id/preview", lessonHandler.UpdateLessonPreview)
 			authCourse.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
 
 		}
@@ -101,6 +102,8 @@ func NewRouter(
 			authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
 			authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
 			authQuiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
+			authQuiz.GET("questions/:lesson_id", quizHandler.GetQuzDetailsFromLessonID)
+
 		}
 	}
 
