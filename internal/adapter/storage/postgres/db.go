@@ -18,13 +18,14 @@ type DB struct {
 }
 
 func New(ctx context.Context, config *config.DB) (*DB, error) {
-	url := fmt.Sprintf("%s://%s:%s@%s:%s/%s?sslmode=disable",
+	url := fmt.Sprintf("%s://%s:%s@%s:%s/%s?sslmode=%s",
 		config.Connection,
 		config.User,
 		config.Password,
 		config.Host,
 		config.Port,
 		config.Name,
+		config.Ssl,
 	)
 	db, err := pgxpool.New(ctx, url)
 	if err != nil {

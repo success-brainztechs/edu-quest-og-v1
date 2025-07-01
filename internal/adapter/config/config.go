@@ -30,6 +30,7 @@ type (
 		User       string
 		Password   string
 		Name       string
+		Ssl        string
 	}
 	// HTTP contains all the environment variables for the http server
 	HTTP struct {
@@ -62,6 +63,7 @@ func New() (*Container, error) {
 		User:       os.Getenv("DB_USER"),
 		Password:   os.Getenv("DB_PASSWORD"),
 		Name:       os.Getenv("DB_NAME"),
+		Ssl:        os.Getenv("SSL_MODE"),
 	}
 	http := &HTTP{
 		Env:            os.Getenv("APP_ENV"),
