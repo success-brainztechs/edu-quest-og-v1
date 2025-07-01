@@ -1,0 +1,95 @@
+name: Deploy Go App to ECS with Secrets
+
+on:
+  push:
+    branches: [deploy]
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+  ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+  ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
+  ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
+  CONTAINER_NAME: ${{ secrets.CONTAINER_NAME }}
+  SECRETS_NAME: edu_quest/dev
+
+jobs:
+  deploy:
+    name: Build and Deploy to ECS
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: 📥 Checkout source
+        uses: actions/checkout@v4
+
+      - name: 🔐 Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: 🔑 Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: 🐳 Build and push Docker image
+        id: build-image
+        run: |
+          IMAGE_TAG=$(date +%s)
+          IMAGE_URI="${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:$IMAGE_TAG"
+          docker build -t $IMAGE_URI .
+          docker push $IMAGE_URI
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+
+      - name: 📄 Download ECS task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition $ECS_TASK_DEFINITION \
+            --query taskDefinition \
+            > task-def.json
+
+      - name: 🔐 Fetch secrets from AWS Secrets Manager
+        id: fetch-secrets
+        run: |
+          aws secretsmanager get-secret-value \
+            --secret-id $SECRETS_NAME \
+            --query SecretString --output text > secrets.json
+
+      - name: 🧩 Generate ECS secrets block
+        id: generate-secrets-block
+        run: |
+          SECRETS_JSON=$(jq -r 'to_entries | map({
+            name: .key,
+            valueFrom: "arn:aws:secretsmanager:'"${{ env.AWS_REGION }}"'::secret:'"${{ env.SECRETS_NAME }}"':\(.key)::"
+          })' secrets.json)
+
+          echo "SECRETS_BLOCK=$SECRETS_JSON" >> $GITHUB_ENV
+
+      - name: 🛠️ Update image and secrets in ECS task definition
+        run: |
+          jq --arg IMAGE "$IMAGE_URI" \
+             --arg NAME "$CONTAINER_NAME" \
+             --argjson secrets "$SECRETS_BLOCK" \
+             '(.containerDefinitions[] | select(.name == $NAME) | .image) = $IMAGE |
+              (.containerDefinitions[] | select(.name == $NAME) | .secrets) = $secrets' \
+             task-def.json > new-task-def.json
+
+      - name: 📦 Register updated task definition
+        id: register-task
+        run: |
+          TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://new-task-def.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> $GITHUB_ENV
+
+      - name: 🚀 Deploy updated task to ECS service
+        run: |
+          aws ecs update-service \
+            --cluster $ECS_CLUSTER \
+            --service $ECS_SERVICE \
+            --task-definition $TASK_DEF_ARN
