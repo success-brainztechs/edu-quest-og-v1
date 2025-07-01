@@ -63,12 +63,12 @@ jobs:
       - name: 🧩 Generate ECS secrets block
         id: generate-secrets-block
         run: |
-          SECRETS_JSON=$(jq -r 'to_entries | map({
+          echo "SECRETS_BLOCK<<EOF" >> $GITHUB_ENV
+          jq -c 'to_entries | map({
             name: .key,
             valueFrom: "arn:aws:secretsmanager:'"${{ env.AWS_REGION }}"'::secret:'"${{ env.SECRETS_NAME }}"':\(.key)::"
-          })' secrets.json)
-
-          echo "SECRETS_BLOCK=$SECRETS_JSON" >> $GITHUB_ENV
+          })' secrets.json >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
 
       - name: 🛠️ Update image and secrets in ECS task definition
         run: |
