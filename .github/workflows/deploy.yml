@@ -50,13 +50,12 @@ jobs:
         run: |
           aws ecs describe-task-definition \
             --task-definition $ECS_TASK_DEFINITION \
-            --query taskDefinition \
-            > task-def.json
+            --query taskDefinition > task-def.json
 
-      - name: 🔐 Fetch secrets from AWS Secrets Manager
+      - name: 🔐 Fetch secrets JSON from AWS Secrets Manager
         run: |
           aws secretsmanager get-secret-value \
-            --secret-id $SECRETS_NAME \
+            --secret-id "$SECRETS_NAME" \
             --query SecretString --output text > secrets.json
 
       - name: 🧼 Sanitize secret keys
@@ -66,18 +65,26 @@ jobs:
             value: .value
           }) | from_entries' secrets.json > sanitized.json
 
+      - name: 🔍 Get full ARN of the secret
+        id: fetch-arn
+        run: |
+          SECRET_ARN=$(aws secretsmanager describe-secret \
+            --secret-id "$SECRETS_NAME" \
+            --query 'ARN' \
+            --output text)
+          echo "SECRET_ARN=$SECRET_ARN" >> $GITHUB_ENV
+
       - name: 🧩 Generate ECS secrets block
         run: |
           echo "SECRETS_BLOCK<<EOF" >> $GITHUB_ENV
-          jq -c 'to_entries | map({
+          jq -c --arg arn "$SECRET_ARN" 'to_entries | map({
             name: .key,
-            valueFrom: "arn:aws:secretsmanager:'"${{ env.AWS_REGION }}"'::secret:'"${{ env.SECRETS_NAME }}"':\(.key)::"
+            valueFrom: "\($arn):\(.key)::"
           })' sanitized.json >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
       - name: 🛠️ Update image and secrets in ECS task definition
         run: |
-          echo "Updating container '$CONTAINER_NAME' with image '$IMAGE_URI'"
           MATCH=$(jq --arg NAME "$CONTAINER_NAME" '.containerDefinitions[] | select(.name == $NAME)' task-def.json | wc -l)
           if [ "$MATCH" -eq 0 ]; then
             echo "❌ Container $CONTAINER_NAME not found in task-def.json"
@@ -91,7 +98,7 @@ jobs:
               (.containerDefinitions[] | select(.name == $NAME) | .secrets) = $secrets' \
              task-def.json > new-task-def.json
 
-      - name: 📦 Register updated task definition
+      - name: 📦 Register updated ECS task definition
         id: register-task
         run: |
           jq 'del(
