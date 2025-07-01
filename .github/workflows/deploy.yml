@@ -82,9 +82,21 @@ jobs:
       - name: 📦 Register updated task definition
         id: register-task
         run: |
+          jq 'del(
+            .taskDefinitionArn,
+            .revision,
+            .status,
+            .requiresAttributes,
+            .compatibilities,
+            .registeredAt,
+            .registeredBy
+          )' new-task-def.json > cleaned-task-def.json
+
           TASK_DEF_ARN=$(aws ecs register-task-definition \
-            --cli-input-json file://new-task-def.json \
-            --query 'taskDefinition.taskDefinitionArn' --output text)
+            --cli-input-json file://cleaned-task-def.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+
           echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> $GITHUB_ENV
 
       - name: 🚀 Deploy updated task to ECS service
