@@ -11,11 +11,11 @@ env:
   ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
   ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
   CONTAINER_NAME: ${{ secrets.CONTAINER_NAME }}
-  SECRETS_NAME: edu_quest-dev
+  SECRETS_NAME: ${{ secrets.SECRETS_NAME }}
 
 jobs:
   deploy:
-    name: Build and Deploy to ECS
+    name: Build and Deploy
     runs-on: ubuntu-latest
 
     permissions:
@@ -54,24 +54,36 @@ jobs:
             > task-def.json
 
       - name: 🔐 Fetch secrets from AWS Secrets Manager
-        id: fetch-secrets
         run: |
           aws secretsmanager get-secret-value \
             --secret-id $SECRETS_NAME \
             --query SecretString --output text > secrets.json
 
+      - name: 🧼 Sanitize secret keys
+        run: |
+          jq 'to_entries | map({
+            key: (.key | gsub("[^a-zA-Z0-9_/+=.@!-]"; "_")),
+            value: .value
+          }) | from_entries' secrets.json > sanitized.json
+
       - name: 🧩 Generate ECS secrets block
-        id: generate-secrets-block
         run: |
           echo "SECRETS_BLOCK<<EOF" >> $GITHUB_ENV
           jq -c 'to_entries | map({
             name: .key,
             valueFrom: "arn:aws:secretsmanager:'"${{ env.AWS_REGION }}"'::secret:'"${{ env.SECRETS_NAME }}"':\(.key)::"
-          })' secrets.json >> $GITHUB_ENV
+          })' sanitized.json >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
       - name: 🛠️ Update image and secrets in ECS task definition
         run: |
+          echo "Updating container '$CONTAINER_NAME' with image '$IMAGE_URI'"
+          MATCH=$(jq --arg NAME "$CONTAINER_NAME" '.containerDefinitions[] | select(.name == $NAME)' task-def.json | wc -l)
+          if [ "$MATCH" -eq 0 ]; then
+            echo "❌ Container $CONTAINER_NAME not found in task-def.json"
+            exit 1
+          fi
+
           jq --arg IMAGE "$IMAGE_URI" \
              --arg NAME "$CONTAINER_NAME" \
              --argjson secrets "$SECRETS_BLOCK" \
@@ -99,9 +111,9 @@ jobs:
 
           echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> $GITHUB_ENV
 
-      - name: 🚀 Deploy updated task to ECS service
+      - name: 🚀 Update ECS service with new task definition
         run: |
           aws ecs update-service \
-            --cluster $ECS_CLUSTER \
-            --service $ECS_SERVICE \
-            --task-definition $TASK_DEF_ARN
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$TASK_DEF_ARN"
