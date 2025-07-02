@@ -28,6 +28,13 @@ func NewRouter(
 
 	router := gin.Default()
 	router.Use(CORSMiddleware())
+
+	router.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{
+			"status": "ok",
+		})
+	})
+
 	api := router.Group("/api")
 
 	v3 := api.Group("/student").Use(authMiddleware(token))
