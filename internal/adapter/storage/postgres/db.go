@@ -16,6 +16,9 @@ import (
 //go:embed migrations/*
 var migrationsFS embed.FS
 
+//go:embed seeds/*
+var seedsFS embed.FS
+
 type DB struct {
 	*pgxpool.Pool
 	QueryBuilder *squirrel.StatementBuilderType
@@ -73,6 +76,34 @@ func (db *DB) Migrate() error {
 	}
 
 	fmt.Println("Migrations applied successfully with Goose.")
+	return nil
+}
+
+// Seed runs the database seeds using Goose
+func (db *DB) Seed() error {
+	fmt.Println("Running seeds with Goose...")
+
+	// Set the embedded filesystem for Goose
+	goose.SetBaseFS(seedsFS)
+
+	// Ensure Goose recognizes the PostgreSQL dialect
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("failed to set goose dialect: %w", err)
+	}
+
+	// Create a *sql.DB from the pgxpool.Pool
+	sqlDB := stdlib.OpenDBFromPool(db.Pool)
+	defer sqlDB.Close()
+
+	// Allow missing seed files, if necessary
+	// goose.WithAllowMissing()
+
+	// Run seeds
+	if err := goose.Up(sqlDB, "seeds", goose.WithAllowMissing()); err != nil {
+		return fmt.Errorf("goose seeds failed: %w", err)
+	}
+
+	fmt.Println("Seeds applied successfully with Goose.")
 	return nil
 }
 

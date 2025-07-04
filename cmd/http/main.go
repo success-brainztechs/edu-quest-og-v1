@@ -47,6 +47,11 @@ func main() {
 			log.Fatalf("Failed to apply migrations: %v", err)
 		}
 
+		// Run seeds
+		if err := db.Seed(); err != nil {
+			log.Fatalf("Failed to apply seeds: %v", err)
+		}
+
 		slog.Info("Successfully migrated the database")
 	}
 
