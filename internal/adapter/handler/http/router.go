@@ -38,29 +38,29 @@ func NewRouter(
 
 	api := router.Group("/api")
 
-	v3 := api.Group("/student").Use(authMiddleware(token))
+	student := api.Group("/student").Use(authMiddleware(token))
 	{
-		v3.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
-		v3.POST("/enroll", enrollmentHandler.Enroll)
-		v3.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
-		v3.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
-		v3.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
-		v3.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
-		v3.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
-		v3.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
-		v3.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
-		v3.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
-		v3.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
+		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
+		student.POST("/enroll", enrollmentHandler.Enroll)
+		student.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
+		student.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
+		student.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
+		student.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
+		student.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
+		student.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
+		student.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
+		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
+		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 	}
 
-	v2 := api.Group("/public")
+	public := api.Group("/public")
 	{
-		v2.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
+		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 
-		v2.GET("/courses", courseHandler.GetAllCourse)
-		v2.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
+		public.GET("/courses", courseHandler.GetAllCourse)
+		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 
-		courses := v2.Group("/courses")
+		courses := public.Group("/courses")
 		{
 			filterParam := courses.Group("/filter-param")
 			{
@@ -70,47 +70,47 @@ func NewRouter(
 		}
 	}
 
-	v1 := api.Group("/auth")
+	auth := api.Group("/auth")
 	{
-		v1.POST("/login", authHandler.Login)
-		v1.POST("/register", userHandler.RegisterUser)
+		auth.POST("/login", authHandler.Login)
+		auth.POST("/register", userHandler.RegisterUser)
 	}
 
-	authUser := api.Group("/users").Use(authMiddleware(token))
+	user := api.Group("/users").Use(authMiddleware(token))
 	{
-		authUser.POST("/role", roleHandler.CreateRole)
-		authUser.GET("/me", userHandler.GetProfile)
-		authUser.PUT("/updatepassword", userHandler.UpdatePassword)
-		authUser.PUT("/update", userHandler.UpdateProfile)
+		user.POST("/role", roleHandler.CreateRole)
+		user.GET("/me", userHandler.GetProfile)
+		user.PUT("/updatepassword", userHandler.UpdatePassword)
+		user.PUT("/update", userHandler.UpdateProfile)
 	}
 
-	authCourse := api.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
+	course := api.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 	{
-		authCourse.GET("", courseHandler.GetCourse)
-		authCourse.GET("/course-category", courseHandler.GetAllCategory)
-		authCourse.GET(":id", courseHandler.GetCourseDetails)
-		authCourse.DELETE(":id", courseHandler.DeleteCourse)
-		authCourse.PUT(":id/status-price", courseHandler.UpdateCourseStatusAndPrice)
-		authCourse.PUT(":id", courseHandler.UpdateCourse)
-		authCourse.POST("", courseHandler.CreateCourse)
-		authCourse.POST("/:id/chapters", chapterHandler.CreateChapter)
-		authCourse.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
-		authCourse.PUT("/:id/chapters/reorder", chapterHandler.ReorderChapter)
-		authCourse.DELETE("/:id/chapters/:chapter_id", chapterHandler.DeleteChapter)
-		authCourse.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
-		authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
-		authCourse.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id/preview", lessonHandler.UpdateLessonPreview)
-		authCourse.PUT("/:id/chapters/:chapter_id/lessons/reorder", lessonHandler.ReorderLesson)
-		authCourse.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
+		course.GET("", courseHandler.GetCourse)
+		course.GET("/course-category", courseHandler.GetAllCategory)
+		course.GET(":id", courseHandler.GetCourseDetails)
+		course.DELETE(":id", courseHandler.DeleteCourse)
+		course.PUT(":id/status-price", courseHandler.UpdateCourseStatusAndPrice)
+		course.PUT(":id", courseHandler.UpdateCourse)
+		course.POST("", courseHandler.CreateCourse)
+		course.POST("/:id/chapters", chapterHandler.CreateChapter)
+		course.PUT("/:id/chapters/:chapter_id", chapterHandler.UpdateChapter)
+		course.PUT("/:id/chapters/reorder", chapterHandler.ReorderChapter)
+		course.DELETE("/:id/chapters/:chapter_id", chapterHandler.DeleteChapter)
+		course.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
+		course.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
+		course.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id/preview", lessonHandler.UpdateLessonPreview)
+		course.PUT("/:id/chapters/:chapter_id/lessons/reorder", lessonHandler.ReorderLesson)
+		course.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
 	}
 
-	authQuiz := api.Group("/quizzes").Use(authMiddleware(token))
+	quiz := api.Group("/quizzes").Use(authMiddleware(token))
 	{
-		authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
-		authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
-		authQuiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
-		authQuiz.POST(":id/play-quiz", quizHandler.InsertQuizAnswers)
-		authQuiz.GET("questions/:lesson_id", quizHandler.GetQuzDetailsFromLessonID)
+		quiz.POST(":id/questions", quizHandler.CreateQuestion)
+		quiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
+		quiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
+		quiz.POST(":id/play-quiz", quizHandler.InsertQuizAnswers)
+		quiz.GET("questions/:lesson_id", quizHandler.GetQuzDetailsFromLessonID)
 	}
 
 	return &Router{

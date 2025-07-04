@@ -40,6 +40,16 @@ func main() {
 
 	slog.Info("Successfully connected to the database", "db", config.DB.Connection)
 
+	// enable auto-migrations for development
+	if config.App.Env == "development" {
+		// Run migrations
+		if err := db.Migrate(); err != nil {
+			log.Fatalf("Failed to apply migrations: %v", err)
+		}
+
+		slog.Info("Successfully migrated the database")
+	}
+
 	token, err := auth.New(config.Token)
 	if err != nil {
 		slog.Error("Error initializing token service", "error", err)

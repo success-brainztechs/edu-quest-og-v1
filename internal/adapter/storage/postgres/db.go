@@ -2,14 +2,19 @@ package postgres
 
 import (
 	"context"
+	"embed"
 	"fmt"
 
 	"github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	_ "github.com/lib/pq"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 )
+
+//go:embed migrations/*
+var migrationsFS embed.FS
 
 type DB struct {
 	*pgxpool.Pool
@@ -42,6 +47,35 @@ func New(ctx context.Context, config *config.DB) (*DB, error) {
 		url,
 	}, nil
 }
+
+// Migrate runs the database migrations using Goose
+func (db *DB) Migrate() error {
+	fmt.Println("Running migrations with Goose...")
+
+	// Set the embedded filesystem for Goose
+	goose.SetBaseFS(migrationsFS)
+
+	// Ensure Goose recognizes the PostgreSQL dialect
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("failed to set goose dialect: %w", err)
+	}
+
+	// Create a *sql.DB from the pgxpool.Pool
+	sqlDB := stdlib.OpenDBFromPool(db.Pool)
+	defer sqlDB.Close()
+
+	// Allow missing migrations to avoid skipping important migrations
+	// goose.WithAllowMissing()
+
+	// Run migrations
+	if err := goose.Up(sqlDB, "migrations", goose.WithAllowMissing()); err != nil {
+		return fmt.Errorf("goose migrations failed: %w", err)
+	}
+
+	fmt.Println("Migrations applied successfully with Goose.")
+	return nil
+}
+
 func (db *DB) ErrorCode(err error) string {
 	pgErr := err.(*pgconn.PgError)
 	return pgErr.Code
