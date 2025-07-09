@@ -27,8 +27,8 @@ func NewRouter(
 ) (*Router, error) {
 
 	router := gin.Default()
-	// allowedOrigins := config.AllowedOrigins
-	router.Use(CORSMiddleware())
+	allowedOrigins := config.AllowedOrigins
+	router.Use(CORSMiddleware(allowedOrigins))
 
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{
