@@ -18,12 +18,12 @@ func NewEnrollmentHandler(service port.EnrollmentService) *EnrollmentHandler {
 	return &EnrollmentHandler{svc: service}
 }
 
-type InsertRequest struct {
+type EnrollStudentRequest struct {
 	CourseId uuid.UUID `json:"course_id"`
 }
 
 func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
-	var req InsertRequest
+	var req EnrollStudentRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error 123": err.Error()})
 		return
@@ -62,8 +62,8 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 
 	ctx.JSON(200, gin.H{
 		"enrollement_id":    estudent.ID,
-		"CourseTracking_id": CourseTrack.Id,
-		"Message":           "enrolled successfully",
+		"courseTracking_id": CourseTrack.Id,
+		"message":           "enrolled successfully",
 	})
 
 }
