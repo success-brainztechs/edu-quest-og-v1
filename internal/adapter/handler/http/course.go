@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -45,6 +46,7 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 	}
 	token := authorizationPayloadKey
 	payload := getAuthPayload(ctx, token)
+	fmt.Println("this is the payload", payload)
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
