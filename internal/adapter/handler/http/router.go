@@ -104,13 +104,14 @@ func NewRouter(
 		course.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
 	}
 
-	quiz := api.Group("/quizzes").Use(authMiddleware(token))
+	authQuiz := router.Group("/quizzes").Use(authMiddleware(token))
 	{
-		quiz.POST(":id/questions", quizHandler.CreateQuestion)
-		quiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
-		quiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
-		quiz.POST(":id/play-quiz", quizHandler.InsertQuizAnswers)
-		quiz.GET("questions/:lesson_id", quizHandler.GetQuzDetailsFromLessonID)
+		authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
+		authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
+		authQuiz.DELETE(":id/questions/:ques_id", quizHandler.DeleteQuestionById)
+		authQuiz.POST(":id/play-quiz", quizHandler.InsertQuizAnswers)
+		authQuiz.GET(":id/evaluate-quiz", quizHandler.QuizScoring)
+		// authQuiz.GET("questions/:lesson_id", quizHandler.GetQuzDetailsFromLessonID)
 	}
 
 	return &Router{

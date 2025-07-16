@@ -17,6 +17,7 @@ type QuizRepository interface {
 	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
 	GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error)
 	InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds) ([]domain.StudentAnswers, error)
+	QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error)
 }
 
 type QuizService interface {
@@ -26,4 +27,5 @@ type QuizService interface {
 	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
 	GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error)
 	InsertQuizAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers []domain.QuestionAnswerIds) ([]domain.StudentAnswers, error)
+	QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error)
 }

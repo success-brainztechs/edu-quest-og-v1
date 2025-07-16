@@ -225,6 +225,25 @@ func (er *EnrollmentRepository) GetCountOfEnrolledCourse(ctx context.Context, us
 
 }
 
+func (er *EnrollmentRepository) GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error) {
+	var count int
+	query, args, err := sq.
+		Select("Count(*)").
+		From("enrollments").
+		Where(sq.Eq{"course_id": courseId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	err = er.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (er *EnrollmentRepository) GetActiveCourse(ctx context.Context, userId uuid.UUID) (int, error) {
 	var count int
 	query, args, err := sq.

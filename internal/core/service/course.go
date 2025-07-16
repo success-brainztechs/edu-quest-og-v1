@@ -53,14 +53,30 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 
 }
 
-func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]*domain.Courses, error) {
+func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]domain.CourseListAggregate, error) {
 
-	received_course, err := s.repo.GetCourse(ctx, c)
+	received_courses, err := s.repo.GetCourse(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 
-	return received_course, nil
+	var CoursesAggregate []domain.CourseListAggregate
+
+	for _, course := range received_courses {
+		student_count, err := s.enrollmentService.GetCountOfEnrolledStudent(ctx, course.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		courseAggregate := domain.CourseListAggregate{
+			Courses: *course,
+			Count:   student_count,
+		}
+
+		CoursesAggregate = append(CoursesAggregate, courseAggregate)
+	}
+
+	return CoursesAggregate, nil
 
 }
 

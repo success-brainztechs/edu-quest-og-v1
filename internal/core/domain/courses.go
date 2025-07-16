@@ -22,6 +22,11 @@ type Courses struct {
 	DeletedAt         time.Time
 }
 
+type CourseListAggregate struct {
+	Courses
+	Count int
+}
+
 type CourseAggegate struct {
 	Courses
 	CourseCategory *CourseCategory

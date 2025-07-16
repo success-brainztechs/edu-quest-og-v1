@@ -460,3 +460,118 @@ func (qr *QuizRepository) GetQuizDetailsByLessonID(ctx context.Context, lessonID
 	}, nil
 
 }
+
+func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error) {
+	args := []interface{}{
+		studentId,
+		quizId,
+	}
+
+	query := `WITH
+		-- 1. Student's submitted answers for the quiz
+		submitted AS (
+		SELECT sa.question_id, sa.answer_id
+		FROM student_answers sa
+		WHERE sa.student_id = $1
+			AND sa.quiz_id = $2
+		),
+
+		-- 2. Correct answers from answer table
+		correct_answers AS (
+		SELECT a.question_id, a.id AS answer_id
+		FROM answer a
+		WHERE a.is_correct = TRUE
+		),
+
+		-- 3. Question info (type, weight, explanation)
+		question_info AS (
+		SELECT q.id AS question_id, q.type, q.weight, q.explanation
+		FROM question q
+		WHERE q.quiz_id = $2
+		),
+
+		-- 4. Aggregate correct and submitted answers per question
+		evaluated AS (
+		SELECT
+			qi.question_id,
+			qi.explanation,
+			qi.type,
+			qi.weight,
+			ARRAY(
+			SELECT ca.answer_id
+			FROM correct_answers ca
+			WHERE ca.question_id = qi.question_id
+			) AS correct_ans,
+			ARRAY(
+			SELECT s.answer_id
+			FROM submitted s
+			WHERE s.question_id = qi.question_id
+			) AS submitted_ans
+		FROM question_info qi
+		WHERE qi.question_id IN (SELECT question_id FROM submitted)
+		),
+
+		-- 5. Determine score per question
+		scored AS (
+		SELECT
+			e.question_id,
+			e.explanation,
+			e.correct_ans,
+			e.submitted_ans,
+			e.weight,
+			CASE
+			WHEN e.type = 'single'
+				AND cardinality(e.correct_ans) = 1
+				AND cardinality(e.submitted_ans) = 1
+				AND e.correct_ans[1] = e.submitted_ans[1] THEN e.weight
+
+			WHEN e.type = 'multiple'
+				AND ARRAY(SELECT unnest(e.correct_ans) ORDER BY 1)
+					= ARRAY(SELECT unnest(e.submitted_ans) ORDER BY 1) THEN e.weight
+
+			ELSE 0
+			END AS earned_score
+		FROM evaluated e
+		)
+
+		-- 6. Final JSON output
+		SELECT json_build_object(
+		'total_score', SUM(earned_score),
+		'evaluation', json_agg(
+			json_build_object(
+			'question_id', question_id,
+			'correct_ans', correct_ans,
+			'submitted_ans', submitted_ans,
+			'explanation', explanation
+			)
+		)
+		) AS result
+		FROM scored;
+		`
+	var (
+		resultJson []byte
+	)
+	err := qr.DB.QueryRow(ctx, query, args...).Scan(
+		&resultJson,
+	)
+
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, err
+		}
+		return nil, err
+	}
+
+	fmt.Println("QUERY", query)
+	fmt.Println("ARGS", args)
+
+	var evaluation domain.QuizEvaluation
+	if len(resultJson) > 0 {
+		if err := json.Unmarshal(resultJson, &evaluation); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal questions:%w", err)
+		}
+	}
+	fmt.Println("EVAL-RESULTS", evaluation)
+
+	return &evaluation, nil
+}

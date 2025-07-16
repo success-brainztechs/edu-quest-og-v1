@@ -111,9 +111,11 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 	response := make([]gin.H, 0)
 	for _, c := range c {
 		response = append(response, gin.H{
-			"course_id": c.ID,
-			"title":     c.CourseTitle,
-			"status":    c.Status,
+			"course_id":      c.ID,
+			"title":          c.CourseTitle,
+			"status":         c.Status,
+			"price":          c.Price,
+			"enrolled_count": c.Count,
 		})
 	}
 
@@ -260,6 +262,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			CourseLevel:       courseDetail.CourseAggegate.Courses.CourseLevel,
 			CourseDescription: courseDetail.CourseAggegate.Courses.CourseDescription,
 			CoverImage:        courseDetail.CourseAggegate.Courses.CoverImage,
+			Price:             courseDetail.Price,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),

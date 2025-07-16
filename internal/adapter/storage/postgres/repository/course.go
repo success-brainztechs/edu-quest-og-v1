@@ -217,7 +217,7 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 }
 func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error) {
 	query, args, err := sq.
-		Select("id", "title", "status").
+		Select("id", "title", "status", "price").
 		From("courses").
 		Where(sq.Eq{"created_by": course.CreatedBy}).
 		Where("deleted_at IS NULL").
@@ -235,7 +235,7 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 	var courses []*domain.Courses
 	for rows.Next() {
 		c := &domain.Courses{}
-		if err := rows.Scan(&c.ID, &c.CourseTitle, &c.Status); err != nil {
+		if err := rows.Scan(&c.ID, &c.CourseTitle, &c.Status, &c.Price); err != nil {
 			return nil, err
 		}
 		courses = append(courses, c)

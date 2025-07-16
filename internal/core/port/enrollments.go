@@ -16,6 +16,7 @@ type EnrollmentRepository interface {
 	GetCountOfCompeltedCourse(ctx context.Context, userId uuid.UUID) (int, error)
 	GetActiveCourse(ctx context.Context, userId uuid.UUID) (int, error)
 	GetCountOfEnrolledCourse(ctx context.Context, userId uuid.UUID) (int, error)
+	GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error)
 	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error)
 }
 
@@ -23,6 +24,7 @@ type EnrollmentService interface {
 	Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error)
 	//Enroll(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
 	IsStudentEnrolled(ctx context.Context, userID, courseID uuid.UUID) error
+	GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error)
 	//GetCourseCountOfEnrolledStudent(ctx context.Context, userId uuid.UUID) (int, error)
 	GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error)
 	GetCountOfEnrolledActiveCompletedCourse(ctx context.Context, userId uuid.UUID) (*domain.CourseCount, error)

@@ -83,3 +83,7 @@ func (qs *QuizService) InsertQuizAnswers(ctx context.Context, studentId uuid.UUI
 
 	return InsertedStudentAnswers, nil
 }
+
+func (qs *QuizService) QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error) {
+	return qs.Repo.QuizScoring(ctx, studentId, quizId)
+}
