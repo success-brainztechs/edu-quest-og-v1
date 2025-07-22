@@ -76,6 +76,16 @@ func NewRouter(
 		auth.POST("/register", userHandler.RegisterUser)
 	}
 
+	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())
+	{
+		instructor.POST("/bio", userHandler.InsertInstructorBio)
+		instructor.POST("/certifications", userHandler.InsertInstructorCertifications)
+		instructor.POST("/educations", userHandler.InsertInstructorEducations)
+		instructor.POST("/video-intro", userHandler.InsertInstructorVideoUrl)
+		instructor.POST("/availability", userHandler.InsertInstructorAvailability)
+		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
+	}
+
 	user := api.Group("/users").Use(authMiddleware(token))
 	{
 		user.POST("/role", roleHandler.CreateRole)

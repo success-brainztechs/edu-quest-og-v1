@@ -15,6 +15,7 @@ type userResponse struct {
 	LastName   string    `json:"last_name"`
 	Email      string    `json:"email"`
 	CreatedAt  time.Time `json:"created_at"`
+	Token      string    `json:"Token"`
 }
 
 func newUserResponse(user *domain.UserAggregate) userResponse {
@@ -26,6 +27,7 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 		LastName:   user.Profile.LastName,
 		Email:      user.User.UserName,
 		CreatedAt:  user.User.CreatedAt,
+		Token:      user.Token,
 	}
 }
 

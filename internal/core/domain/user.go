@@ -21,9 +21,69 @@ type UserAggregate struct {
 	User     User
 	RoleType string
 	Profile  *Profile
+	Token    string
 }
 type InstructorList struct {
 	Count          int
 	UserID         uuid.UUID
 	InstructorName string
+}
+
+type InstructorBioAggregate struct {
+	Id                uuid.UUID `json:"id,omitempty"`
+	ProfilePhotoUrl   string    `json:"profile_photo_url,omitempty"`
+	Bio               string    `json:"bio" binding:"required,min=3"`
+	Country           string    `json:"country" binding:"required"`
+	DateOfBirth       string    `json:"date_of_birth" binding:"required"`
+	Languages         []string  `json:"languages"`
+	Categories        []string  `json:"categories"`
+	YearsOfExperience string    `json:"years_of_experience" binding:"required"`
+	EmploymentStatus  string    `json:"employment_status" binding:"required"`
+	LinkedUrl         string    `json:"linkedin_url,omitempty"`
+	AudienceLevels    []string  `json:"audience_levels"`
+	TeachingMethods   []string  `json:"teaching_methods"`
+}
+
+type Certificate struct {
+	Id                 string `json:"id,omitempty"`
+	Subject            string `json:"subject" binding:"required"`
+	CertificateName    string `json:"certificate_name" binding:"required"`
+	Description        string `json:"description" binding:"required"`
+	IssuedBy           string `json:"issued_by" binding:"required"`
+	FromYear           int    `json:"from_year" binding:"required"`
+	ToYear             int    `json:"to_year,omitempty"`
+	CertificateFileUrl string `json:"certificate_file_url" binding:"required"`
+}
+
+type Education struct {
+	Id                   string `json:"id,omitempty"`
+	University           string `json:"university" binding:"required"`
+	Degree               string `json:"degree" binding:"required"`
+	Specialization       string `json:"specialization" binding:"required"`
+	FromYear             int    `json:"from_year" binding:"required"`
+	ToYear               int    `json:"to_year,omitempty"`
+	DegreeCertificateUrl string `json:"degree_certificate_url" binding:"required"`
+}
+
+type Pricing struct {
+	Id                   string  `json:"id,omitempty"`
+	HourlyBaseRate       float64 `json:"hourly_base_rate" binding:"required"`
+	TrialClassRate       float64 `json:"trial_class_rate,omitempty"`
+	MultiSessionDiscount float64 `json:"multi_session_discount,omitempty"`
+}
+
+type AvailableTime struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+type AvailabilityPerDay struct {
+	Type          string          `json:"type"`
+	AvailableTime []AvailableTime `json:"available_time"`
+}
+
+type InstructorAvailability struct {
+	Id           string               `json:"id,omitempty"`
+	Timezone     string               `json:"timezone"`
+	Availability []AvailabilityPerDay `json:"availability"`
 }

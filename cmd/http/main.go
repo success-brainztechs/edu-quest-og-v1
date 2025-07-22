@@ -63,9 +63,9 @@ func main() {
 
 	userRepo := repository.NewUserRepository(db)
 	userService := service.NewUserService(userRepo)
-	userHandler := http.NewUserHandler(userService)
-
 	authService := service.NewAuthService(userRepo, token)
+	userHandler := http.NewUserHandler(userService, authService)
+
 	authHandler := http.NewAuthHandler(authService)
 
 	roleRepo := repository.NewRoleRepository(db)

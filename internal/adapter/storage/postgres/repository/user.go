@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -52,13 +53,14 @@ func (ur *UserRepository) CreateUser(ctx context.Context, user *domain.UserAggre
 	return user, nil
 
 }
+
 func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
 
 	query, args, err := sq.
 		Insert("profile").
-		Columns("id", "firstname", "middlename", "lastname", "email", "user_id", "created_at", "updated_at").
-		Values(user.Profile.ID, user.Profile.FirstName, user.Profile.MiddleName, user.Profile.LastName, user.Profile.Email, user.User.ID, user.Profile.CreatedAt, user.Profile.UpdatedAt).
-		Suffix("RETURNING id, firstname, middlename, lastname, email, user_id, created_at, updated_at").
+		Columns("id", "firstname", "middlename", "lastname", "phonenumber", "email", "user_id", "created_at", "updated_at").
+		Values(user.Profile.ID, user.Profile.FirstName, user.Profile.MiddleName, user.Profile.LastName, user.Profile.PhoneNumber, user.Profile.Email, user.User.ID, user.Profile.CreatedAt, user.Profile.UpdatedAt).
+		Suffix("RETURNING id, firstname, middlename, lastname, phonenumber, email, user_id, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -70,6 +72,7 @@ func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAg
 		&user.Profile.FirstName,
 		&user.Profile.MiddleName,
 		&user.Profile.LastName,
+		&user.Profile.PhoneNumber,
 		&user.Profile.Email,
 		&user.Profile.User_ID,
 		&user.Profile.CreatedAt,
@@ -161,6 +164,383 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (
 	}
 
 	return &profile, roletype, nil
+}
+
+func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	query, args, err := sq.Select(
+		"p.id").
+		From("profile AS P").
+		Where(sq.Eq{"P.user_id": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var profileId *uuid.UUID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return profileId, err
+}
+
+func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	query, args, err := sq.Select(
+		"ip.id").
+		From("instructor_profile AS ip").
+		Join("profile p ON p.id=ip.profile_id").
+		Join("users u ON u.id=p.user_id").
+		Where(sq.Eq{"u.id": id}).
+		Where("p.deleted_at IS NULL").
+		Where("ip.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var profileId *uuid.UUID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return profileId, err
+}
+
+func (r *UserRepository) CompleteBasicProfile(ctx context.Context, instructor *domain.InstructorBioAggregate, profileId *uuid.UUID) (*domain.InstructorBioAggregate, error) {
+	query, args, err := sq.
+		Update("profile").
+		Set("profile_pic", instructor.ProfilePhotoUrl).
+		Set("bio", instructor.Bio).
+		Set("country", instructor.Country).
+		Set("date_of_birth", instructor.DateOfBirth).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": profileId}).
+		Where("deleted_at IS NULL").
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profileId,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan returning profile id: %w", err)
+	}
+
+	return instructor, nil
+}
+
+func (r *UserRepository) CreateInstructorProfile(ctx context.Context, instructor *domain.InstructorBioAggregate, profileId *uuid.UUID) (*domain.InstructorBioAggregate, error) {
+
+	audienceLevelsJSON, err := json.Marshal(instructor.AudienceLevels)
+	if err != nil {
+		return nil, err
+	}
+
+	teachingMethodsJSON, err := json.Marshal(instructor.TeachingMethods)
+	if err != nil {
+		return nil, err
+	}
+
+	query, args, err := sq.
+		Insert("instructor_profile").
+		Columns("profile_id", "years_of_experience", "employment_status", "linkedin_url", "preferred_audience_level", "teaching_method").
+		Values(profileId, instructor.YearsOfExperience, instructor.EmploymentStatus, instructor.LinkedUrl, audienceLevelsJSON, teachingMethodsJSON).
+		Suffix("RETURNING id, years_of_experience, employment_status, linkedin_url, preferred_audience_level, teaching_method").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var audienceLevelsRaw, teachingMethodsRaw []byte
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&instructor.Id,
+		&instructor.YearsOfExperience,
+		&instructor.EmploymentStatus,
+		&instructor.LinkedUrl,
+		&audienceLevelsRaw,
+		&teachingMethodsRaw,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if err := json.Unmarshal(audienceLevelsRaw, &instructor.AudienceLevels); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(teachingMethodsRaw, &instructor.TeachingMethods); err != nil {
+		return nil, err
+	}
+
+	return instructor, nil
+}
+
+func (r *UserRepository) CheckIfLanguageExists(ctx context.Context, languageId uuid.UUID) bool {
+
+	query, _, err := sq.
+		Select("EXISTS(SELECT 1 FROM language  WHERE id = ? AND deleted_at IS NULL)").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false
+	}
+
+	var exists bool
+	err = r.DB.QueryRow(ctx, query, languageId).Scan(&exists)
+	if err != nil {
+		return false
+	}
+
+	if exists {
+		return true
+	}
+	return false
+}
+
+func (r *UserRepository) CheckIfCategoryExists(ctx context.Context, catetoryId uuid.UUID) bool {
+
+	query, _, err := sq.
+		Select("EXISTS(SELECT 1 FROM course_category  WHERE id = ? AND deleted_at IS NULL)").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false
+	}
+
+	var exists bool
+	err = r.DB.QueryRow(ctx, query, catetoryId).Scan(&exists)
+	if err != nil {
+		return false
+	}
+
+	if exists {
+		return true
+	}
+	return false
+}
+
+func (r *UserRepository) InsertInstructorLangauge(ctx context.Context, instructorProfileId uuid.UUID, languageId uuid.UUID) error {
+	query, args, err := sq.
+		Insert("instructor_languages").
+		Columns("instructor_profile_id", "language_id").
+		Values(instructorProfileId, languageId).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (r *UserRepository) InsertInstructorCourseCategory(ctx context.Context, instructorProfileId uuid.UUID, categoryId uuid.UUID) error {
+	query, args, err := sq.
+		Insert("instructor_course_categories").
+		Columns("instructor_profile_id", "course_category_id").
+		Values(instructorProfileId, categoryId).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (r *UserRepository) InsertInstructorCertification(ctx context.Context, certificate *domain.Certificate, profileId uuid.UUID) (*domain.Certificate, error) {
+
+	// In this case the profileId is not the id of profile table but id of instructor_profile table
+	query, args, err := sq.
+		Insert("certification").
+		Columns("subject_name", "certificate_name", "description", "issued_by", "from_year", "to_year", "pdf_url", "instructor_profile_id").
+		Values(certificate.Subject, certificate.CertificateName, certificate.Description, certificate.IssuedBy, certificate.FromYear, certificate.ToYear, certificate.CertificateFileUrl, profileId).
+		Suffix("RETURNING id, subject_name, certificate_name, description, issued_by, from_year, to_year, pdf_url, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&certificate.Id,
+		&certificate.Subject,
+		&certificate.CertificateName,
+		&certificate.Description,
+		&certificate.IssuedBy,
+		&certificate.FromYear,
+		&certificate.ToYear,
+		&certificate.CertificateFileUrl,
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return certificate, nil
+}
+
+func (r *UserRepository) InsertInstructorEducation(ctx context.Context, education *domain.Education, profileId uuid.UUID) (*domain.Education, error) {
+
+	// In this case the profileId is not the id of profile table but id of instructor_profile table
+	query, args, err := sq.
+		Insert("education").
+		Columns("university", "degree", "specialization", "from_year", "to_year", "pdf_url", "instructor_profile_id").
+		Values(education.University, education.Degree, education.Specialization, education.FromYear, education.ToYear, education.DegreeCertificateUrl, profileId).
+		Suffix("RETURNING id, university, degree, specialization, from_year, to_year, pdf_url, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&education.Id,
+		&education.University,
+		&education.Degree,
+		&education.Specialization,
+		&education.FromYear,
+		&education.ToYear,
+		&education.DegreeCertificateUrl,
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return education, nil
+}
+
+func (r *UserRepository) InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) (*domain.Pricing, error) {
+
+	// In this case the profileId is not the id of profile table but id of instructor_profile table
+	query, args, err := sq.
+		Insert("pricing").
+		Columns("hourly_base_rate", "trial_class_rate", "multi_session_discount", "instructor_profile_id").
+		Values(pricing.HourlyBaseRate, pricing.TrialClassRate, pricing.MultiSessionDiscount, profileId).
+		Suffix("RETURNING id, hourly_base_rate, trial_class_rate, multi_session_discount, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&pricing.Id,
+		&pricing.HourlyBaseRate,
+		&pricing.TrialClassRate,
+		&pricing.MultiSessionDiscount,
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return pricing, nil
+}
+
+func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error) {
+	query, args, err := sq.
+		Update("instructor_profile").
+		Set("introduction_video_url", video_url).
+		Where(sq.Eq{"profile_id": profileId}).
+		Where("deleted_at IS NULL").
+		Suffix("RETURNING introduction_video_url").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&video_url,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan inserted video url: %w", err)
+	}
+
+	return &video_url, nil
+}
+
+func (r *UserRepository) InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, profileId uuid.UUID) (*domain.InstructorAvailability, error) {
+	availabilityJSON, err := json.Marshal(availability.Availability)
+	if err != nil {
+		return nil, err
+	}
+
+	query, args, err := sq.
+		Insert("availability").
+		Columns("timezone", "availability_data", "instructor_profile_id").
+		Values(availability.Timezone, availabilityJSON, profileId).
+		Suffix("RETURNING id, timezone, availability_data, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var AvailabilityRaw []byte
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&availability.Id,
+		&availability.Timezone,
+		&AvailabilityRaw,
+		&profileId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if err := json.Unmarshal(AvailabilityRaw, &availability.Availability); err != nil {
+		return nil, err
+	}
+
+	return availability, nil
 }
 
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {

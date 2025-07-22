@@ -58,7 +58,7 @@ func ValidationErrorResponse(err error) map[string]string {
 				errors["type"] = "Type is required and must be 'video', 'pdf', or 'quiz'."
 
 			case "VideoUrl":
-				errors["video_url"] = "Content_url is required"
+				errors["video_url"] = "Video url is required."
 			case "PdfUrl":
 				errors["pdf_url"] = "PDF URL is required."
 
@@ -118,6 +118,40 @@ func ValidationErrorResponse(err error) map[string]string {
 				}
 			case "OldPassword":
 				errors["old_password"] = "Old password is required."
+			case "Bio":
+				if e.Tag() == "required" {
+					errors["bio"] = "Bio is required."
+				} else if e.Tag() == "min" {
+					errors["bio"] = "Bio must be at least 3 characters long"
+				}
+			case "Country":
+				errors["country"] = "Country is required"
+			case "DateOfBirth":
+				errors["date_of_birth"] = "Date of birth must be a valid past date."
+			case "YearsOfExperience":
+				errors["years_of_experience"] = "Years of experience is required."
+			case "EmploymentStatus":
+				errors["employment_status"] = "Employment status is required."
+			case "Subject":
+				errors["subject"] = "Subject is required."
+			case "CertificateName":
+				errors["certificate_name"] = "Certificate name is required."
+			case "IssuedBy":
+				errors["issued_by"] = "Issuing institution is required."
+			case "FromYear":
+				errors["from_year"] = "From year is required."
+			case "CertificateFileUrl":
+				errors["certificate_file_url"] = "Certificate file url is required."
+			case "HourlyBaseRate":
+				errors["hourly_base_rate"] = "Hourly base rate is required."
+			case "University":
+				errors["university"] = "University is required."
+			case "Degree":
+				errors["degree"] = "Degree is required."
+			case "Specialization":
+				errors["specialization"] = "Specialization is requried."
+			case "DegreeCertificateUrl":
+				errors["degree_certificate_url"] = "Degree certificate url is required."
 			}
 
 		}

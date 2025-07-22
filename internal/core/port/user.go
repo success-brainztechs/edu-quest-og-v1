@@ -10,11 +10,51 @@ import (
 //go:generate mockgen -source=user.go -destination=mock/user.go -package=mock
 
 type UserRepository interface {
+
 	//GetUserByUserName selects user by username
 	GetUserByUserName(ctx context.Context, email string) (*domain.User, error)
 
 	//GetUserById selects user by ID
 	GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, string, error)
+
+	//Get ProfileId by UserId
+	GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+
+	//Get InstructorProfileId
+	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+
+	//Complete Basic Profile
+	CompleteBasicProfile(ctx context.Context, instructor *domain.InstructorBioAggregate, profileId *uuid.UUID) (*domain.InstructorBioAggregate, error)
+
+	//Create Instructor Profile
+	CreateInstructorProfile(ctx context.Context, instructor *domain.InstructorBioAggregate, profileId *uuid.UUID) (*domain.InstructorBioAggregate, error)
+
+	//Check if language exists
+	CheckIfLanguageExists(ctx context.Context, languageId uuid.UUID) bool
+
+	//Check if category exists
+	CheckIfCategoryExists(ctx context.Context, catetoryId uuid.UUID) bool
+
+	//Insert instructor language
+	InsertInstructorLangauge(ctx context.Context, instructorProfileId uuid.UUID, languageId uuid.UUID) error
+
+	//Insert instructor category
+	InsertInstructorCourseCategory(ctx context.Context, instructorProfileId uuid.UUID, categoryId uuid.UUID) error
+
+	//Insert instructor certificates
+	InsertInstructorCertification(ctx context.Context, certificate *domain.Certificate, profileId uuid.UUID) (*domain.Certificate, error)
+
+	//Inserts instructor's education
+	InsertInstructorEducation(ctx context.Context, education *domain.Education, profileId uuid.UUID) (*domain.Education, error)
+
+	//Inserts instructor's pricing
+	InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) (*domain.Pricing, error)
+
+	//Inserts instructor's video_url
+	InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error)
+
+	//Inserts instructor's availability
+	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, profileId uuid.UUID) (*domain.InstructorAvailability, error)
 
 	//GetRoleIDByRoleType gets the RoleID according to the RoleType
 	GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error)
@@ -39,6 +79,25 @@ type UserService interface {
 	Register(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error)
 	//Gets the Profile of requested user
 	GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, string, error)
+
+	//Insert instructor bio
+	InsertInstructorBio(ctx context.Context, instructor *domain.InstructorBioAggregate, user_id uuid.UUID) (*domain.InstructorBioAggregate, error)
+
+	//Inserts instructor's certificaitons
+	InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID) ([]domain.Certificate, error)
+
+	//Inserts instructor's educations
+	InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID) ([]domain.Education, error)
+
+	//Inserts instructor's pricing
+	InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, user_id uuid.UUID) (*domain.Pricing, error)
+
+	//Inserts instructor's video_url
+	InsertInstructorVideoUrl(ctx context.Context, video_url string, user_id uuid.UUID) (*string, error)
+
+	//Inserts instructor availability data
+	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, user_id uuid.UUID) (*domain.InstructorAvailability, error)
+
 	//Updates the profile
 	UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error)
 
