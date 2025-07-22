@@ -33,8 +33,6 @@ func (cr *CourseRepository) CreateCourse(ctx context.Context, course *domain.Cou
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
-	fmt.Println(query)
-	fmt.Println(args...)
 	if err != nil {
 		return nil, err
 	}

@@ -1,9 +1,13 @@
 package http
 
 import (
+	"errors"
+	"net/http"
 	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 )
 
@@ -53,4 +57,261 @@ func getDetailsResponse(profile *domain.Profile, roletype string) profileRespons
 		Roletype:   roletype,
 		Id:         profile.User_ID,
 	}
+}
+
+type NewChapter struct {
+	ID uuid.UUID `json:"chapter_id"`
+}
+
+func newChapterResponse(chapter *domain.Chapters) NewChapter {
+	return NewChapter{
+		ID: chapter.ID,
+	}
+}
+
+type NewCourse struct {
+	ID uuid.UUID `json:"course_id"`
+}
+
+func newCourseResponse(course *domain.CourseAggegate) NewCourse {
+	return NewCourse{
+		ID: course.ID,
+	}
+}
+
+type UpdateCourse struct {
+	ID uuid.UUID `json:"course_id"`
+}
+
+func newUpdateCourseResponse(course *domain.Courses) UpdateCourse {
+	return UpdateCourse{
+		ID: course.ID,
+	}
+}
+
+type CourseSummaryResponse struct {
+	CourseID       uuid.UUID `json:"course_id"`
+	Title          string    `json:"title"`
+	InstructorName string    `json:"instructor_name"`
+	Price          float64   `json:"price"`
+	Rating         int       `json:"rating"`
+	Image          string    `json:"image"`
+	Category       string    `json:"category"`
+}
+
+func newCourseSummaryResponse(c *domain.CourseList) CourseSummaryResponse {
+	return CourseSummaryResponse{
+		CourseID:       c.ID,
+		Title:          c.CourseTitle,
+		InstructorName: c.Profile,
+		Price:          c.Price,
+		Rating:         c.Rating,
+		Image:          c.CoverImage,
+		Category:       c.Category,
+	}
+}
+
+type PaginatedData[T any] struct {
+	Items      []T    `json:"items"`
+	Page       uint64 `json:"page"`
+	Size       uint64 `json:"size"`
+	TotalCount int    `json:"total_count"`
+}
+
+func NewPaginatedData[T any](items []T, page, size uint64, totalCount int) PaginatedData[T] {
+	return PaginatedData[T]{
+		Items:      items,
+		Page:       page,
+		Size:       size,
+		TotalCount: totalCount,
+	}
+}
+
+type UpdateChapter struct {
+	ID uuid.UUID `json:"chapter_id"`
+}
+
+func updateChapterResponse(chapter *domain.Chapters) UpdateChapter {
+	return UpdateChapter{
+		ID: chapter.ID,
+	}
+}
+
+type CourseCountResponse struct {
+	EnrolledCourse  int `json:"enrolled_course"`
+	ActiveCourse    int `json:"active_course"`
+	CompletedCourse int `json:"completed_course"`
+}
+
+func courseCountResponse(count *domain.CourseCount) CourseCountResponse {
+	return CourseCountResponse{
+		EnrolledCourse:  count.EnrolledCourse,
+		ActiveCourse:    count.ActiveCourse,
+		CompletedCourse: count.CompletedCourse,
+	}
+}
+
+func createQuestionResponseFromDomain(q *domain.QuestionAggregate) CreateQuestionResponse {
+	var anses []AnswerResponse
+
+	for _, a := range q.Answers {
+		anses = append(anses, AnswerResponse{
+			AnsId:     a.Id,
+			Answer:    a.Answer,
+			IsCorrect: a.IsCorrect,
+		})
+	}
+
+	return CreateQuestionResponse{
+		QuestionID: q.Id,
+		Answers:    anses,
+		Message:    "Question Created Successfully",
+	}
+}
+
+type CreateQuizLessonResponse struct {
+	LessonID uuid.UUID  `json:"lesson_id"`
+	QuizID   *uuid.UUID `json:"quiz_id"`
+}
+
+func createQuizLessonResponse(lesson *domain.LessonAggregate) CreateQuizLessonResponse {
+	return CreateQuizLessonResponse{
+		LessonID: lesson.ID,
+		QuizID:   lesson.QuizID,
+	}
+}
+
+type CreateLessonResponse struct {
+	LessonID uuid.UUID `json:"lesson_id"`
+}
+
+func createLessonResponse(lesson *domain.LessonAggregate) CreateLessonResponse {
+	return CreateLessonResponse{
+		LessonID: lesson.ID,
+	}
+}
+
+type UpdateLessonResponse struct {
+	LessonID uuid.UUID `json:"lesson_id"`
+	Message  string    `json:"message"`
+}
+
+func updateLessonResponse(lesson *domain.LessonAggregate) UpdateLessonResponse {
+	return UpdateLessonResponse{
+		LessonID: lesson.ID,
+		Message:  "Update Successfully",
+	}
+}
+
+func validationError(ctx *gin.Context, err error) {
+	errMsg := parseError(err)
+	errRsp := newErrorResponse(errMsg)
+	ctx.JSON(http.StatusBadRequest, errRsp)
+}
+
+// parseError parses error messages from the error object and returns a slice of error messages
+func parseError(err error) []string {
+	var errMsg []string
+
+	if errors.As(err, &validator.ValidationErrors{}) {
+		for _, err := range err.(validator.ValidationErrors) {
+			errMsg = append(errMsg, err.Error())
+		}
+	} else {
+		errMsg = append(errMsg, err.Error())
+	}
+
+	return errMsg
+}
+
+// errorResponse represents an error response body format
+type errorResponse struct {
+	Success  bool     `json:"success" example:"false"`
+	Messages []string `json:"messages" example:"Error message 1, Error message 2"`
+}
+
+// newErrorResponse is a helper function to create an error response body
+func newErrorResponse(errMsg []string) errorResponse {
+	return errorResponse{
+		Success:  false,
+		Messages: errMsg,
+	}
+}
+
+// handleAbort sends an error response and aborts the request with the specified status code and error message
+func HandleAbort(ctx *gin.Context, err error) {
+	statusCode, ok := errorStatusMap[err]
+	if !ok {
+		statusCode = http.StatusInternalServerError
+	}
+
+	errMsg := parseError(err)
+	errRsp := newErrorResponse(errMsg)
+	ctx.AbortWithStatusJSON(statusCode, errRsp)
+}
+
+var errorStatusMap = map[error]int{
+
+	domain.ErrInternal:                   http.StatusInternalServerError,
+	domain.ErrDataNotFound:               http.StatusNotFound,
+	domain.ErrConflictingData:            http.StatusConflict,
+	domain.ErrInvalidCredentials:         http.StatusUnauthorized,
+	domain.ErrUnauthorized:               http.StatusUnauthorized,
+	domain.ErrEmptyAuthorizationHeader:   http.StatusUnauthorized,
+	domain.ErrInvalidAuthorizationHeader: http.StatusUnauthorized,
+	domain.ErrInvalidAuthorizationType:   http.StatusUnauthorized,
+	domain.ErrInvalidToken:               http.StatusUnauthorized,
+	domain.ErrExpiredToken:               http.StatusUnauthorized,
+	domain.ErrForbidden:                  http.StatusForbidden,
+	domain.ErrNoUpdatedData:              http.StatusBadRequest,
+	domain.ErrInsufficientStock:          http.StatusBadRequest,
+	domain.ErrInsufficientPayment:        http.StatusBadRequest,
+	domain.ErrExisitingEmail:             http.StatusConflict,
+	domain.ErrSameLesson:                 http.StatusBadRequest,
+}
+
+func handleError(ctx *gin.Context, err error) {
+	statusCode, ok := errorStatusMap[err]
+	if !ok {
+		statusCode = http.StatusInternalServerError
+	}
+
+	errMsg := parseError(err)
+	errRsp := newErrorResponse(errMsg)
+	ctx.JSON(statusCode, errRsp)
+}
+
+// response represents a response body format
+type response struct {
+	Success     bool   `json:"success" example:"true"`
+	Message     string `json:"message" example:"Success"`
+	Data        any    `json:"data,omitempty"`
+	AccessToken any    `json:"access_token,omitempty"`
+	Role        string `json:"role,omitempty"`
+}
+
+// newResponse is a helper function to create a response body
+func newResponse(success bool, message string, data any) response {
+	return response{
+		Success: success,
+		Message: message,
+		Data:    data,
+	}
+}
+func handleSuccess(ctx *gin.Context, data any) {
+	rsp := newResponse(true, "Success", data)
+	ctx.JSON(http.StatusOK, rsp)
+}
+func newLoginResponse(success bool, message string, accessToken any) response {
+	return response{
+		Success:     success,
+		Message:     message,
+		AccessToken: accessToken,
+	}
+}
+
+// loginSuccess sends a success response with the specified access token
+func loginSuccess(ctx *gin.Context, accessToken any) {
+	rsp := newLoginResponse(true, "Successfully logged in", accessToken)
+	ctx.JSON(http.StatusOK, rsp)
 }

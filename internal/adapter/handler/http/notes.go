@@ -28,19 +28,18 @@ func (h *NotesHandler) CreateNotes(ctx *gin.Context) {
 	var req InsertNotesRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 	tokenPayload, ok := payload.(*domain.TokenPayload)
 
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -48,10 +47,7 @@ func (h *NotesHandler) CreateNotes(ctx *gin.Context) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		// Handle invalid UUID
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 	notes := domain.UserLessonNotes{
@@ -61,9 +57,7 @@ func (h *NotesHandler) CreateNotes(ctx *gin.Context) {
 	}
 	err = h.svc.InsertNotes(ctx, &notes)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{
-			"error": err.Error(),
-		})
+		handleError(ctx, err)
 		return
 	}
 	ctx.JSON(201, gin.H{
@@ -75,13 +69,13 @@ func (h *NotesHandler) GetNotes(ctx *gin.Context) {
 
 	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 	tokenPayload, ok := payload.(*domain.TokenPayload)
 
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -89,27 +83,16 @@ func (h *NotesHandler) GetNotes(ctx *gin.Context) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		// Handle invalid UUID
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
+
 	}
 
 	notes, err := h.svc.GetNotesByLessonIDAndUserID(ctx, tokenPayload.UserId, parsedID)
 
 	if err != nil {
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(404, gin.H{
-				"error": err.Error(),
-			})
-			return
-
-		}
-
-		ctx.JSON(http.StatusInternalServerError, gin.H{
-			"error": err.Error(),
-		})
+		handleError(ctx, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{
@@ -129,13 +112,13 @@ func (h *NotesHandler) UpdateNotes(ctx *gin.Context) {
 	}
 	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 	tokenPayload, ok := payload.(*domain.TokenPayload)
 
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -144,9 +127,7 @@ func (h *NotesHandler) UpdateNotes(ctx *gin.Context) {
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
 		// Handle invalid UUID
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 	notes := domain.UserLessonNotes{
@@ -156,9 +137,7 @@ func (h *NotesHandler) UpdateNotes(ctx *gin.Context) {
 	}
 	err = h.svc.UpdateNotes(ctx, &notes)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{
-			"error": err.Error(),
-		})
+		validationError(ctx, err)
 		return
 	}
 	ctx.JSON(200, gin.H{

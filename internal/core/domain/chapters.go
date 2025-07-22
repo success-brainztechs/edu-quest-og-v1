@@ -7,21 +7,21 @@ import (
 )
 
 type Chapters struct {
-	ID          uuid.UUID
-	CourseID    uuid.UUID
-	Title       string
-	Description string
-	Order       int
-	Status      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   time.Time
-	Lessons     []Lessons
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Order       int       `json:"order"`
+	Status      string    `json:"status"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	DeletedAt   time.Time `json:"deleted_at"`
+	Lessons     []Lessons `json:"lessons"`
 }
 
 type ChapterAggregate struct {
 	Chapters
-	Lessons []LessonAggregate
+	Lessons []LessonAggregate `json:"lessons"`
 }
 
 func NewChapter(

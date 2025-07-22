@@ -7,22 +7,22 @@ import (
 )
 
 type Question struct {
-	Id          uuid.UUID
-	Title       string
-	Type        string
-	Explanation string
-	QuizId      uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   time.Time
+	Id          uuid.UUID `json:"id"`
+	Title       string    `json:"title"`
+	Type        string    `json:"type"`
+	Explanation string    `json:"explanation"`
+	QuizId      uuid.UUID `json:"quiz_id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	DeletedAt   time.Time `json:"deleted_at"`
 }
 
 type QuestionAggregate struct {
 	Question
-	Answers []Answer
+	Answers []Answer `json:"answers"`
 }
 
 type QuestionAnswerIds struct {
-	QuestionId uuid.UUID
-	AnswerIds  []uuid.UUID
+	QuestionId uuid.UUID   `json:"question_id"`
+	AnswerIds  []uuid.UUID `json:"answer_ids"`
 }

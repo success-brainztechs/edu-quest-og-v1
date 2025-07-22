@@ -27,7 +27,7 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 		return nil, err
 	}
 	if exists {
-		return nil, domain.ErrConflictingData
+		return nil, domain.ErrCourseExists
 	}
 
 	c.Courses.ID = uuid.New()

@@ -2,8 +2,6 @@
 package http
 
 import (
-	"fmt"
-	"net/http"
 	"strings"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -39,21 +37,22 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
+
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			handleError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+		handleError(ctx, err)
 	}
 
 	user := domain.User{
 		UserName: strings.ToLower(req.Email),
 		Password: req.Password,
 	}
+
 	userAggregate := domain.UserAggregate{
 		User:     user,
 		RoleType: req.RoleType,
@@ -68,13 +67,9 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	// Call the service layer
 	_, err := h.svc.Register(ctx, &userAggregate)
-	if err != nil {
-		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusConflict, gin.H{"error": "Email already in use. Please use a different email."})
-			return
 
-		}
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if err != nil {
+		handleError(ctx, err)
 		return
 	}
 
@@ -96,7 +91,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	rsp := newUserResponse(&userAggregate)
 
 	// Respond with the result
-	ctx.JSON(201, rsp)
+	handleSuccess(ctx, rsp)
 }
 
 func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
@@ -382,25 +377,25 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
-	profile, role_type, err := h.svc.GetProfile(ctx.Request.Context(), userPayload)
+	profile, role_type, err := h.svc.GetProfile(ctx, userPayload)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
 	rsp := getDetailsResponse(profile, role_type)
 
-	ctx.JSON(http.StatusOK, rsp)
+	handleSuccess(ctx, rsp)
 }
 
 type updateUserRequest struct {
@@ -421,28 +416,28 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	whitespace := strings.Contains(req.FirstName, " ") || strings.Contains(req.LastName, " ") || strings.Contains(req.MiddleName, " ")
 	if whitespace {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "name and password cannot contain space"})
+		validationError(ctx, domain.ErrPasswordFormat)
 		return
 	}
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -457,13 +452,13 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 
 	p2, e2 := h.svc.UpdateProfile(ctx, &p1)
 	if e2 != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("error in updating: %v", e2)})
+		handleError(ctx, err)
 		return
 	}
 
 	rsp := getDetailsResponse(p2, "")
 
-	ctx.JSON(http.StatusOK, rsp)
+	handleSuccess(ctx, rsp)
 
 }
 
@@ -479,49 +474,38 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+		validationError(ctx, err)
 		return
 	}
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 	userID, err := uuid.Parse(userPayload.UserId.String())
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		handleError(ctx, domain.ErrDataNotFound)
 		return
 	}
 
 	err = h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userID)
 	if err != nil {
-
-		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Old password cannot be new password"})
-			return
-		}
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "old password is incorrect"})
-			return
-		}
-
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 
 	}
-
-	ctx.JSON(http.StatusOK, gin.H{"message": "Password changed successfully "})
+	handleSuccess(ctx, nil)
 
 }

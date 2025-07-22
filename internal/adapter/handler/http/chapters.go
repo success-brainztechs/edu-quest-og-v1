@@ -1,8 +1,6 @@
 package http
 
 import (
-	"net/http"
-
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -31,11 +29,10 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": errors})
+		validationError(ctx, err)
 		return
 	}
 
@@ -44,9 +41,7 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
 		// Handle invalid UUID
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		handleError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -59,17 +54,12 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 
 	newChapter, err := h.svc.CreateChapter(ctx, chapter)
 	if err != nil {
-		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusConflict, gin.H{"error": "Chapter already exists. Please change the title of the chapter."})
-			return
-		}
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	ctx.JSON(200, gin.H{
-		"chapter_id": newChapter.ID,
-		"message":    "Chapter Created Successfully",
-	})
+	rsp := newChapterResponse(newChapter)
+
+	handleSuccess(ctx, rsp)
 
 }
 
@@ -82,15 +72,14 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	var req UpdateChapterRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 	cid := ctx.Param("chapter_id")
 	parsedID, err := uuid.Parse(cid)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, err)
 		return
 	}
 
@@ -102,13 +91,13 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 
 	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 	tokenPayload, ok := payload.(*domain.TokenPayload)
 
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -117,14 +106,12 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, userID)
 
 	if err != nil {
-		ctx.JSON(500, gin.H{"error this": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	ctx.JSON(200, gin.H{
-		"chapter_id": updatedChapter.ID,
-		"message":    "Update Successfully",
-	})
+	rsp := updateChapterResponse(updatedChapter)
 
+	handleSuccess(ctx, rsp)
 }
 
 func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
@@ -132,7 +119,7 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 	lid := ctx.Param("chapter_id")
 	parsedChapterID, err := uuid.Parse(lid)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, err)
 		return
 	}
 
@@ -142,7 +129,7 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 	err = h.svc.DeleteChapter(ctx, chapter)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -158,19 +145,16 @@ func (h *ChapterHandler) ReorderChapter(ctx *gin.Context) {
 	var req UpdateChapterOrder
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	err := h.svc.UpdateChapterOrder(ctx, req.ChapterIDs)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
-
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message": "chapter Reordered",
-	})
+	handleSuccess(ctx, nil)
 
 }

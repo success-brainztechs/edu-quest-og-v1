@@ -7,57 +7,56 @@ import (
 )
 
 type Courses struct {
-	ID                uuid.UUID
-	CourseTitle       string
-	Category          uuid.UUID
-	CourseLevel       string
-	CourseDescription string
-	CoverImage        string
-	CreatedBy         uuid.UUID
-	Status            string
-	Price             float64
-	RatingID          uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	DeletedAt         time.Time
+	ID                uuid.UUID `json:"id"`
+	CourseTitle       string    `json:"course_title"`
+	Category          uuid.UUID `json:"category"`
+	CourseLevel       string    `json:"course_level"`
+	CourseDescription string    `json:"course_description"`
+	CoverImage        string    `json:"cover_image"`
+	CreatedBy         uuid.UUID `json:"created_by"`
+	Status            string    `json:"status"`
+	Price             float64   `json:"price"`
+	RatingID          uuid.UUID `json:"rating_id"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	DeletedAt         time.Time `json:"deleted_at"`
 }
 
 type CourseListAggregate struct {
 	Courses
-	Count int
+	Count int `json:"count"`
 }
 
 type CourseAggegate struct {
 	Courses
-	CourseCategory *CourseCategory
+	CourseCategory *CourseCategory `json:"course_category"`
 }
 
 type CourseDetails struct {
 	CourseAggegate
-	Chapters []ChapterAggregate
+	Chapters []ChapterAggregate `json:"chapters"`
 }
-
 type CourseDetailsForStudent struct {
 	CourseAggegate
-	Chapters              []ChapterAggregate
-	User                  *User
-	Profile               *Profile
-	ChapterCount          int
-	Last_viewed_lesson_id uuid.UUID
+	Chapters              []ChapterAggregate `json:"chapters"`
+	User                  *User              `json:"user"`
+	Profile               *Profile           `json:"profile"`
+	ChapterCount          int                `json:"chapter_count"`
+	Last_viewed_lesson_id uuid.UUID          `json:"last_viewed_lesson_id"`
 }
 
 type CourseList struct {
 	Courses
-	Profile     string
-	Rating      int
-	Category    string
-	Total_count int
+	Profile     string `json:"profile"`
+	Rating      int    `json:"rating"`
+	Category    string `json:"category"`
+	Total_count int    `json:"total_count"`
 }
 type CourseListForEnrolledStudent struct {
 	Courses
-	Profile         string
-	Rating          int
-	Category        string
-	Total_count     int
-	ProgressPercent float32
+	Profile         string  `json:"profile"`
+	Rating          int     `json:"rating"`
+	Category        string  `json:"category"`
+	Total_count     int     `json:"total_count"`
+	ProgressPercent float32 `json:"progress_percent"`
 }

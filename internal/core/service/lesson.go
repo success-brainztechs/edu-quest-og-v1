@@ -47,7 +47,7 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		return nil, err
 	}
 	if exists {
-		return nil, domain.ErrConflictingData
+		return nil, domain.ErrSameLesson
 	}
 	lesson, err := ls.Repo.CreateLesson(ctx, lss)
 	if err != nil {

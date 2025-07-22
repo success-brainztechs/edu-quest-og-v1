@@ -1,8 +1,6 @@
 package http
 
 import (
-	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -37,16 +35,14 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
-		return
 
 	}
 	token := authorizationPayloadKey
 	payload := getAuthPayload(ctx, token)
-	fmt.Println("this is the payload", payload)
+
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
@@ -65,22 +61,11 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 
 	c, err := h.svc.RegisterCourse(ctx, &courseAggregate)
 	if err != nil {
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid category. Please select a valid category"})
-			return
-		}
-		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusConflict, gin.H{"error": "Course already exists. Please change the title of the course."})
-			return
-		}
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-
-	ctx.JSON(200, gin.H{
-		"course_id": c.Courses.ID,
-		"message":   "Course Created Successfully",
-	})
+	res := newCourseResponse(c)
+	handleSuccess(ctx, res)
 
 }
 
@@ -88,13 +73,13 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -104,7 +89,7 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 
 	c, err := h.svc.GetCourse(ctx, course)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -119,7 +104,7 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 		})
 	}
 
-	ctx.JSON(200, response)
+	handleSuccess(ctx, response)
 }
 
 type UpdateCourseRequest struct {
@@ -135,8 +120,8 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 	var req UpdateCourseRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+		validationError(ctx, err)
+		return
 
 	}
 	id := ctx.Param("id")
@@ -144,9 +129,7 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
 		// Handle invalid UUID
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -160,14 +143,10 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 
 	courseUpdated, err := h.svc.UpdateCourse(ctx, &Course, req.Category)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+		handleError(ctx, err)
 	}
-
-	ctx.JSON(200, gin.H{
-		"course_id": courseUpdated.ID,
-		"message":   "Course updated Successfully",
-	})
+	res := newUpdateCourseResponse(courseUpdated)
+	handleSuccess(ctx, res)
 
 }
 
@@ -231,26 +210,26 @@ type answerResponse struct {
 func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	id := ctx.Param("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		handleError(ctx, err)
 		return
 	}
 
 	courseDetail, err := h.svc.GetDetailCourse(ctx, userPayload.UserId, parsedID)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -339,7 +318,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 		response.Chapters = append(response.Chapters, chapterResp)
 	}
 
-	ctx.JSON(http.StatusOK, response)
+	handleSuccess(ctx, response)
 }
 
 type UpdateCourseStatus struct {
@@ -352,8 +331,8 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 	var req UpdateCourseStatus
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": err.Error()})
+		validationError(ctx, err)
+		return
 
 	}
 
@@ -362,9 +341,7 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 	parsedID, err := uuid.Parse(id)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -372,7 +349,7 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 
 		err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			handleError(ctx, err)
 			return
 		}
 	}
@@ -382,24 +359,18 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 		parsePrice, err := strconv.ParseFloat(req.Price, 64)
 
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{
-				"error": err.Error(),
-			})
+			validationError(ctx, err)
+			return
 		}
 
 		err = h.svc.UpdateCoursePrice(ctx, parsePrice, parsedID)
 		if err != nil {
-
-			ctx.JSON(http.StatusBadRequest, gin.H{
-				"error": err.Error(),
-			})
-
+			handleError(ctx, err)
+			return
 		}
 
 	}
-	ctx.JSON(http.StatusOK, gin.H{
-		"status": "status changed",
-	})
+	handleSuccess(ctx, nil)
 }
 
 func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
@@ -408,20 +379,16 @@ func (h *CourseHandler) DeleteCourse(ctx *gin.Context) {
 
 	parseId, err := uuid.Parse(cid)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, err)
 		return
 	}
 	err = h.svc.DeleteCourse(ctx, parseId)
 	if err != nil {
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		}
-
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(200, gin.H{"DeletedCourse": parseId})
+	handleSuccess(ctx, nil)
 
 }
 
@@ -431,27 +398,18 @@ func (h *CourseHandler) GetSingleDetailOfCourse(ctx *gin.Context) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	c, err := h.svc.GetOneCourse(ctx, parsedID)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	ctx.JSON(200, gin.H{
-		"course_id":       c.ID,
-		"title":           c.CourseTitle,
-		"instructor_name": c.Profile,
-		"price":           c.Price,
-		"rating":          c.Rating,
-		"image":           c.CoverImage,
-		"category":        c.Category,
-	})
+	res := newCourseSummaryResponse(c)
+	handleSuccess(ctx, res)
 
 }
 
@@ -470,29 +428,24 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	courses, total_count, err := h.svc.GetAllCourse(ctx, category, userID, parsedpage, parsedsize, searchstring)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	response := make([]gin.H, 0)
-	for _, c := range courses {
-		response = append(response, gin.H{
 
-			"course_id":       c.ID,
-			"title":           c.CourseTitle,
-			"instructor_name": c.Profile,
-			"price":           c.Price,
-			"rating":          c.Rating,
-			"image":           c.CoverImage,
-			"category":        c.Category,
+	var items []CourseSummaryResponse
+	for _, c := range courses {
+		items = append(items, CourseSummaryResponse{
+			CourseID:       c.ID,
+			Title:          c.CourseTitle,
+			InstructorName: c.Profile,
+			Price:          c.Price,
+			Rating:         c.Rating,
+			Image:          c.CoverImage,
+			Category:       c.Category,
 		})
 	}
-
-	ctx.JSON(200, gin.H{
-		"data":        response,
-		"size":        size,
-		"page":        page_no,
-		"total_count": total_count,
-	})
+	paged := NewPaginatedData(items, parsedsize, parsedsize, total_count)
+	handleSuccess(ctx, paged)
 
 }
 
@@ -500,7 +453,7 @@ func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
 
 	category_name, err := h.svc.GetCategoryName(ctx)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	response := make([]gin.H, 0)
@@ -511,18 +464,17 @@ func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
 			"count":      c.Count,
 		})
 	}
-
-	ctx.JSON(200, response)
-
+	handleSuccess(ctx, response)
 }
 
 func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
 
 	instructor, err := h.svc.GetInstructorNameOfPublishedCourse(ctx)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
+
 	response := make([]gin.H, 0)
 	for _, c := range instructor {
 		response = append(response, gin.H{
@@ -532,8 +484,7 @@ func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
 		})
 	}
 
-	ctx.JSON(200, response)
-
+	handleSuccess(ctx, response)
 }
 
 type CourseDetailsForStudent struct {
@@ -593,15 +544,13 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	courseDetail, err := h.svc.GetCourseDetailsForStudent(ctx, parsedID)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	// Build response
@@ -674,7 +623,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 		response.Chapters = append(response.Chapters, chapterResp)
 	}
 
-	ctx.JSON(http.StatusOK, response)
+	handleSuccess(ctx, err)
 }
 
 type CourseDetailsForEnrolledStudent struct {
@@ -723,31 +672,28 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 	id := ctx.Param("course_id")
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "Invalid UUID format",
-		})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	courseDetail, err := h.svc.GetCourseDetailsForEnrolledStudent(ctx, parsedID, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	// Build response
 	response := CourseDetailsForEnrolledStudent{
 		Last_viewed_lesson_id: func() *string {
 			if courseDetail.Last_viewed_lesson_id == uuid.Nil {
@@ -844,5 +790,5 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 		response.Chapters = append(response.Chapters, chapterResp)
 	}
 
-	ctx.JSON(http.StatusOK, response)
+	handleSuccess(ctx, response)
 }

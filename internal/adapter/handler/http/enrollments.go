@@ -1,7 +1,6 @@
 package http
 
 import (
-	"net/http"
 	"strconv"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -25,20 +24,20 @@ type EnrollStudentRequest struct {
 func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	var req EnrollStudentRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error 123": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -55,8 +54,7 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	estudent, CourseTrack, err := h.svc.Enroll(ctx, &enrollStudent, &courseTracking)
 
 	if err != nil {
-
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -75,23 +73,21 @@ type CheckRequest struct {
 func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 	var req CheckRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
-
-	// Bind and validate the request
 
 	enrollStudent := domain.Enrollments{
 		CourseID: req.CourseId,
@@ -100,17 +96,12 @@ func (h *EnrollmentHandler) CheckStudentForEnrollment(ctx *gin.Context) {
 	err := h.svc.IsStudentEnrolled(ctx, userPayload.UserId, enrollStudent.CourseID)
 
 	if err != nil {
-
-		ctx.JSON(http.StatusUnauthorized, gin.H{"Error": err.Error()})
-
+		handleError(ctx, err)
 		return
 
 	}
 
-	ctx.JSON(200, gin.H{
-
-		"Message": " Student is enrolled",
-	})
+	handleSuccess(ctx, nil)
 
 }
 
@@ -129,18 +120,18 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	if active == "true" && completed == "true" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Cannot filter by both active and completed courses."})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -153,7 +144,7 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 	courses, total_count, err := h.svc.GetAllCourseListforEnrolledStudent(ctx, userPayload.UserId, parsedpage, parsedsize, filter)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	response := make([]gin.H, 0)
@@ -171,12 +162,7 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 		})
 	}
 
-	ctx.JSON(200, gin.H{
-		"data":        response,
-		"size":        size,
-		"page":        page_no,
-		"total_count": total_count,
-	})
+	NewPaginatedData(response, parsedpage, parsedsize, total_count)
 
 }
 
@@ -184,28 +170,23 @@ func (h *EnrollmentHandler) GetCourseCountOfEnrolledStudent(ctx *gin.Context) {
 	payload, exists := ctx.Get(authorizationPayloadKey)
 
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error this": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	count, err := h.svc.GetCountOfEnrolledActiveCompletedCourse(ctx, userPayload.UserId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-
-	ctx.JSON(200, gin.H{
-
-		"enrolled_course":  count.EnrolledCourse,
-		"active_course":    count.ActiveCourse,
-		"completed_course": count.CompletedCourse,
-	})
+	response := courseCountResponse(count)
+	handleSuccess(ctx, response)
 
 }

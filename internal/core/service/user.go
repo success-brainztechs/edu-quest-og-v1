@@ -222,7 +222,7 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 		return err
 	}
 	if oldpass == newPass {
-		return domain.ErrConflictingData
+		return domain.ErrSamePassword
 
 	}
 
@@ -255,7 +255,7 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 	existingProfile, _, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
-			return nil, err
+			return nil, domain.ErrDataNotFound
 		}
 		return nil, err
 	}

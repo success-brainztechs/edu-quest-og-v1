@@ -4,27 +4,13 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-// func parseError(err error) []string {
-// 	var errMsgs []string
-
-// 	if errors.As(err, &validator.ValidationErrors{}) {
-// 		for _, err := range err.(validator.ValidationErrors) {
-// 			errMsgs = append(errMsgs, err.Error())
-// 		}
-// 	} else {
-// 		errMsgs = append(errMsgs, err.Error())
-// 	}
-
-// 	return errMsgs
-// }
-
 // ValidationErrorResponse converts validation errors to a structured JSON response
 func ValidationErrorResponse(err error) map[string]string {
 	errors := make(map[string]string)
 
 	if validationErrors, ok := err.(validator.ValidationErrors); ok {
 		for _, e := range validationErrors {
-			// Generate user-friendly error messages
+
 			switch e.Field() {
 
 			case "Title":

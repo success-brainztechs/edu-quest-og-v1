@@ -42,7 +42,7 @@ func (h *RoleHandler) CreateRole(ctx *gin.Context) { //function or method Role c
 	var req GetRoleRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil { //if error comes while we bind json a error is thrown as a bad request
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
@@ -53,7 +53,7 @@ func (h *RoleHandler) CreateRole(ctx *gin.Context) { //function or method Role c
 	// we have called a service function create tole which returns a uuid.Uuid or a erroe and it is handled in a certain way
 	_, err := h.Service.CreateRole(ctx.Request.Context(), &role)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 

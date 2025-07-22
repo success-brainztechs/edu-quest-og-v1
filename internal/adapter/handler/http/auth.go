@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +34,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -43,15 +42,8 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 
 	token, err := ah.Service.Login(ctx, email, req.Password)
 	if err != nil {
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email or password"})
-			return
-		}
-		ctx.JSON(500, gin.H{"error:": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-
-	ctx.JSON(http.StatusOK, gin.H{ //if everything is ok we respond this for the request
-		"token": token,
-	})
+	loginSuccess(ctx, token)
 }

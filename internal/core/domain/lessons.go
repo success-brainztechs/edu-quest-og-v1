@@ -7,31 +7,31 @@ import (
 )
 
 type Lessons struct {
-	ID          uuid.UUID
-	ChapterID   uuid.UUID
-	LessonType  string
-	Order       int
-	IsCompleted bool
-	Notes       string
-	Preview     bool
-	VideoID     *uuid.UUID
-	PdfID       *uuid.UUID
-	QuizID      *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   time.Time
+	ID          uuid.UUID  `json:"id"`
+	ChapterID   uuid.UUID  `json:"chapter_id"`
+	LessonType  string     `json:"lesson_type"`
+	Order       int        `json:"order"`
+	IsCompleted bool       `json:"is_completed"`
+	Notes       string     `json:"notes"`
+	Preview     bool       `json:"preview"`
+	VideoID     *uuid.UUID `json:"video_id"`
+	PdfID       *uuid.UUID `json:"pdf_id"`
+	QuizID      *uuid.UUID `json:"quiz_id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   time.Time  `json:"deleted_at"`
 }
 
 type LessonAggregate struct {
 	Lessons
-	Video *Video
-	Pdf   *Pdf
-	Quiz  *QuizAggregate
+	Video *Video         `json:"video"`
+	Pdf   *Pdf           `json:"pdf"`
+	Quiz  *QuizAggregate `json:"quiz"`
 }
 
 type LessonAggregates struct {
 	Lessons
-	Video  *Video
-	Pdf    *Pdf
-	Quizes []QuizAggregate
+	Video  *Video          `json:"video"`
+	Pdf    *Pdf            `json:"pdf"`
+	Quizes []QuizAggregate `json:"quizes"`
 }

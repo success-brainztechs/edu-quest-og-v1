@@ -47,7 +47,7 @@ func authMiddleware(token port.TokenService) gin.HandlerFunc {
 
 		if isEmpty {
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "Token is empty",
+				"message": "Unauthorized",
 			})
 			return
 

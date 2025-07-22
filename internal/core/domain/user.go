@@ -7,26 +7,26 @@ import (
 )
 
 type User struct {
-	ID        uuid.UUID
-	UserName  string
-	Password  string
-	RoleId    uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt time.Time
-	Role      *Role
+	ID        uuid.UUID `json:"id"`
+	UserName  string    `json:"user_name"`
+	Password  string    `json:"password"`
+	RoleId    uuid.UUID `json:"role_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	DeletedAt time.Time `json:"deleted_at"`
+	Role      *Role     `json:"role"`
 }
 
 type UserAggregate struct {
-	User     User
-	RoleType string
-	Profile  *Profile
-	Token    string
+	User     User     `json:"user"`
+	RoleType string   `json:"role_type"`
+	Profile  *Profile `json:"profile"`
+	Token    string   `json:"profile"`
 }
 type InstructorList struct {
-	Count          int
-	UserID         uuid.UUID
-	InstructorName string
+	Count          int       `json:"count"`
+	UserID         uuid.UUID `json:"user_id"`
+	InstructorName string    `json:"instructor_name"`
 }
 
 type InstructorBioAggregate struct {

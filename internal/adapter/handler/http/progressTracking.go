@@ -19,23 +19,22 @@ func NewProgressTrackinghandler(service port.ProgressTrackingService) *ProgressT
 
 func (h *ProgressTrackingHandler) GetCourseProgressPercent(ctx *gin.Context) {
 
-	payload, exists := ctx.Get(authorizationPayloadKey)
+	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
-
 	userPayload, ok := payload.(*domain.TokenPayload)
+
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
-
 	course_id := ctx.Param("course_id")
 
 	parseId, err := uuid.Parse(course_id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -46,7 +45,7 @@ func (h *ProgressTrackingHandler) GetCourseProgressPercent(ctx *gin.Context) {
 	percent, err := h.svc.GetProgressPercentage(ctx, &p1)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error thisss": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	ctx.JSON(200, gin.H{
@@ -64,33 +63,31 @@ func (h *ProgressTrackingHandler) UpdateLastAccessedTimeStamp(ctx *gin.Context) 
 	var req updateLastAccessedAtRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
-	payload, exists := ctx.Get(authorizationPayloadKey)
+	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
-
 	userPayload, ok := payload.(*domain.TokenPayload)
+
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
-
 	course_id := ctx.Param("course_id")
 
 	parseId, err := uuid.Parse(course_id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 	parselessonID, err := uuid.Parse(req.LessonId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -102,13 +99,12 @@ func (h *ProgressTrackingHandler) UpdateLastAccessedTimeStamp(ctx *gin.Context) 
 	err = h.svc.UpdateUserCourseProgressTimeStamp(ctx, &p1)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error thisss": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	ctx.JSON(200, gin.H{
 		"lesson_id": req.LessonId,
-
-		"message": "Timestamp updateddd",
+		"message":   "Timestamp updateddd",
 	})
 
 }
@@ -126,15 +122,15 @@ func (h *ProgressTrackingHandler) MarkLessonAsComplete(ctx *gin.Context) {
 		return
 	}
 
-	payload, exists := ctx.Get(authorizationPayloadKey)
+	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
-
 	userPayload, ok := payload.(*domain.TokenPayload)
+
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -146,7 +142,7 @@ func (h *ProgressTrackingHandler) MarkLessonAsComplete(ctx *gin.Context) {
 	progressed_lesson, err := h.svc.InsertForLessonProgress(ctx, &p1)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 	ctx.JSON(200, gin.H{
@@ -154,9 +150,4 @@ func (h *ProgressTrackingHandler) MarkLessonAsComplete(ctx *gin.Context) {
 		"message":   "Lesson Marked Complete",
 	})
 
-}
-
-type ChapterProgressRequest struct {
-	UserId   uuid.UUID
-	LessonId uuid.UUID `json:"lesson_id"`
 }

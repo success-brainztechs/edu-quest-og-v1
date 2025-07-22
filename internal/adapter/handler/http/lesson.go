@@ -1,8 +1,6 @@
 package http
 
 import (
-	"net/http"
-
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -48,12 +46,11 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{
-			"error ": errors})
+		validationError(ctx, err)
 		return
 
 	}
@@ -61,8 +58,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	cid := ctx.Param("chapter_id")
 	parsedID, err := uuid.Parse(cid)
 	if err != nil {
-
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -74,7 +70,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	switch req.Type {
 	case "video":
 		if req.Video == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "video_request is required for type 'video'"})
+			validationError(ctx, domain.ErrBadVideoRequest)
 			return
 		}
 		video = domain.Video{
@@ -84,7 +80,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		}
 	case "pdf":
 		if req.Pdf == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "pdf_request is required for type 'pdf'"})
+			validationError(ctx, domain.ErrBadPdfRequest)
 			return
 		}
 		pdf = domain.Pdf{
@@ -94,7 +90,8 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		}
 	case "quiz":
 		if req.Quiz == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "quiz_request is required for type 'quiz'"})
+
+			validationError(ctx, domain.ErrBadQuizRequest)
 			return
 		}
 		quiz = domain.Quiz{
@@ -108,7 +105,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		}
 
 	default:
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid lesson type"})
+		validationError(ctx, err)
 		return
 	}
 
@@ -127,27 +124,20 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 
 	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
 	if err != nil {
-		if err == domain.ErrConflictingData {
-			ctx.JSON(http.StatusConflict, gin.H{"error": "lesson with the same title already exists in this chapter"})
-			return
-		}
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
 	if newLesson.LessonType == "quiz" {
-		ctx.JSON(http.StatusOK, gin.H{
-			"lesson_id": newLesson.ID,
-			"quiz_id":   newLesson.QuizID,
-			"message":   "Lesson created successfully",
-		})
+		resp := createQuizLessonResponse(newLesson)
+		handleSuccess(ctx, resp)
 		return
+
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"lesson_id": newLesson.ID,
-		"message":   "Lesson Created Successfully",
-	})
+	resp := createLessonResponse(newLesson)
+	handleSuccess(ctx, resp)
+
 }
 
 type UpdateLessonRequest struct {
@@ -161,14 +151,14 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 	var req UpdateLessonRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	lid := ctx.Param("lesson_id")
 	parsedLessonID, err := uuid.Parse(lid)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 	lesson := domain.Lessons{
@@ -182,7 +172,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 	switch req.Type {
 	case "video":
 		if req.Video == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "video_request is required for type 'video'"})
+			validationError(ctx, domain.ErrBadVideoRequest)
 			return
 		}
 		lessonAggregate.Video = &domain.Video{
@@ -192,7 +182,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 
 	case "pdf":
 		if req.Pdf == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "pdf_request is required for type 'pdf'"})
+			validationError(ctx, domain.ErrBadPdfRequest)
 			return
 		}
 		lessonAggregate.Pdf = &domain.Pdf{
@@ -202,7 +192,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 		}
 	case "quiz":
 		if req.Quiz == nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "quiz_request is required for type 'quiz'"})
+			validationError(ctx, domain.ErrBadQuizRequest)
 			return
 		}
 		update_quiz := domain.Quiz{
@@ -217,13 +207,12 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 
 	updatedLesson, err := lh.svc.UpdateLesson(ctx, lessonAggregate)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error this": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-	ctx.JSON(200, gin.H{
-		"lesson_id": updatedLesson.ID,
-		"message":   "Update Successfully",
-	})
+	resp := updateLessonResponse(updatedLesson)
+
+	handleSuccess(ctx, resp)
 
 }
 
@@ -236,27 +225,24 @@ func (lh *LessonHandler) UpdateLessonPreview(ctx *gin.Context) {
 	var req LessonPreviewRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 	lid := ctx.Param("lesson_id")
 
 	parsedLessonID, err := uuid.Parse(lid)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, err)
 		return
 	}
 
 	err = lh.svc.UpdateLessonPreview(ctx, req.Preview, parsedLessonID)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
-
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message": "Preview Updated",
-	})
+	handleSuccess(ctx, nil)
 }
 
 func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
@@ -266,7 +252,7 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 	lid := ctx.Param("lesson_id")
 	parsedLessonID, err := uuid.Parse(lid)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, err)
 		return
 	}
 
@@ -277,11 +263,11 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 	err = lh.svc.DeleteLesson(ctx, lesson)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusNoContent, gin.H{"message": "Lesson deleted successfully"})
+	handleSuccess(ctx, nil)
 }
 
 type UpdateLessonOrderRequest struct {
@@ -293,19 +279,17 @@ func (lh *LessonHandler) ReorderLesson(ctx *gin.Context) {
 	var req UpdateLessonOrderRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
 	err := lh.svc.UpdateLessonOrder(ctx, req.LessonIDs)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message": "Reordered Lessons",
-	})
+	handleSuccess(ctx, nil)
 
 }

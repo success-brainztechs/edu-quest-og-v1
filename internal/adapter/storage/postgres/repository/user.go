@@ -47,7 +47,7 @@ func (ur *UserRepository) CreateUser(ctx context.Context, user *domain.UserAggre
 
 	if err != nil {
 		if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Code == "23505" {
-			return nil, domain.ErrConflictingData
+			return nil, domain.ErrExisitingEmail
 		}
 	}
 	return user, nil

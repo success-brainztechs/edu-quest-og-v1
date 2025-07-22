@@ -1,7 +1,6 @@
 package http
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -36,22 +35,25 @@ type QuestionRequest struct {
 	Answers     []AnswerRequest `json:"answers"`
 	Explanation string          `json:"explanation"`
 }
+type CreateQuestionResponse struct {
+	QuestionID uuid.UUID        `json:"question_id"`
+	Answers    []AnswerResponse `json:"answers"`
+	Message    string           `json:"message"`
+}
 
 func (h *QuizHandler) CreateQuestion(ctx *gin.Context) {
 	var req QuestionRequest
 
 	if err := ctx.BindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
-
-	// fmt.Println("QUESTION REQUEST ", req)
 
 	qid := ctx.Param("id")
 	parseQuizId, err := uuid.Parse(qid)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -69,11 +71,9 @@ func (h *QuizHandler) CreateQuestion(ctx *gin.Context) {
 		answer.Answer = ans.Answer
 		answer.IsCorrect = ans.IsCorrect
 
-		// fmt.Println("THIS ANSWER IS APPENDED: ", answer)
 		answers = append(answers, answer)
 
 	}
-	// fmt.Println("LETS CROSSCHECK ANSWERS: ", &answers)
 
 	questionAggr := domain.QuestionAggregate{
 		Question: question,
@@ -83,26 +83,12 @@ func (h *QuizHandler) CreateQuestion(ctx *gin.Context) {
 	newQuestion, err := h.svc.CreateQuestion(ctx, &questionAggr)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
-	var ans AnswerResponse
-	var anses []AnswerResponse
-
-	for _, a := range newQuestion.Answers {
-		ans.AnsId = a.Id
-		ans.Answer = a.Answer
-		ans.IsCorrect = a.IsCorrect
-		anses = append(anses, ans)
-	}
-
-	ctx.JSON(http.StatusOK, gin.H{
-		"question_id": newQuestion.Id,
-		"answers":     anses,
-		"message":     "Question Created Successfully",
-	})
-
+	res := createQuestionResponseFromDomain(newQuestion)
+	handleSuccess(ctx, res)
 }
 
 type AnswerUpdateRequest struct {
@@ -123,7 +109,7 @@ func (h *QuizHandler) UpdateQuestion(ctx *gin.Context) {
 	var req QuestionUpdateRequest
 
 	if err := ctx.BindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
@@ -131,7 +117,7 @@ func (h *QuizHandler) UpdateQuestion(ctx *gin.Context) {
 	parseQuesId, err := uuid.Parse(quesId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format in ques_id"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
@@ -159,7 +145,7 @@ func (h *QuizHandler) UpdateQuestion(ctx *gin.Context) {
 			parseAnsId = parseId
 
 			if err != nil {
-				ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+				validationError(ctx, domain.ErrInvalidUUID)
 				return
 			}
 		}
@@ -188,7 +174,7 @@ func (h *QuizHandler) UpdateQuestion(ctx *gin.Context) {
 			parseId, err := uuid.Parse(ans_id)
 
 			if err != nil {
-				ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+				validationError(ctx, domain.ErrInvalidUUID)
 				return
 			}
 
@@ -200,14 +186,14 @@ func (h *QuizHandler) UpdateQuestion(ctx *gin.Context) {
 	updatedQuestion, err := h.svc.UpdateQuestion(ctx, &questionAggr, parsedAnswerids)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
 	newAnswers, err := h.svc.AddAnswersToQuestion(ctx, new_answers, parseQuesId)
 
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -241,20 +227,18 @@ func (h *QuizHandler) DeleteQuestionById(ctx *gin.Context) {
 	parseQuesId, err := uuid.Parse(qid)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	err = h.svc.DeleteQuestionById(ctx, parseQuesId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "could not delete question"})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message": "Question deleted",
-	})
+	handleSuccess(ctx, nil)
 }
 
 type QuestionsAnswers struct {
@@ -272,37 +256,37 @@ func (h *QuizHandler) InsertQuizAnswers(ctx *gin.Context) {
 	parseQuizId, err := uuid.Parse(quizId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	// The following is for userID from authorization token (Bearer)
 	payload, exists := ctx.Get(authorizationPayloadKey)
+
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
+
 	userID, err := uuid.Parse(userPayload.UserId.String())
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
 	var req InsertQuizAnswersRequest
 
 	if err := ctx.BindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
-
-	fmt.Println("DO I GET HERE ?")
 	var QuestionAnswers []domain.QuestionAnswerIds
 	var QuestionAnswer domain.QuestionAnswerIds
 
@@ -311,7 +295,7 @@ func (h *QuizHandler) InsertQuizAnswers(ctx *gin.Context) {
 		QuesId, err := uuid.Parse(i.QuestionId)
 
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+			validationError(ctx, domain.ErrInvalidUUID)
 			return
 		}
 
@@ -321,7 +305,7 @@ func (h *QuizHandler) InsertQuizAnswers(ctx *gin.Context) {
 			ansId, err := uuid.Parse(a)
 
 			if err != nil {
-				ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+				validationError(ctx, domain.ErrInvalidUUID)
 				return
 			}
 
@@ -337,14 +321,11 @@ func (h *QuizHandler) InsertQuizAnswers(ctx *gin.Context) {
 	InsertedStudentAnswers, err := h.svc.InsertQuizAnswers(ctx, userID, parseQuizId, QuestionAnswers)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message":       "Submission recorded",
-		"inserted_data": InsertedStudentAnswers,
-	})
+	handleSuccess(ctx, InsertedStudentAnswers)
 }
 
 func (h *QuizHandler) QuizScoring(ctx *gin.Context) {
@@ -353,35 +334,28 @@ func (h *QuizHandler) QuizScoring(ctx *gin.Context) {
 	parseQuizId, err := uuid.Parse(quizId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid UUID format"})
+		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
 
-	// The following is for userID from authorization token (Bearer)
 	payload, exists := ctx.Get(authorizationPayloadKey)
+
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
-	// userID, err := uuid.Parse(userPayload.UserId.String())
-
-	// if err != nil {
-	// 	ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
-	// 	return
-	// }
-
 	evaluation, err := h.svc.QuizScoring(ctx, userPayload.UserId, parseQuizId)
 
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, evaluation)
+	handleSuccess(ctx, evaluation)
 }

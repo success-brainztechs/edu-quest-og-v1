@@ -33,7 +33,7 @@ func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters
 		return nil, err
 	}
 	if exists {
-		return nil, domain.ErrConflictingData
+		return nil, domain.ErrChapterExists
 	}
 
 	ch.ID = uuid.New()

@@ -7,16 +7,16 @@ import (
 )
 
 type Enrollments struct {
-	ID        uuid.UUID
-	CourseID  uuid.UUID
-	UserID    uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt time.Time
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	DeletedAt time.Time `json:"deleted_at"`
 }
 
 type CourseCount struct {
-	EnrolledCourse  int
-	CompletedCourse int
-	ActiveCourse    int
+	EnrolledCourse  int `json:"enrolled_at"`
+	CompletedCourse int `json:"completed_course"`
+	ActiveCourse    int `json:"active_course"`
 }

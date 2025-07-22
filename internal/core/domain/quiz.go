@@ -7,27 +7,27 @@ import (
 )
 
 type Quiz struct {
-	Id          uuid.UUID
-	LessonID    uuid.UUID
-	Title       string
-	Description string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   time.Time
+	Id          uuid.UUID `json:"id"`
+	LessonID    uuid.UUID `json:"lesson_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	DeletedAt   time.Time `json:"deleted_at"`
 }
 
 type StudentAnswers struct {
-	Id         uuid.UUID
-	StudentId  uuid.UUID
-	QuizId     uuid.UUID
-	QuestionId uuid.UUID
-	AnswerId   uuid.UUID
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	DeletedAt  time.Time
+	Id         uuid.UUID `json:"id"`
+	StudentId  uuid.UUID `json:"student_id"`
+	QuizId     uuid.UUID `json:"quiz_id"`
+	QuestionId uuid.UUID `json:"question_id"`
+	AnswerId   uuid.UUID `json:"answer_id"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	DeletedAt  time.Time `json:"deleted_at"`
 }
 
 type QuizAggregate struct {
 	Quiz
-	Questions []QuestionAggregate
+	Questions []QuestionAggregate `json:"questions"`
 }

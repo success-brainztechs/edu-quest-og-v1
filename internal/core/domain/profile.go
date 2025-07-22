@@ -9,14 +9,14 @@ import (
 type Profile struct {
 	ID          uuid.UUID `json:"id"`
 	FirstName   string    `json:"first_name"`
-	MiddleName  string
-	LastName    string
-	PhoneNumber string
-	Email       string
-	Bio         string
-	User_ID     uuid.UUID
-	Designation string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   time.Time
+	MiddleName  string    `json:"middle_name"`
+	LastName    string    `json:"last_name"`
+	PhoneNumber string    `json:"phone_number"`
+	Email       string    `json:"email"`
+	Bio         string    `json:"bio"`
+	User_ID     uuid.UUID `json:"user_id"`
+	Designation string    `json:"designation"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	DeletedAt   time.Time `json:"deleted_at"`
 }

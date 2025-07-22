@@ -38,19 +38,10 @@ func NewRouter(
 
 	api := router.Group("/api")
 
-	student := api.Group("/student").Use(authMiddleware(token))
+	auth := api.Group("/auth")
 	{
-		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
-		student.POST("/enroll", enrollmentHandler.Enroll)
-		student.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
-		student.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
-		student.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
-		student.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
-		student.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
-		student.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
-		student.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
-		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
-		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
+		auth.POST("/login", authHandler.Login)
+		auth.POST("/register", userHandler.RegisterUser)
 	}
 
 	public := api.Group("/public")
@@ -69,13 +60,22 @@ func NewRouter(
 			}
 		}
 	}
-
-	auth := api.Group("/auth")
+  
+  student := api.Group("/student").Use(authMiddleware(token))
 	{
-		auth.POST("/login", authHandler.Login)
-		auth.POST("/register", userHandler.RegisterUser)
+		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
+		student.POST("/enroll", enrollmentHandler.Enroll)
+		student.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)
+		student.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
+		student.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
+		student.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
+		student.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
+		student.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
+		student.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
+		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
+		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 	}
-
+	
 	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())
 	{
 		instructor.POST("/bio", userHandler.InsertInstructorBio)
