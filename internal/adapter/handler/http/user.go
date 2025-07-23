@@ -2,6 +2,7 @@
 package http
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -75,11 +76,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	token, err := h.auth_svc.Login(ctx, req.Email, req.Password)
 	if err != nil {
-		if err == domain.ErrDataNotFound {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email or password"})
-			return
-		}
-		ctx.JSON(500, gin.H{"error:": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -94,66 +91,73 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 	handleSuccess(ctx, rsp)
 }
 
+type InstructorBioRequest struct {
+	ProfilePhotoUrl   string   `json:"profile_photo_url,omitempty"`
+	Bio               string   `json:"bio" binding:"required,min=3"`
+	Country           string   `json:"country" binding:"required"`
+	DateOfBirth       string   `json:"date_of_birth" binding:"required"`
+	Languages         []string `json:"languages"`
+	Categories        []string `json:"categories"`
+	YearsOfExperience string   `json:"years_of_experience" binding:"required"`
+	EmploymentStatus  string   `json:"employment_status" binding:"required"`
+	LinkedUrl         string   `json:"linkedin_url,omitempty"`
+	AudienceLevels    []string `json:"audience_levels"`
+	TeachingMethods   []string `json:"teaching_methods"`
+}
+
 func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
-	var req domain.InstructorBioAggregate
+	var req InstructorBioRequest
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			handleError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
-
 	// Check the array types
-	if len(req.Languages) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Select at least one language."})
+	if len(req.Languages) == 0 || len(req.Categories) == 0 || len(req.AudienceLevels) == 0 || len(req.TeachingMethods) == 0 {
+		validationError(ctx, domain.ErrMissingField)
 		return
 	}
-
-	if len(req.Categories) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Select at least one categories."})
-		return
-	}
-
-	if len(req.AudienceLevels) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Select at least one value for audience levels."})
-		return
-	}
-
-	if len(req.TeachingMethods) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Select at least one teaching method."})
-		return
-	}
-
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
+	instructor := domain.InstructorBioAggregate{
+		ProfilePhotoUrl:   req.ProfilePhotoUrl,
+		Bio:               req.Bio,
+		Country:           req.Country,
+		DateOfBirth:       req.DateOfBirth,
+		Languages:         req.Languages,
+		Categories:        req.Categories,
+		YearsOfExperience: req.YearsOfExperience,
+		EmploymentStatus:  req.EmploymentStatus,
+		LinkedUrl:         req.LinkedUrl,
+		AudienceLevels:    req.AudienceLevels,
+		TeachingMethods:   req.TeachingMethods,
+	}
 
-	_, err := h.svc.InsertInstructorBio(ctx, &req, userPayload.UserId)
+	_, err := h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(500, gin.H{"error while inserting instructor bio:": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success":        true,
-		"message":        "Instructor bio added",
-		"instructor_bio": req,
-	})
+	handleSuccess(ctx, instructor)
+
 }
 
 type CertificationRequest struct {
@@ -178,13 +182,13 @@ func (h *UserHandler) InsertInstructorCertifications(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -223,13 +227,13 @@ func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -264,13 +268,13 @@ func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -309,13 +313,13 @@ func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 
@@ -349,16 +353,15 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization payload"})
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
-
 	_, err := h.svc.InsertInstructorAvailability(ctx, &req, userPayload.UserId)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
@@ -377,13 +380,13 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
-		validationError(ctx, domain.ErrUnauthorized)
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
 		return
 	}
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
-		validationError(ctx, domain.ErrUnauthorized)
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
 

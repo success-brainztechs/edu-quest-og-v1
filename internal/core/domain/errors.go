@@ -23,6 +23,8 @@ var (
 	ErrBadPdfRequest   = errors.New("video_request is required for type 'pdf' and type pdf")
 	ErrBadQuizRequest  = errors.New("video_request is required for type 'quiz' and type quiz")
 	ErrSameLesson      = errors.New("lesson with the same title already exists in this chapter")
+	ErrMissingField    = errors.New(" at least one language,category, audience level,teaching method should be selected")
+
 	// ErrInsufficientStock is an error for when product stock is not enough
 	ErrInsufficientStock = errors.New("product stock is not enough")
 	// ErrInsufficientPayment is an error for when total paid is less than total price
