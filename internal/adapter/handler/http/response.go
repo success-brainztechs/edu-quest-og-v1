@@ -19,7 +19,7 @@ type userResponse struct {
 	LastName   string    `json:"last_name"`
 	Email      string    `json:"email"`
 	CreatedAt  time.Time `json:"created_at"`
-	Token      string    `json:"Token"`
+	Token      string    `json:"token"`
 }
 
 func newUserResponse(user *domain.UserAggregate) userResponse {

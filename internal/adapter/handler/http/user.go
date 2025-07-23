@@ -194,15 +194,11 @@ func (h *UserHandler) InsertInstructorCertifications(ctx *gin.Context) {
 
 	_, err := h.svc.InsertInstructorCertifications(ctx, req.Certifications, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Instructor certifications added",
-		"data":    req.Certifications,
-	})
+	handleSuccess(ctx, req.Certifications)
 }
 
 type EducationRequest struct {
@@ -217,11 +213,11 @@ func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			handleError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleError(ctx, err)
 		return
 	}
 
@@ -243,15 +239,17 @@ func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Instructor educations added",
-		"data":    req.Educations,
-	})
+	handleSuccess(ctx, req.Educations)
+}
+
+type PricingRequest struct {
+	HourlyBaseRate       float64 `json:"hourly_base_rate" binding:"required"`
+	TrialClassRate       float64 `json:"trial_class_rate,omitempty"`
+	MultiSessionDiscount float64 `json:"multi_session_discount,omitempty"`
 }
 
 func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
-	var req domain.Pricing
+	var req PricingRequest
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -278,17 +276,19 @@ func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
 		return
 	}
 
-	_, err := h.svc.InsertInstructorPricing(ctx, &req, userPayload.UserId)
+	pricing := domain.Pricing{
+		HourlyBaseRate:       req.HourlyBaseRate,
+		TrialClassRate:       req.TrialClassRate,
+		MultiSessionDiscount: req.MultiSessionDiscount,
+	}
+
+	_, err := h.svc.InsertInstructorPricing(ctx, &pricing, userPayload.UserId)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Instructor pricing added",
-		"data":    req,
-	})
+	handleSuccess(ctx, pricing)
 }
 
 type IntroductionVideoRequest struct {
@@ -303,11 +303,11 @@ func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
@@ -325,15 +325,11 @@ func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
 
 	video_url, err := h.svc.InsertInstructorVideoUrl(ctx, req.VideoUrl, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Instructor video url added",
-		"data":    *video_url,
-	})
+	handleSuccess(ctx, video_url)
 }
 
 func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
@@ -343,11 +339,11 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": errors})
+			validationError(ctx, err)
 			return
 		}
 
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		validationError(ctx, err)
 		return
 	}
 
@@ -364,16 +360,11 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 	}
 	_, err := h.svc.InsertInstructorAvailability(ctx, &req, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Instructor availability data added",
-		"data":    req,
-	})
-
+	handleSuccess(ctx, req)
 }
 
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
