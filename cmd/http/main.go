@@ -10,8 +10,10 @@ import (
 	auth "github.com/brainztechs/edu-quest/internal/adapter/auth/jwt"
 	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/brainztechs/edu-quest/internal/adapter/handler/http"
+	awsRepository "github.com/brainztechs/edu-quest/internal/adapter/storage/aws"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres/repository"
+
 	"github.com/brainztechs/edu-quest/internal/adapter/worker"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/service"
@@ -60,11 +62,13 @@ func main() {
 		slog.Error("Error initializing token service", "error", err)
 		os.Exit(1)
 	}
+	awsRepo := awsRepository.NewAwsRepository(config.AWS)
+	awsService := service.NewAwsService(awsRepo)
 
 	userRepo := repository.NewUserRepository(db)
 	userService := service.NewUserService(userRepo)
 	authService := service.NewAuthService(userRepo, token)
-	userHandler := http.NewUserHandler(userService, authService)
+	userHandler := http.NewUserHandler(userService, authService, awsService)
 
 	authHandler := http.NewAuthHandler(authService)
 
@@ -79,7 +83,7 @@ func main() {
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 
 	courseRepo := repository.NewCourseRepository(db)
-	courseService := service.NewCourseService(courseRepo, EnrollmentService)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService)
 	courseHander := http.NewCourseHandler(courseService)
 
 	chapterRepo := repository.NewChapterRepository(db)
@@ -87,7 +91,7 @@ func main() {
 	chapterHandler := http.NewChapterHandler(chapterService)
 
 	LessonRepo := repository.NewLessonRepository(db)
-	LessonService := service.NewLessonService(LessonRepo)
+	LessonService := service.NewLessonService(LessonRepo, awsService)
 	LessonHandler := http.NewLessonHandler(LessonService)
 
 	QuizRepo := repository.NewQuizRepository(db)

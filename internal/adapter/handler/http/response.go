@@ -70,22 +70,26 @@ func newChapterResponse(chapter *domain.Chapters) NewChapter {
 }
 
 type NewCourse struct {
-	ID uuid.UUID `json:"course_id"`
+	ID         uuid.UUID `json:"course_id"`
+	CoverImage string    `json:"cover_image"`
 }
 
 func newCourseResponse(course *domain.CourseAggegate) NewCourse {
 	return NewCourse{
-		ID: course.ID,
+		ID:         course.ID,
+		CoverImage: course.CoverImage,
 	}
 }
 
 type UpdateCourse struct {
-	ID uuid.UUID `json:"course_id"`
+	ID         uuid.UUID `json:"course_id"`
+	CoverImage string    `json:"cover_image"`
 }
 
 func newUpdateCourseResponse(course *domain.Courses) UpdateCourse {
 	return UpdateCourse{
-		ID: course.ID,
+		ID:         course.ID,
+		CoverImage: course.CoverImage,
 	}
 }
 

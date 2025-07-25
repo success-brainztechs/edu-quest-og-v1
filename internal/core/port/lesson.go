@@ -10,7 +10,6 @@ import (
 type LessonRepository interface {
 	CreateLesson(ctx context.Context, lessons *domain.LessonAggregate) (*domain.LessonAggregate, error)
 	GetChapterIDByURI(ctx context.Context, chid uuid.UUID) (uuid.UUID, error)
-
 	GetLessonsByID(ctx context.Context, lid uuid.UUID) (*domain.Lessons, error)
 	GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error)
 	GetPdfByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Pdf, error)
@@ -18,8 +17,6 @@ type LessonRepository interface {
 	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
 	UpdateQuiz(ctx context.Context, quiz *domain.QuizAggregate) (*domain.QuizAggregate, error)
-	//UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.QuizAggregate, error)
-	//UpdateQuiz(ctx context.Context, quiz *domain.Quiz) (*domain.Quiz, error)
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error
 	UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error

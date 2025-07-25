@@ -2,9 +2,11 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -12,14 +14,16 @@ import (
 )
 
 type UserHandler struct {
-	auth_svc port.AuthService
-	svc      port.UserService
+	auth_svc   port.AuthService
+	svc        port.UserService
+	awsService port.AwsService
 }
 
-func NewUserHandler(service port.UserService, auth_service port.AuthService) *UserHandler {
+func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService) *UserHandler {
 	return &UserHandler{
-		svc:      service,
-		auth_svc: auth_service,
+		svc:        service,
+		auth_svc:   auth_service,
+		awsService: awsService,
 	}
 }
 
@@ -137,7 +141,6 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 		return
 	}
 	instructor := domain.InstructorBioAggregate{
-		ProfilePhotoUrl:   req.ProfilePhotoUrl,
 		Bio:               req.Bio,
 		Country:           req.Country,
 		DateOfBirth:       req.DateOfBirth,
@@ -150,11 +153,30 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 		TeachingMethods:   req.TeachingMethods,
 	}
 
-	_, err := h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
+	file := &domain.UploadFile{
+		FileName:   req.ProfilePhotoUrl,
+		UserId:     userPayload.UserId,
+		FolderType: constants.FolderProfilePicture,
+	}
+	url, err := h.awsService.GetPreSignedURLSave(file)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
+	instructor.ProfilePhotoUrl = url.Key
+
+	_, err = h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	urlFromS3, err := h.awsService.GetPreSignedURLRead(url.Key)
+	if err != nil {
+		fmt.Println("err", err.Error())
+		return
+	}
+
+	fmt.Println("This is the profile pic", urlFromS3)
 
 	handleSuccess(ctx, instructor)
 
@@ -235,7 +257,7 @@ func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
 
 	_, err := h.svc.InsertInstructorEducations(ctx, req.Educations, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 
@@ -284,7 +306,7 @@ func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
 
 	_, err := h.svc.InsertInstructorPricing(ctx, &pricing, userPayload.UserId)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+		handleError(ctx, err)
 		return
 	}
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/google/uuid"
@@ -14,10 +15,15 @@ import (
 type CourseService struct {
 	repo              port.CourseRepository
 	enrollmentService port.EnrollmentService
+	AwsService        port.AwsService
 }
 
-func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService) *CourseService {
-	return &CourseService{repo: repo, enrollmentService: eservice}
+func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService) *CourseService {
+	return &CourseService{
+		repo:              repo,
+		enrollmentService: eservice,
+		AwsService:        Awssvc,
+	}
 }
 
 func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAggegate) (*domain.CourseAggegate, error) {
@@ -43,6 +49,17 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	}
 
 	c.Courses.Category = id
+
+	file := &domain.UploadFile{
+		FileName:   c.CoverImage,
+		UserId:     c.CreatedBy,
+		FolderType: constants.CourseImage,
+	}
+	url, err := s.AwsService.GetPreSignedURLSave(file)
+	if err != nil {
+		return nil, err
+	}
+	c.CoverImage = url.Key
 
 	course, err := s.repo.CreateCourse(ctx, c)
 	if err != nil {
@@ -120,6 +137,17 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 
 	c.ID = existingCourse.ID
 
+	file := &domain.UploadFile{
+		FileName:   c.CoverImage,
+		UserId:     c.CreatedBy,
+		FolderType: constants.CourseImage,
+	}
+	url, err := s.AwsService.GetPreSignedURLSave(file)
+	if err != nil {
+		return nil, err
+	}
+	c.CoverImage = url.Key
+
 	updatedCourse, err := s.repo.UpdateCourse(ctx, c)
 
 	if err != nil {
@@ -130,7 +158,31 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 }
 
 func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {
-	return s.repo.GetDetailCourse(ctx, userID, courseID)
+	receivedCourse, err := s.repo.GetDetailCourse(ctx, userID, courseID)
+	if err != nil {
+		return nil, err
+	}
+
+	if receivedCourse.CoverImage != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.CoverImage = presignedURL
+	}
+	for chapterIdx, chapter := range receivedCourse.Chapters {
+		for lessonIdx, lesson := range chapter.Lessons {
+			if lesson.Pdf != nil && lesson.Pdf.PdfUrl != "" {
+				pdfPresignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
+				if err != nil {
+					return nil, err
+				}
+				receivedCourse.Chapters[chapterIdx].Lessons[lessonIdx].Pdf.PdfUrl = pdfPresignedURL
+			}
+		}
+	}
+
+	return receivedCourse, nil
 }
 
 func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
@@ -199,22 +251,98 @@ func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userPar
 		size = 9
 	}
 
-	return s.repo.GetAllCourse(ctx, categoryIDs, userIDs, page, size, searchstring)
+	receivedCourses, count, err := s.repo.GetAllCourse(ctx, categoryIDs, userIDs, page, size, searchstring)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	for _, course := range receivedCourses {
+		if course.CoverImage != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(course.CoverImage)
+			if err != nil {
+				return nil, 0, err
+			}
+			course.CoverImage = presignedURL
+		}
+
+	}
+
+	return receivedCourses, count, nil
+
 }
 func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
-	return s.repo.GetCourseDetailsForStudent(ctx, courseID)
+
+	receivedCourse, err := s.repo.GetCourseDetailsForStudent(ctx, courseID)
+	if err != nil {
+		return nil, err
+	}
+
+	if receivedCourse.CoverImage != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.CoverImage = presignedURL
+	}
+	for chapterIdx, chapter := range receivedCourse.Chapters {
+		for lessonIdx, lesson := range chapter.Lessons {
+			if lesson.Pdf != nil && lesson.Pdf.PdfUrl != "" {
+				pdfPresignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
+				if err != nil {
+					return nil, err
+				}
+				receivedCourse.Chapters[chapterIdx].Lessons[lessonIdx].Pdf.PdfUrl = pdfPresignedURL
+			}
+		}
+	}
+	return receivedCourse, err
+
 }
 
 func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
-	// check enrollment
+
 	err := s.enrollmentService.IsStudentEnrolled(ctx, userID, courseID)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.repo.GetCourseDetailsForEnrolledStudent(ctx, userID, courseID)
+	receivedCourse, err := s.repo.GetCourseDetailsForEnrolledStudent(ctx, userID, courseID)
+	if err != nil {
+		return nil, err
+	}
+	if receivedCourse.CoverImage != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.CoverImage = presignedURL
+	}
+	for chapterIdx, chapter := range receivedCourse.Chapters {
+		for lessonIdx, lesson := range chapter.Lessons {
+			if lesson.Pdf != nil && lesson.Pdf.PdfUrl != "" {
+				pdfPresignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
+				if err != nil {
+					return nil, err
+				}
+				receivedCourse.Chapters[chapterIdx].Lessons[lessonIdx].Pdf.PdfUrl = pdfPresignedURL
+			}
+		}
+	}
+	return receivedCourse, err
 }
 
 func (s *CourseService) GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error) {
-	return s.repo.GetOneCourse(ctx, courseID)
+
+	receivedCourse, err := s.repo.GetOneCourse(ctx, courseID)
+	if err != nil {
+		return nil, err
+	}
+	if receivedCourse.CoverImage != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.CoverImage = presignedURL
+	}
+	return receivedCourse, err
 }

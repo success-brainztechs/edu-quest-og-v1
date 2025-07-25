@@ -12,6 +12,7 @@ type (
 		Token *Token
 		DB    *DB
 		HTTP  *HTTP
+		AWS   *Aws
 	}
 	// App contains all the environment variables for the application
 	App struct {
@@ -38,6 +39,13 @@ type (
 		URL            string
 		Port           string
 		AllowedOrigins string
+	}
+	//AWS
+	Aws struct {
+		AccessKey string
+		SecretKey string
+		Region    string
+		Bucket    string
 	}
 )
 
@@ -71,10 +79,18 @@ func New() (*Container, error) {
 		Port:           os.Getenv("HTTP_PORT"),
 		AllowedOrigins: os.Getenv("HTTP_ALLOWED_ORIGINS"),
 	}
+
+	aws := &Aws{
+		AccessKey: os.Getenv("AWS_ACCESS_KEY"),
+		SecretKey: os.Getenv("AWS_SECRET_KEY"),
+		Region:    os.Getenv("AWS_REGION"),
+		Bucket:    os.Getenv("AWS_BUCKET"),
+	}
 	return &Container{
 		app,
 		token,
 		db,
 		http,
+		aws,
 	}, nil
 }

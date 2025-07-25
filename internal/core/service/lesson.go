@@ -5,18 +5,21 @@ import (
 	"errors"
 	"time"
 
+	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/google/uuid"
 )
 
 type LessonService struct {
-	Repo port.LessonRepository
+	Repo       port.LessonRepository
+	AwsService port.AwsService
 }
 
-func NewLessonService(repo port.LessonRepository) *LessonService {
+func NewLessonService(repo port.LessonRepository, awsSvc port.AwsService) *LessonService {
 	return &LessonService{
-		Repo: repo,
+		Repo:       repo,
+		AwsService: awsSvc,
 	}
 }
 
@@ -37,6 +40,17 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		title = lss.Video.Title
 	case "pdf":
 		title = lss.Pdf.Title
+		file := &domain.UploadFile{
+			FileName:   lss.Pdf.PdfUrl,
+			UserId:     lss.ID,
+			FolderType: constants.PdfFiles,
+		}
+		url, err := ls.AwsService.GetPreSignedURLSave(file)
+		if err != nil {
+			return nil, err
+		}
+		lss.Pdf.PdfUrl = url.Key
+
 	case "quiz":
 		title = lss.Quiz.Title
 	default:
@@ -76,7 +90,7 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 
 func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
 
-	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.ID) // just return domain.Lesson
+	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, err
@@ -93,6 +107,15 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 		}
 
 		lss.Pdf.Id = lesson_pdf.Id
+		if lss.Pdf.PdfUrl != "" {
+			presignedURL, err := ls.AwsService.GetPreSignedURLRead(lss.Pdf.PdfUrl)
+			if err != nil {
+				return nil, err
+			}
+			lss.Pdf.PdfUrl = presignedURL
+
+		}
+
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
 		if err != nil {
 			return nil, nil

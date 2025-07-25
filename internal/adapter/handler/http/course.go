@@ -15,7 +15,9 @@ type CourseHandler struct {
 }
 
 func NewCourseHandler(service port.CourseService) *CourseHandler {
-	return &CourseHandler{svc: service}
+	return &CourseHandler{
+		svc: service,
+	}
 }
 
 type NewCourseRequest struct {
@@ -40,15 +42,24 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 		}
 
 	}
-	token := authorizationPayloadKey
-	payload := getAuthPayload(ctx, token)
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
 
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
 		CourseLevel:       strings.ToLower(req.Level),
 		CoverImage:        req.ImageUrl,
-		CreatedBy:         payload.UserId,
+		CreatedBy:         userPayload.UserId,
 	}
 
 	courseCategory := domain.CourseCategory{
@@ -65,6 +76,7 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 		return
 	}
 	res := newCourseResponse(c)
+
 	handleSuccess(ctx, res)
 
 }
@@ -112,7 +124,7 @@ type UpdateCourseRequest struct {
 	Category    string `json:"category"`
 	Level       string `json:"level"`
 	Description string `json:"description"`
-	ImageUrt    string `json:"image_url"`
+	ImageUrl    string `json:"image_url"`
 }
 
 func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
@@ -132,13 +144,25 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
 
 	Course := domain.Courses{
 		ID:                parsedID,
 		CourseTitle:       req.Title,
 		CourseDescription: req.Description,
 		CourseLevel:       strings.ToLower(req.Level),
-		CoverImage:        req.ImageUrt,
+		CoverImage:        req.ImageUrl,
+		CreatedBy:         userPayload.UserId,
 	}
 
 	courseUpdated, err := h.svc.UpdateCourse(ctx, &Course, req.Category)
@@ -208,6 +232,7 @@ type answerResponse struct {
 }
 
 func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -623,7 +648,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 		response.Chapters = append(response.Chapters, chapterResp)
 	}
 
-	handleSuccess(ctx, err)
+	handleSuccess(ctx, response)
 }
 
 type CourseDetailsForEnrolledStudent struct {

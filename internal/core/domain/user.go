@@ -21,7 +21,7 @@ type UserAggregate struct {
 	User     User     `json:"user"`
 	RoleType string   `json:"role_type"`
 	Profile  *Profile `json:"profile"`
-	Token    string   `json:"profile"`
+	Token    string   `json:"token"`
 }
 type InstructorList struct {
 	Count          int       `json:"count"`

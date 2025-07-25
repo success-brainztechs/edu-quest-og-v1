@@ -186,8 +186,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 			return
 		}
 		lessonAggregate.Pdf = &domain.Pdf{
-			Title: req.Pdf.Title,
-
+			Title:  req.Pdf.Title,
 			PdfUrl: req.Pdf.PdfUrl,
 		}
 	case "quiz":

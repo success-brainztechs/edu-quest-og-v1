@@ -85,6 +85,7 @@ func (s *UserService) InsertInstructorBio(ctx context.Context, instructor *domai
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
+	// call
 
 	_, err = s.repo.CompleteBasicProfile(ctx, instructor, profile_id)
 	if err != nil {
