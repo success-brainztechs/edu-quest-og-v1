@@ -6,16 +6,24 @@ import (
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/google/uuid"
+	"github.com/robfig/cron/v3"
 )
 
 // ConsoleJobProcessor is an adapter that processes jobs by printing to the console.
 type ConsoleJobProcessor struct {
 	ProgressService port.ProgressTrackingService
+	UserService     port.UserService
+	EmailService    port.EmailService
 }
 
 // NewConsoleJobProcessor creates a new ConsoleJobProcessor.
-func NewConsoleJobProcessor(ps port.ProgressTrackingService) *ConsoleJobProcessor {
-	return &ConsoleJobProcessor{ProgressService: ps}
+func NewConsoleJobProcessor(ps port.ProgressTrackingService, us port.UserService, es port.EmailService) *ConsoleJobProcessor {
+	return &ConsoleJobProcessor{
+		ProgressService: ps,
+		UserService:     us,
+		EmailService:    es,
+	}
 }
 
 // Process implements the JobProcessor interface.
@@ -26,6 +34,10 @@ func (p *ConsoleJobProcessor) Process(job domain.Job) error {
 		return p.processCalculateProgress(job)
 	case "check-chapter-completion":
 		return p.processCheckChapterCompletion(job)
+	case "check-for-unverified-profile":
+		var token uuid.UUID
+		return p.processCheckUnverifiedProfile(job, token)
+
 	default:
 		fmt.Printf("Worker: Unknown event '%s' for job %d\n", job.EventName, job.ID)
 	}
@@ -81,6 +93,56 @@ func (p *ConsoleJobProcessor) processCheckChapterCompletion(job domain.Job) erro
 	return nil
 }
 
+func (p *ConsoleJobProcessor) processCheckUnverifiedProfile(job domain.Job, verifyToken uuid.UUID) error {
+
+	fmt.Printf("Worker: Processing 'check-unverified-profile' job %d\n", job.ID)
+
+	ctx := context.Background()
+
+	unverifiledProfiles, err := p.UserService.GetUnverifiedProfiles(ctx)
+	if err != nil {
+		fmt.Printf("Error in getting unverified profile: %v\n", err)
+		return err
+	}
+
+	for _, profile := range unverifiledProfiles {
+		verifyToken, err := p.UserService.GetOtpFromProfileID(ctx, profile.ID)
+		if err != nil {
+			fmt.Printf("Error in sending unverified profile: %v\n", err)
+			return err
+		}
+
+		err = p.EmailService.EmailForUnverifiedProfile(&profile, verifyToken)
+		if err != nil {
+			fmt.Printf("Error in sending unverified profile: %v\n", err)
+			return err
+		}
+
+	}
+	return nil
+}
+func StarUnverifiedProfileCronJobs(jobChan chan<- domain.Job) {
+	c := cron.New()
+
+	_, err := c.AddFunc("0 2 * * *", func() {
+		fmt.Println("Cron: Enqueuing 'check-for-unverified-profile' job")
+
+		job := domain.Job{
+
+			EventName: "check-for-unverified-profile",
+			Payload:   domain.JobPayload{},
+		}
+
+		jobChan <- job
+	})
+
+	if err != nil {
+		fmt.Printf("Cron setup failed: %v\n", err)
+		return
+	}
+
+	c.Start()
+}
 func StartJobWorker(jobChan <-chan domain.Job, processor port.JobProcessor) {
 	go func() {
 		for job := range jobChan {

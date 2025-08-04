@@ -16,6 +16,17 @@ type User struct {
 	DeletedAt time.Time `json:"deleted_at"`
 	Role      *Role     `json:"role"`
 }
+type OTP struct {
+	ID                uuid.UUID  `json:"id"`
+	Otp               string     `json:"otp_code"`
+	Token             uuid.UUID  `json:"verification_token"`
+	CustomerProfileID uuid.UUID  `json:"customer_id"`
+	ExpiresAt         time.Time  `json:"expires_at"`
+	UsedAt            *time.Time `json:"used_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+	DeletedAt         *time.Time `json:"deleted_at"`
+}
 
 type UserAggregate struct {
 	User     User     `json:"user"`

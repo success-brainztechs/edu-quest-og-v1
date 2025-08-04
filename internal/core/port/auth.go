@@ -10,7 +10,6 @@ import (
 type TokenService interface {
 	// CreateToken creates a new token for a given user
 	CreateToken(user *domain.User) (string, error)
-
 	VerifyToken(token string) (*domain.TokenPayload, error)
 }
 

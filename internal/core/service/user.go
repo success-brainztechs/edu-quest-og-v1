@@ -15,11 +15,15 @@ import (
 )
 
 type UserService struct {
-	repo port.UserRepository
+	repo         port.UserRepository
+	emailService port.EmailService
 }
 
-func NewUserService(repo port.UserRepository) *UserService {
-	return &UserService{repo: repo}
+func NewUserService(repo port.UserRepository, es port.EmailService) *UserService {
+	return &UserService{
+		repo:         repo,
+		emailService: es,
+	}
 }
 
 func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
@@ -59,17 +63,30 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	if err != nil {
 		return nil, err
 	}
+
+	otp := &domain.OTP{
+		CustomerProfileID: user.Profile.ID,
+		Token:             uuid.New(),
+	}
+
+	_, err = s.CreateOTP(ctx, otp)
+	if err != nil {
+		return nil, err
+	}
+
+	//call email service here
+	err = s.emailService.SignUpEmail(user, otp.Token)
+	if err != nil {
+		return nil, err
+	}
 	return user, nil
 
 }
 
-func (s *UserService) GetProfile(ctx context.Context, userPayload *domain.TokenPayload) (*domain.Profile, string, error) {
-	// Ensure user payload is not nil
-	if userPayload == nil {
-		return nil, "", errors.New("invalid authorization payload")
-	}
+func (s *UserService) GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.Profile, string, error) {
+
 	// Fetch profile from the repository
-	profile, role, err := s.repo.GetProfileByUserID(ctx, userPayload.UserId)
+	profile, role, err := s.repo.GetProfileByUserID(ctx, userID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -253,7 +270,7 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
 
-	existingProfile, _, err := s.repo.GetProfileByUserID(ctx, profile.User_ID)
+	existingProfile, _, err := s.repo.GetProfileByUserID(ctx, &profile.User_ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, domain.ErrDataNotFound
@@ -292,4 +309,44 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 	}
 
 	return updatedProfile, nil
+}
+func (s *UserService) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
+	return s.repo.GetEmailFromUserID(ctx, id)
+}
+func (s *UserService) GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error) {
+	return s.repo.GetOTP(ctx, otpCode)
+}
+func (s *UserService) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
+	return s.repo.CreateOTP(ctx, otp)
+}
+func (s *UserService) UseOTP(ctx context.Context, token string) error {
+	return s.repo.UseOTP(ctx, token)
+}
+func (s *UserService) VerifyProfileByToken(ctx context.Context, token string) error {
+
+	ok, err := s.repo.IsOTPTokenValid(ctx, token)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrExpiredToken
+
+	}
+	err = s.repo.VerifyProfileByToken(ctx, token)
+	if err != nil {
+		return err
+	}
+	err = s.repo.UseOTP(ctx, token)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+func (s *UserService) GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error) {
+	return s.repo.GetUnverifiedProfiles(ctx)
+}
+func (s *UserService) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	return s.repo.GetOtpFromProfileID(ctx, id)
 }

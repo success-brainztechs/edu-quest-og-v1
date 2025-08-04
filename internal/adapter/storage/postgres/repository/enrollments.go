@@ -118,7 +118,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			"c.id",
 			"c.title",
 			"c.price",
-			"r.rating",
+			"r.overall",
 			"cc.name",
 			"UCP.PROGRESS_PERCENTAGE",
 			"COUNT(*) OVER () AS total_count",

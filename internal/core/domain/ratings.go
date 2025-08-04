@@ -1,14 +1,25 @@
 // ratings.go
 package domain
 
-import "time"
+import (
+	"time"
 
-// Ratings represents the rating entity
-type Ratings struct {
-	ID        string    `json:"id"`
-	CourseID  string    `json:"course_id"`
-	UserID    string    `json:"user_id"`
-	Rating    int       `json:"rating"` // Rating between 1-5
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	"github.com/google/uuid"
+)
+
+type Rating struct {
+	ID            uuid.UUID  `json:"id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	RatingToken   uuid.UUID  `json:"rating_token"`
+	Clarity       int        `json:"clarity"`
+	TeachingStyle int        `json:"teaching_style"`
+	Engagement    int        `json:"engagement,"`
+	Usefulness    int        `json:"usefulness"`
+	ValueForMoney int        `json:"value_for_money"`
+	Overall       float64    `json:"overall"`
+	Comment       *string    `json:"comment"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	DeletedAt     *time.Time `json:"deleted_at,"`
 }

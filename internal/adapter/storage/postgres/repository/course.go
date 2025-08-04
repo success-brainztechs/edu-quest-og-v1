@@ -170,6 +170,53 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 	return &course, nil
 }
 
+func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error) {
+	query, args, err := sq.
+		Select(
+			"C.ID", "C.TITLE", "C.DESCRIPTION", "C.LEVEL", "C.COVER_IMAGE", "C.CATEGORY_ID",
+			"P.ID", "P.FIRSTNAME", "P.LASTNAME", "P.EMAIL", "P.PHONENUMBER", "P.USER_ID",
+		).
+		From("COURSES AS C").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		Where(sq.Eq{"C.ID": courseID}).
+		Where("C.DELETED_AT IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+	fmt.Println(query)
+	fmt.Println(args...)
+
+	var course domain.CourseWithInstructor
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&course.ID,
+		&course.CourseTitle,
+		&course.CourseDescription,
+		&course.CourseLevel,
+		&course.CoverImage,
+		&course.Category,
+
+		&course.Instructor.ID,
+		&course.Instructor.FirstName,
+		&course.Instructor.LastName,
+		&course.Instructor.Email,
+		&course.Instructor.PhoneNumber,
+		&course.Instructor.User_ID,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrDataNotFound
+		}
+		return nil, err
+	}
+
+	return &course, nil
+}
+
 func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Courses) (*domain.Courses, error) {
 
 	title := nullString(course.CourseTitle)
@@ -742,7 +789,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 			`c.title`,
 			`c.price`,
 			`c.cover_image`,
-			`r.rating`,
+			`r.overall`,
 			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
 			`CC.NAME`,
 			`Count(*)Over() AS total_count`).
@@ -816,6 +863,36 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 
 	return courseList, totalCount, nil
 
+}
+
+func (cr *CourseRepository) GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error) {
+	query, args, err := sq.
+		Select("P.ID", "P.FIRSTNAME", "P.LASTNAME", "P.EMAIL", "P.PHONENUMBER", "C.CREATED_BY").
+		From("COURSES AS C").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		Where(sq.Eq{"C.ID": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		fmt.Println(err)
+		return nil, err
+	}
+	var instructor domain.Profile
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&instructor.ID,
+		&instructor.FirstName,
+		&instructor.LastName,
+		&instructor.Email,
+		&instructor.PhoneNumber,
+		&instructor.User_ID)
+	if err != nil {
+		fmt.Println("error ", err)
+		return nil, err
+	}
+
+	return &instructor, nil
 }
 
 func (cr *CourseRepository) GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error) {
@@ -1530,7 +1607,7 @@ func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID
 			`c.title`,
 			`c.price`,
 			`c.cover_image`,
-			`r.rating`,
+			`r.overall`,
 			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
 			`CC.NAME`,
 		).From("courses AS c").

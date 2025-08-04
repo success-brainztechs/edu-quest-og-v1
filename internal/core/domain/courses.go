@@ -60,3 +60,12 @@ type CourseListForEnrolledStudent struct {
 	Total_count     int     `json:"total_count"`
 	ProgressPercent float32 `json:"progress_percent"`
 }
+type CourseWithInstructor struct {
+	ID                uuid.UUID `json:"course_id"`
+	CourseTitle       string    `json:"title"`
+	CourseDescription string    `json:"description"`
+	CourseLevel       string    `json:"level"`
+	CoverImage        string    `json:"cover_image"`
+	Category          uuid.UUID `json:"category_id"`
+	Instructor        Profile   `json:"instructor"`
+}

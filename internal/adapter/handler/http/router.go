@@ -24,6 +24,7 @@ func NewRouter(
 	progressHandler ProgressTrackingHandler,
 	quizHandler QuizHandler,
 	notesHandler NotesHandler,
+	ratingHandler RatingHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -42,6 +43,8 @@ func NewRouter(
 	{
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/register", userHandler.RegisterUser)
+		auth.GET("/verify-profile", userHandler.VerifyProfile)
+
 	}
 
 	public := api.Group("/public")
@@ -60,8 +63,8 @@ func NewRouter(
 			}
 		}
 	}
-  
-  student := api.Group("/student").Use(authMiddleware(token))
+
+	student := api.Group("/student").Use(authMiddleware(token))
 	{
 		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
 		student.POST("/enroll", enrollmentHandler.Enroll)
@@ -75,7 +78,7 @@ func NewRouter(
 		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
 		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 	}
-	
+
 	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())
 	{
 		instructor.POST("/bio", userHandler.InsertInstructorBio)
@@ -84,6 +87,11 @@ func NewRouter(
 		instructor.POST("/video-intro", userHandler.InsertInstructorVideoUrl)
 		instructor.POST("/availability", userHandler.InsertInstructorAvailability)
 		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
+	}
+	rating := api.Group("/review-rating")
+	{
+		rating.POST("", ratingHandler.RateCourse)
+		rating.GET("", ratingHandler.RateCourse)
 	}
 
 	user := api.Group("/users").Use(authMiddleware(token))

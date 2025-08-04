@@ -1,0 +1,66 @@
+package http
+
+import (
+	"fmt"
+
+	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+type RatingHandler struct {
+	Service port.RatingService
+}
+
+func NewRatingHandler(service port.RatingService) *RatingHandler {
+	return &RatingHandler{Service: service}
+}
+
+type RateCourseRequest struct {
+	Clarity       int     `json:"clarity_of_course"`
+	TeachingStyle int     `json:"teaching_style"`
+	Engagement    int     `json:"engagement"`
+	Usefullness   int     `json:"usefullness"`
+	ValueForMoney int     `json:"value_for_money"`
+	Comment       *string `json:"comment"`
+}
+
+func (h *RatingHandler) RateCourse(ctx *gin.Context) {
+
+	token := ctx.Query("token")
+
+	if token == "" {
+		validationError(ctx, domain.ErrEmptyToken)
+		return
+	}
+	parsedToken, err := uuid.Parse(token)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	fmt.Println("parsed token ", parsedToken)
+	var req RateCourseRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+	}
+
+	rating := &domain.Rating{
+		RatingToken:   parsedToken,
+		Clarity:       req.Clarity,
+		TeachingStyle: req.TeachingStyle,
+		Engagement:    req.Engagement,
+		Usefulness:    req.Usefullness,
+		ValueForMoney: req.ValueForMoney,
+		Comment:       req.Comment,
+	}
+
+	err = h.Service.UpdateRatings(ctx, rating)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}

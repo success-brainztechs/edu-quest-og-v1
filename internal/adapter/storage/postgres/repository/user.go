@@ -24,6 +24,130 @@ func NewUserRepository(db *postgres.DB) *UserRepository {
 	return &UserRepository{DB: db}
 }
 
+func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
+	query, args, err := sq.
+		Insert("otp").
+		Columns("token", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at").
+		Values(otp.Token, otp.CustomerProfileID, time.Now().Add(72*time.Hour), nil, time.Now(), time.Now()).
+		Suffix("RETURNING id, token, customer_profile_id, expires_at, used_at, created_at, updated_at").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(&otp.ID,
+		&otp.Token,
+		&otp.CustomerProfileID,
+		&otp.ExpiresAt,
+		&otp.UsedAt,
+		&otp.CreatedAt,
+		&otp.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("error inserting OTP: %w", err)
+	}
+	return otp, nil
+
+}
+func (ur *UserRepository) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("token").
+		From("otp").
+		Where(sq.Eq{"customer_profile_id": id}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var token uuid.UUID
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(
+		&token,
+	)
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("error inserting OTP: %w", err)
+	}
+	return token, nil
+
+}
+
+func (ur *UserRepository) UseOTP(ctx context.Context, token string) error {
+	query := `DELETE FROM otp WHERE token = $1`
+	_, err := ur.DB.Exec(ctx, query, token)
+
+	// delete otp
+
+	if err != nil {
+		return fmt.Errorf("error updating OTP: %w", err)
+	}
+
+	return nil
+}
+
+func (ur *UserRepository) GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error) {
+	var otp domain.OTP
+	var expiresAt sql.NullTime
+	var usedAt sql.NullTime
+	var createdAt sql.NullTime
+	var updatedAt sql.NullTime
+	query, args, err := sq.
+		Select("id", "token", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at").
+		From("otp").
+		Where(sq.Eq{"value": otpCode}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(
+		&otp.ID,
+		&otp.Token,
+		&otp.CustomerProfileID,
+		&createdAt,
+		&usedAt,
+		&updatedAt,
+		&expiresAt,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil // Return nil if no rows found
+		}
+		return nil, fmt.Errorf("error querying OTP: %w", err)
+	}
+
+	if expiresAt.Valid {
+		otp.ExpiresAt = expiresAt.Time
+	} else {
+		otp.ExpiresAt = time.Time{}
+	}
+
+	if usedAt.Valid {
+		otp.UsedAt = &usedAt.Time
+	} else {
+		otp.UsedAt = nil
+	}
+
+	if createdAt.Valid {
+		otp.CreatedAt = createdAt.Time
+	} else {
+		otp.CreatedAt = time.Time{}
+	}
+
+	if updatedAt.Valid {
+		otp.UpdatedAt = updatedAt.Time
+	} else {
+		otp.UpdatedAt = time.Time{}
+	}
+
+	return &otp, nil
+}
+
 func (ur *UserRepository) CreateUser(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error) {
 	query, args, err := sq.
 		Insert("\"users\"").
@@ -59,7 +183,7 @@ func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAg
 	query, args, err := sq.
 		Insert("profile").
 		Columns("id", "firstname", "middlename", "lastname", "phonenumber", "email", "user_id", "created_at", "updated_at").
-		Values(user.Profile.ID, user.Profile.FirstName, user.Profile.MiddleName, user.Profile.LastName, user.Profile.PhoneNumber, user.Profile.Email, user.User.ID, user.Profile.CreatedAt, user.Profile.UpdatedAt).
+		Values(user.Profile.ID, user.Profile.FirstName, user.Profile.MiddleName, user.Profile.LastName, user.Profile.PhoneNumber, user.Profile.Email, user.User.ID, time.Now(), time.Now()).
 		Suffix("RETURNING id, firstname, middlename, lastname, phonenumber, email, user_id, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -115,7 +239,7 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	return &user, nil
 }
 
-func (r *UserRepository) GetProfileByUserID(ctx context.Context, id uuid.UUID) (*domain.Profile, string, error) {
+func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.Profile, string, error) {
 	var phonenumber, bio sql.NullString
 
 	query, args, err := sq.Select(
@@ -189,6 +313,29 @@ func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID)
 	}
 
 	return profileId, err
+}
+func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
+	query, args, err := sq.Select("EMAIL").
+		From("PROFILE AS P").
+		Where(sq.Eq{"P.user_id": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return "", err
+	}
+
+	var email string
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&email,
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return email, err
 }
 
 func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
@@ -653,4 +800,85 @@ func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*
 	}
 
 	return profile, nil
+}
+
+func (r *UserRepository) VerifyProfileByToken(ctx context.Context, token string) error {
+	query, args, err := sq.
+		Update("profile").
+		Set("is_verified", true).
+		From("otp").
+		Where(sq.And{
+			sq.Expr("profile.id = otp.customer_profile_id"),
+			sq.Eq{"otp.token": token},
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("error building SQL: %w", err)
+	}
+
+	_, execErr := r.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return fmt.Errorf("error executing update: %w", execErr)
+	}
+
+	return nil
+}
+
+func (r *UserRepository) IsOTPTokenValid(ctx context.Context, token string) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("otp").
+		Where(
+			sq.And{
+				sq.Eq{"token": token},
+				sq.GtOrEq{"expires_at": time.Now()},
+			},
+		).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	var exists int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return true, nil
+}
+
+func (r *UserRepository) GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error) {
+	query, args, err := sq.
+		Select("ID", "FIRSTNAME", "EMAIL").
+		From("profile").
+		Where(sq.Eq{"IS_VERIFIED": false}).
+		Where("CREATED_AT <= NOW() - INTERVAL '1 month'").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("sql build error: %w", err)
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var profiles []domain.Profile
+	for rows.Next() {
+		var p domain.Profile
+		if err := rows.Scan(&p.ID, &p.FirstName, &p.Email); err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, p)
+	}
+	return profiles, nil
 }

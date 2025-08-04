@@ -62,11 +62,13 @@ func main() {
 		slog.Error("Error initializing token service", "error", err)
 		os.Exit(1)
 	}
+
 	awsRepo := awsRepository.NewAwsRepository(config.AWS)
 	awsService := service.NewAwsService(awsRepo)
 
 	userRepo := repository.NewUserRepository(db)
-	userService := service.NewUserService(userRepo)
+	emailService := service.NewEmailService()
+	userService := service.NewUserService(userRepo, emailService)
 	authService := service.NewAuthService(userRepo, token)
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 
@@ -79,12 +81,16 @@ func main() {
 	EnrollmentLessonRepo := repository.NewEnrollmentLessonRepository(db)
 
 	EnrollmentRepo := repository.NewEnrollmentRepository(db)
-	EnrollmentService := service.NewEnrollmentService(EnrollmentRepo, EnrollmentLessonRepo)
+	courseRepo := repository.NewCourseRepository(db)
+	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, emailService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 
-	courseRepo := repository.NewCourseRepository(db)
 	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService)
 	courseHander := http.NewCourseHandler(courseService)
+	ratingRepository := repository.NewRatingsRepository(db)
+
+	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
+	ratingHandler := http.NewRatingHandler(ratingService)
 
 	chapterRepo := repository.NewChapterRepository(db)
 	chapterService := service.NewChapterService(chapterRepo, courseRepo)
@@ -105,19 +111,20 @@ func main() {
 	jobService := service.NewJobService(jobChan)
 
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
-	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService)
+	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
 
 	NotesRepo := repository.NewNotesRepository(db)
 	NoteService := service.NewNoteService(NotesRepo)
 	NotesHandler := http.NewNotesHandler(NoteService)
 
-	processor := worker.NewConsoleJobProcessor(ProgressService)
+	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService)
 
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)
+	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler)
 	if err != nil {
 		fmt.Println(err)
 

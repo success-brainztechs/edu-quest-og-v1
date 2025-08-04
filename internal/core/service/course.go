@@ -346,3 +346,14 @@ func (s *CourseService) GetOneCourse(ctx context.Context, courseID uuid.UUID) (*
 	}
 	return receivedCourse, err
 }
+
+func (s *CourseService) GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error) {
+	return s.repo.GetInstructorDetailByCourseID(ctx, courseID)
+}
+func (s *CourseService) GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error) {
+	return s.repo.GetCourseByID(ctx, courseID)
+}
+
+func (s *CourseService) GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error) {
+	return s.repo.GetCourseWithInstructorByID(ctx, courseID)
+}

@@ -84,15 +84,29 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 		return
 	}
 
-	// ctx.JSON(http.StatusOK, gin.H{ //if everything is ok we respond this for the request
-	// 	"token": token,
-	// })
 	userAggregate.Token = token
 
 	rsp := newUserResponse(&userAggregate)
 
 	// Respond with the result
 	handleSuccess(ctx, rsp)
+}
+
+func (h *UserHandler) VerifyProfile(ctx *gin.Context) {
+
+	token := ctx.Query("token")
+
+	if token == "" {
+		validationError(ctx, domain.ErrEmptyToken)
+		return
+	}
+	err := h.svc.VerifyProfileByToken(ctx, token)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
 }
 
 type InstructorBioRequest struct {
@@ -403,7 +417,7 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		return
 	}
 
-	profile, role_type, err := h.svc.GetProfile(ctx, userPayload)
+	profile, role_type, err := h.svc.GetProfile(ctx, &userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return

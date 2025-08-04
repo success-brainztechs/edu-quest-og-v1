@@ -1,6 +1,8 @@
 package domain
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+)
 
 // JobPayload represents the structured payload for job processing.
 type JobPayload struct {

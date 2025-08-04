@@ -10,12 +10,20 @@ import (
 )
 
 type EnrollmentService struct {
-	repo       port.EnrollmentRepository
-	lessonRepo port.EnrollmentLessonRepository
+	user         port.UserService
+	courseRepo   port.CourseRepository
+	repo         port.EnrollmentRepository
+	lessonRepo   port.EnrollmentLessonRepository
+	EmailService port.EmailService
 }
 
-func NewEnrollmentService(Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository) *EnrollmentService {
-	return &EnrollmentService{repo: Repo, lessonRepo: lrepo}
+func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, es port.EmailService) *EnrollmentService {
+	return &EnrollmentService{
+		user:         us,
+		courseRepo:   Course,
+		repo:         Repo,
+		lessonRepo:   lrepo,
+		EmailService: es}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
@@ -27,19 +35,30 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	if err != nil {
 		return nil, nil, err
 	}
+	courseWithInstructorDetail, err := Ens.courseRepo.GetCourseWithInstructorByID(ctx, cp.CourseID)
+	if err != nil {
+		return nil, nil, err
+	}
+	courseDetail, err := Ens.courseRepo.GetCourseByID(ctx, cp.CourseID)
+	if err != nil {
+		return nil, nil, err
+	}
+	StudentDetail, _, err := Ens.user.GetProfile(ctx, &e.UserID)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = Ens.EmailService.CourseEnrollementEmailForStudent(StudentDetail, courseDetail)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = Ens.EmailService.CourseEnrollementEmailForInstructor(courseWithInstructorDetail)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	return ess, cps, nil
 
 }
-
-// func (Ens *EnrollmentService) InsertInEnrollmentLesson(ctx context.Context, ed *domain.EnrollmentLesson) (*domain.EnrollmentLesson, error) {
-// 	ed.ID = uuid.New()
-// 	enrollmetId, err := Ens.repo.GetEnrollmentIdByCourseIdAndUserID(ctx, ed.CourseID, ed.UserID)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-// 	ed.EnrollmentID = enrollmetId
-// }
 
 func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, courseId uuid.UUID) error {
 

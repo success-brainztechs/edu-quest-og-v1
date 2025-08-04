@@ -41,6 +41,9 @@ var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	// ErrEmptyAuthorizationHeader is an error for when the authorization header is empty
 	ErrEmptyAuthorizationHeader = errors.New("authorization header is not provided")
+
+	ErrEmptyToken = errors.New("token is missing in the url ")
+
 	// ErrInvalidAuthorizationHeader is an error for when the authorization header is invalid
 	ErrInvalidAuthorizationHeader = errors.New("authorization header format is invalid")
 	// ErrInvalidAuthorizationType is an error for when the authorization type is invalid

@@ -15,6 +15,9 @@ type ProgressTrackingService struct {
 	enrollservice port.EnrollmentService
 	LessonService port.LessonService
 	jobService    port.JobService
+	RatingService port.RatingService
+	EmailService  port.EmailService
+	UserService   port.UserService
 }
 
 func NewProgressTrackingService(
@@ -22,8 +25,17 @@ func NewProgressTrackingService(
 	enrollservice port.EnrollmentService,
 	ls port.LessonService,
 	js port.JobService,
+	rs port.RatingService,
+	es port.EmailService,
+	us port.UserService,
 ) *ProgressTrackingService {
-	return &ProgressTrackingService{repo: Repo, enrollservice: enrollservice, LessonService: ls, jobService: js}
+	return &ProgressTrackingService{repo: Repo,
+		enrollservice: enrollservice,
+		LessonService: ls,
+		jobService:    js,
+		RatingService: rs,
+		EmailService:  es,
+		UserService:   us}
 }
 
 func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.User_Course_Progress) error {
@@ -94,14 +106,10 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 		return nil, errors.New("totalNumberOfLesson is zero, cannot calculate progress")
 	}
 
-	fmt.Println("Your total number of lessons is", totalNumberOfLesson)
-
 	lessonCompleted, err := lp.repo.GetCompletedLessonCountByCourseID(ctx, ucp.UserId, ucp.CourseID)
 	if err != nil {
 		return nil, err
 	}
-
-	fmt.Println("Total completed lessons is", lessonCompleted)
 
 	Progress_percent := float64(lessonCompleted) / float64(totalNumberOfLesson) * 100
 
@@ -114,6 +122,25 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 		return nil, err
 	}
 	if ucp.ProgressPercentage == 100.00 {
+
+		ratings := &domain.Rating{
+			UserID:   ucp.UserId,
+			CourseID: ucp.CourseID,
+		}
+		_, err = lp.RatingService.CreateRatings(ctx, ratings)
+		if err != nil {
+			return nil, err
+		}
+
+		email, err := lp.UserService.GetEmailFromUserID(ctx, ucp.UserId)
+		if err != nil {
+			return nil, err
+		}
+		err = lp.EmailService.SendReviewEmail(email, ratings.RatingToken)
+		if err != nil {
+			return nil, err
+		}
+
 		err = lp.repo.UpdateCourseToCompleted(ctx, ucp)
 		if err != nil {
 			return nil, err

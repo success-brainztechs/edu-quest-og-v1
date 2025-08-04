@@ -41,8 +41,9 @@ type User_Chapter_Progress struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 type Event struct {
-	UserID    uuid.UUID `json:"user_id"`
-	CourseID  uuid.UUID `json:"course_id"`
-	ChapterID uuid.UUID `json:"chapter_id"`
-	LessonID  uuid.UUID `json:"lesson_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	CourseID   uuid.UUID `json:"course_id"`
+	ChapterID  uuid.UUID `json:"chapter_id"`
+	LessonID   uuid.UUID `json:"lesson_id"`
+	ProfileIDs []Profile `json:"profile_ids"`
 }

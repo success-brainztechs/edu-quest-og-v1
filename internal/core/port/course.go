@@ -32,6 +32,8 @@ type CourseRepository interface {
 	UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error
 	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error)
 	GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
+	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
+	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
@@ -47,4 +49,7 @@ type CourseService interface {
 	GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error
 	GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64, searchstring string) ([]*domain.CourseList, int, error)
+	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
+	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)
+	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
 }
