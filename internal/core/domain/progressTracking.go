@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type User_Course_Progress struct {
+type UserCourseProgress struct {
 	Id                   uuid.UUID  `json:"id"`
 	UserId               uuid.UUID  `json:"user_id"`
 	CourseID             uuid.UUID  `json:"course_id"`
@@ -19,7 +19,7 @@ type User_Course_Progress struct {
 	LastAccessedLessonID *uuid.UUID `json:"last_accessed_lesson_id"`
 }
 
-type User_Lesson_Progress struct {
+type UserLessonProgress struct {
 	ID          uuid.UUID `json:"id"`
 	UserId      uuid.UUID `json:"user_id"`
 	LessonId    uuid.UUID `json:"lesson_id"`
@@ -30,7 +30,7 @@ type User_Lesson_Progress struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-type User_Chapter_Progress struct {
+type UserChapterProgress struct {
 	ID           uuid.UUID `json:"id"`
 	UserID       uuid.UUID `json:"user_id"`
 	ChapterID    uuid.UUID `json:"chapter_id"`

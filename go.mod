@@ -2,7 +2,10 @@ module github.com/brainztechs/edu-quest
 
 go 1.23.1
 
-require github.com/pressly/goose/v3 v3.24.3
+require (
+	github.com/pressly/goose/v3 v3.24.3
+	github.com/robfig/cron/v3 v3.0.1
+)
 
 require (
 	github.com/davecgh/go-spew v1.1.1 // indirect

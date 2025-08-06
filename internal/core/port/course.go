@@ -34,6 +34,7 @@ type CourseRepository interface {
 	GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
 	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
+	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
@@ -52,4 +53,5 @@ type CourseService interface {
 	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
 	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)
 	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
+	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
 }

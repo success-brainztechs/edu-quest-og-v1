@@ -38,7 +38,7 @@ func NewProgressTrackingService(
 		UserService:   us}
 }
 
-func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.User_Course_Progress) error {
+func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.UserCourseProgress) error {
 
 	id, err := lp.repo.GetUserProgressCourseIdFromCourseIdAndUserId(ctx, courseProgress.CourseID, courseProgress.UserId)
 
@@ -57,7 +57,7 @@ func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context
 
 }
 
-func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, lessProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error) {
+func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, lessProgress *domain.UserLessonProgress) (*domain.UserLessonProgress, error) {
 
 	err := lp.enrollservice.IsStudentEnrolled(ctx, lessProgress.UserId, lessProgress.CourseId)
 
@@ -95,7 +95,7 @@ func (lp *ProgressTrackingService) InsertForLessonProgress(ctx context.Context, 
 	return lsstrack, nil
 }
 
-func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, ucp *domain.User_Course_Progress) (*domain.User_Course_Progress, error) {
+func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, ucp *domain.UserCourseProgress) (*domain.UserCourseProgress, error) {
 
 	totalNumberOfLesson, err := lp.LessonService.GetLessonCountByCourseID(ctx, ucp.CourseID)
 	if err != nil {
@@ -170,7 +170,7 @@ func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ev *d
 		return false, nil
 	}
 
-	progess := domain.User_Chapter_Progress{
+	progess := domain.UserChapterProgress{
 		ID:           uuid.New(),
 		ChapterID:    ev.ChapterID,
 		CourseID:     ev.CourseID,

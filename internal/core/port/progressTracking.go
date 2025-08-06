@@ -8,24 +8,24 @@ import (
 )
 
 type ProgressTrackingRepository interface {
-	InsertIntoUserLessonProgress(ctx context.Context, lessonProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error)
+	InsertIntoUserLessonProgress(ctx context.Context, lessonProgress *domain.UserLessonProgress) (*domain.UserLessonProgress, error)
 	GetUserProgressCourseIdFromCourseIdAndUserId(ctx context.Context, courseID, userId uuid.UUID) (uuid.UUID, error)
 	//UpdateUserProgressCourseTimeStamp(ctx context.Context, userCourseProgressid uuid.UUID) error
 	UpdateUserProgressCourseTimeStamp(ctx context.Context, userCourseProgressid, lessonID uuid.UUID) error
-	//InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error)
+	//InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.UserCourseProgress) (*domain.UserCourseProgress, error)
 	GetCompletedLessonCountByCourseID(ctx context.Context, userID, courseID uuid.UUID) (int, error)
-	UpdateCourseProgressPercent(ctx context.Context, ucp *domain.User_Course_Progress) error
+	UpdateCourseProgressPercent(ctx context.Context, ucp *domain.UserCourseProgress) error
 	GetCountOfCompletedLessonsByChapterID(ctx context.Context, userID, chapterID uuid.UUID) (int, error)
 	//InsertIntoChapterProgress(ctx context.Context, userID, CourseId, chapter_ID uuid.UUID) (uuid.UUID, error)
-	InsertIntoChapterProgress(ctx context.Context, progess *domain.User_Chapter_Progress) (uuid.UUID, error)
+	InsertIntoChapterProgress(ctx context.Context, progess *domain.UserChapterProgress) (uuid.UUID, error)
 	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
-	UpdateCourseToCompleted(ctx context.Context, ucp *domain.User_Course_Progress) error
+	UpdateCourseToCompleted(ctx context.Context, ucp *domain.UserCourseProgress) error
 }
 
 type ProgressTrackingService interface {
-	InsertForLessonProgress(ctx context.Context, lessProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error)
-	//InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error)
-	UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.User_Course_Progress) error
-	GetProgressPercentage(ctx context.Context, ucp *domain.User_Course_Progress) (*domain.User_Course_Progress, error)
+	InsertForLessonProgress(ctx context.Context, lessProgress *domain.UserLessonProgress) (*domain.UserLessonProgress, error)
+	//InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.UserCourseProgress) (*domain.UserCourseProgress, error)
+	UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.UserCourseProgress) error
+	GetProgressPercentage(ctx context.Context, ucp *domain.UserCourseProgress) (*domain.UserCourseProgress, error)
 	IsChapterCompleted(ctx context.Context, ev *domain.Event) (bool, error)
 }

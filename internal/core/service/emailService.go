@@ -92,7 +92,7 @@ func (es *EmailService) CourseEnrollementEmailForStudent(studentProfile *domain.
 		From:    "noreply@brainztechs.com",
 		To:      studentProfile.Email,
 		Subject: fmt.Sprintf("You’re enrolled in %s ! Welcome to your new course", courseDetail.CourseTitle),
-		Text:    fmt.Sprintf("Hi %s \n\n Welcome to %s on EduQuest.\n\n \n Whats inside the course\n\n %s", studentProfile.FirstName, courseDetail.CourseTitle, courseDetail.CourseDescription),
+		Text:    fmt.Sprintf("Hi %s \n\n Welcome to %s on EduQuest.\n\n \n Whats inside the course\n\n ", studentProfile.FirstName, courseDetail.CourseTitle),
 	}
 
 	body, err := json.Marshal(email)
@@ -158,7 +158,7 @@ func (es *EmailService) RatingEmailForInstructor(course *domain.CourseWithInstru
 		From:    "noreply@brainztechs.com",
 		To:      course.Instructor.Email,
 		Subject: "Your course just got a new review",
-		Text:    fmt.Sprintf("Hi %s \n\n One of your students just submitted a review for your course %s on EduQuest. Here are the details of the ratings\n\n Clarity: \t %d\n Teaching Style: \t %d\n Engagement: \t %d\n Usefullness: \t %d\n Value Of Money: \t %d\n Comment: \t %s\n Overall:\t %f\n ", course.Instructor.FirstName, course.CourseTitle, ratings.Clarity, ratings.TeachingStyle, ratings.Engagement, ratings.Usefulness, ratings.ValueForMoney, *ratings.Comment, ratings.Overall),
+		Text:    fmt.Sprintf("Hi %s \n\n One of your students just submitted a review for your course %s on EduQuest. Here are the details of the ratings\n\n Clarity: \t %d\n Teaching Style: \t %d\n Engagement: \t %d\n Usefullness: \t %d\n Value Of Money: \t %d\n Comment: \t %s\n Overall:\t %.2f\n ", course.Instructor.FirstName, course.CourseTitle, ratings.Clarity, ratings.TeachingStyle, ratings.Engagement, ratings.Usefulness, ratings.ValueForMoney, *ratings.Comment, ratings.Overall),
 	}
 
 	body, err := json.Marshal(email)

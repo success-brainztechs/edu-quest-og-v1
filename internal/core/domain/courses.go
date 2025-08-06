@@ -9,14 +9,16 @@ import (
 type Courses struct {
 	ID                uuid.UUID `json:"id"`
 	CourseTitle       string    `json:"course_title"`
+	CourseDescription string    `json:"course_description"`
 	Category          uuid.UUID `json:"category"`
 	CourseLevel       string    `json:"course_level"`
-	CourseDescription string    `json:"course_description"`
 	CoverImage        string    `json:"cover_image"`
 	CreatedBy         uuid.UUID `json:"created_by"`
 	Status            string    `json:"status"`
 	Price             float64   `json:"price"`
 	RatingID          uuid.UUID `json:"rating_id"`
+	AboutTheCourse    []string  `json:"about_the_course"`
+	Prerequisites     []string  `json:"prerequisites"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 	DeletedAt         time.Time `json:"deleted_at"`

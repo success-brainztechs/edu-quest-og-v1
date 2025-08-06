@@ -16,6 +16,7 @@ import (
 
 	"github.com/brainztechs/edu-quest/internal/adapter/worker"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/service"
 )
 
@@ -63,12 +64,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	seedRepo := repository.NewSeedRepository(db)
+	seedService := service.NewSeedService(seedRepo)
+	seedHandler := http.NewSeedHandler(seedService)
+	// Create the job channel to serve as an adapter port.
+	jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
+
+	// Instantiate the domain service with the job channel.
+	jobService := service.NewJobService(jobChan)
 	awsRepo := awsRepository.NewAwsRepository(config.AWS)
 	awsService := service.NewAwsService(awsRepo)
 
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
-	userService := service.NewUserService(userRepo, emailService)
+	userService := service.NewUserService(userRepo, emailService, jobService)
 	authService := service.NewAuthService(userRepo, token)
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 
@@ -104,12 +113,6 @@ func main() {
 	QuizService := service.NewQuizService(QuizRepo)
 	QuizHandler := http.NewQuizHandler(QuizService)
 
-	// Create the job channel to serve as an adapter port.
-	jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
-
-	// Instantiate the domain service with the job channel.
-	jobService := service.NewJobService(jobChan)
-
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
 	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
@@ -124,11 +127,12 @@ func main() {
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler)
 	if err != nil {
 		fmt.Println(err)
 
 	}
+	bootstrap(ctx, seedService)
 
 	// Start the server
 	port := os.Getenv("HTTP_PORT")
@@ -138,4 +142,24 @@ func main() {
 		log.Fatalf("Error starting server: %v\n", err)
 	}
 
+}
+
+// bootstrap initializes the system with default data or configurations.
+
+func bootstrap(ctx context.Context, seedService port.SeedService) {
+
+	if err := seedService.SeedCategoryFromCSV(ctx, "categories.csv"); err != nil {
+		slog.Error("Error during bootstrap", "error", err)
+		os.Exit(1)
+	}
+	if err := seedService.SeedLanguageFromCSV(ctx, "languages.csv"); err != nil {
+		slog.Error("Error during bootstrap", "error", err)
+		os.Exit(1)
+	}
+	if err := seedService.SeedRoleTableFromCSV(ctx, "roles.csv"); err != nil {
+		slog.Error("Error during bootstrap", "error", err)
+		os.Exit(1)
+	}
+
+	slog.Info("Bootstrap completed successfully")
 }

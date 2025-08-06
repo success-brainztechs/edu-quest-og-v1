@@ -38,7 +38,7 @@ func (h *ProgressTrackingHandler) GetCourseProgressPercent(ctx *gin.Context) {
 		return
 	}
 
-	p1 := domain.User_Course_Progress{
+	p1 := domain.UserCourseProgress{
 		UserId:   userPayload.UserId,
 		CourseID: parseId,
 	}
@@ -91,7 +91,7 @@ func (h *ProgressTrackingHandler) UpdateLastAccessedTimeStamp(ctx *gin.Context) 
 		return
 	}
 
-	p1 := domain.User_Course_Progress{
+	p1 := domain.UserCourseProgress{
 		UserId:               userPayload.UserId,
 		CourseID:             parseId,
 		LastAccessedLessonID: &parselessonID,
@@ -134,7 +134,7 @@ func (h *ProgressTrackingHandler) MarkLessonAsComplete(ctx *gin.Context) {
 		return
 	}
 
-	p1 := domain.User_Lesson_Progress{
+	p1 := domain.UserLessonProgress{
 		UserId:   userPayload.UserId,
 		CourseId: req.CourseId,
 		LessonId: req.LessonId,

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -26,7 +25,7 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 		EmailService: es}
 }
 
-func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
+func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
 	e.ID = uuid.New()
 	cp.Id = uuid.New()
@@ -69,7 +68,7 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, cou
 	}
 
 	if !b {
-		return errors.New("student not enrolled")
+		return domain.ErrStudentNotEnrolled
 	}
 
 	return nil

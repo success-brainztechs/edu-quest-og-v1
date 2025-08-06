@@ -108,6 +108,10 @@ func (db *DB) Seed() error {
 }
 
 func (db *DB) ErrorCode(err error) string {
+	if err == nil {
+		return ""
+	}
+
 	pgErr := err.(*pgconn.PgError)
 	return pgErr.Code
 }

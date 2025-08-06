@@ -42,7 +42,7 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	// Bind and validate the request
-	courseTracking := domain.User_Course_Progress{
+	courseTracking := domain.UserCourseProgress{
 		CourseID: req.CourseId,
 		UserId:   userPayload.UserId,
 	}
@@ -57,12 +57,8 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-
-	ctx.JSON(200, gin.H{
-		"enrollement_id":    estudent.ID,
-		"courseTracking_id": CourseTrack.Id,
-		"message":           "enrolled successfully",
-	})
+	resp := enrollCourseResponse(estudent, CourseTrack)
+	handleSuccess(ctx, resp)
 
 }
 
@@ -162,7 +158,9 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 		})
 	}
 
-	NewPaginatedData(response, parsedpage, parsedsize, total_count)
+	pagiationData := NewPaginatedData(response, parsedpage, parsedsize, total_count)
+
+	handleSuccess(ctx, pagiationData)
 
 }
 

@@ -12,18 +12,20 @@ var (
 	// ErrNoUpdatedData is an error for when no data is provided to update
 	ErrNoUpdatedData = errors.New("no data to update")
 	// ErrConflictingData is an error for when data conflicts with existing data
-	ErrConflictingData = errors.New("data conflicts with existing data in unique column")
-	ErrCourseExists    = errors.New("course already exists")
-	ErrInvalidUUID     = errors.New("invalid uuid")
-	ErrChapterExists   = errors.New("chapter already exists")
-	ErrPasswordFormat  = errors.New("password should not contain whitespaces")
-	ErrSamePassword    = errors.New("old password cannot be new password")
-	ErrExisitingEmail  = errors.New("email already exists")
-	ErrBadVideoRequest = errors.New("video_request is required for type 'video' and type video")
-	ErrBadPdfRequest   = errors.New("video_request is required for type 'pdf' and type pdf")
-	ErrBadQuizRequest  = errors.New("video_request is required for type 'quiz' and type quiz")
-	ErrSameLesson      = errors.New("lesson with the same title already exists in this chapter")
-	ErrMissingField    = errors.New(" at least one language,category, audience level,teaching method should be selected")
+	ErrConflictingData    = errors.New("data conflicts with existing data in unique column")
+	ErrCourseExists       = errors.New("course already exists")
+	ErrInvalidUUID        = errors.New("invalid uuid")
+	ErrChapterExists      = errors.New("chapter already exists")
+	ErrPasswordFormat     = errors.New("password should not contain whitespaces")
+	ErrSamePassword       = errors.New("old password cannot be new password")
+	ErrExisitingEmail     = errors.New("email already exists")
+	ErrBadVideoRequest    = errors.New("video_request is required for type 'video' and type video")
+	ErrBadPdfRequest      = errors.New("video_request is required for type 'pdf' and type pdf")
+	ErrStudentNotEnrolled = errors.New("Student is Not Enrolled")
+
+	ErrBadQuizRequest = errors.New("video_request is required for type 'quiz' and type quiz")
+	ErrSameLesson     = errors.New("lesson with the same title already exists in this chapter")
+	ErrMissingField   = errors.New(" at least one language,category, audience level,teaching method should be selected")
 
 	// ErrInsufficientStock is an error for when product stock is not enough
 	ErrInsufficientStock = errors.New("product stock is not enough")

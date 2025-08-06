@@ -21,7 +21,7 @@ func NewProgressTrackingRepository(db *postgres.DB) *ProgressTrackingRepository 
 	return &ProgressTrackingRepository{DB: db}
 
 }
-func (pt *ProgressTrackingRepository) InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.User_Course_Progress) (*domain.User_Course_Progress, error) {
+func (pt *ProgressTrackingRepository) InsertIntoUserCourseProgress(ctx context.Context, courseProgress *domain.UserCourseProgress) (*domain.UserCourseProgress, error) {
 	query, args, err := sq.
 		Insert("user_course_progress").
 		Columns("id", "user_id", "course_id", "progress_percentage", "is_completed", "last_accessed_at", "created_at", "updated_at").
@@ -78,7 +78,7 @@ func (pt *ProgressTrackingRepository) UpdateUserProgressCourseTimeStamp(ctx cont
 
 }
 
-func (pt *ProgressTrackingRepository) InsertIntoUserLessonProgress(ctx context.Context, lessonProgress *domain.User_Lesson_Progress) (*domain.User_Lesson_Progress, error) {
+func (pt *ProgressTrackingRepository) InsertIntoUserLessonProgress(ctx context.Context, lessonProgress *domain.UserLessonProgress) (*domain.UserLessonProgress, error) {
 
 	query, args, err := sq.
 		Insert("user_lesson_progress").
@@ -124,7 +124,7 @@ func (pt *ProgressTrackingRepository) GetCompletedLessonCountByCourseID(ctx cont
 	return count, nil
 }
 
-func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Context, ucp *domain.User_Course_Progress) error {
+func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Context, ucp *domain.UserCourseProgress) error {
 
 	query, args, err := sq.Update("user_course_progress").
 		Set("progress_percentage", ucp.ProgressPercentage).
@@ -142,7 +142,7 @@ func (pt *ProgressTrackingRepository) UpdateCourseProgressPercent(ctx context.Co
 	return nil
 
 }
-func (pt *ProgressTrackingRepository) UpdateCourseToCompleted(ctx context.Context, ucp *domain.User_Course_Progress) error {
+func (pt *ProgressTrackingRepository) UpdateCourseToCompleted(ctx context.Context, ucp *domain.UserCourseProgress) error {
 
 	query, args, err := sq.Update("user_course_progress").
 		Set("is_completed", true).
@@ -187,7 +187,7 @@ func (pr *ProgressTrackingRepository) GetCountOfCompletedLessonsByChapterID(ctx 
 	return completedCount, nil
 }
 
-func (pt *ProgressTrackingRepository) InsertIntoChapterProgress(ctx context.Context, progress *domain.User_Chapter_Progress) (uuid.UUID, error) {
+func (pt *ProgressTrackingRepository) InsertIntoChapterProgress(ctx context.Context, progress *domain.UserChapterProgress) (uuid.UUID, error) {
 
 	query, args, err := sq.
 		Insert("user_chapter_progress").

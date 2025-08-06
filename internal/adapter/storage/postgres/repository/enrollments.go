@@ -20,7 +20,7 @@ func NewEnrollmentRepository(db *postgres.DB) *EnrollmentRepository {
 	return &EnrollmentRepository{DB: db}
 }
 
-func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments, courseProgress *domain.User_Course_Progress) (*domain.Enrollments, *domain.User_Course_Progress, error) {
+func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrolledstudent *domain.Enrollments, courseProgress *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
 	tx, err := er.DB.Begin(ctx)
 	if err != nil {
@@ -118,7 +118,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			"c.id",
 			"c.title",
 			"c.price",
-			"r.overall",
+			"c.course_rating",
 			"cc.name",
 			"UCP.PROGRESS_PERCENTAGE",
 			"COUNT(*) OVER () AS total_count",
@@ -127,7 +127,6 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 		Join("courses AS c ON c.id = e.course_id").
 		LeftJoin("USER_COURSE_PROGRESS AS UCP ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID").
 		LeftJoin("course_category AS cc ON cc.id = c.category_id").
-		LeftJoin("ratings AS r ON r.course_id = c.id").
 		LeftJoin("users AS u ON u.id = c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		Where(sq.Eq{"e.user_id": userID}).

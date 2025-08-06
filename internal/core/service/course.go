@@ -115,8 +115,7 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		return nil, err
 	}
 
-	emptyData := c.CourseDescription == "" &&
-		c.Category == uuid.Nil &&
+	emptyData := c.Category == uuid.Nil &&
 		c.CoverImage == "" &&
 		c.CourseTitle == "" &&
 		c.CourseLevel == ""
@@ -125,8 +124,7 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		return nil, errors.New("empty Data")
 	}
 
-	sameData := c.CourseDescription == existingCourse.CourseDescription &&
-		c.CourseTitle == existingCourse.CourseTitle &&
+	sameData := c.CourseTitle == existingCourse.CourseTitle &&
 		c.CourseLevel == existingCourse.CourseLevel &&
 		c.CoverImage == existingCourse.CoverImage &&
 		c.Category == existingCourse.Category
@@ -209,7 +207,9 @@ func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, c
 func (s *CourseService) UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error {
 	return s.repo.UpdateCoursePrice(ctx, price, courseID)
 }
-
+func (s *CourseService) UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error {
+	return s.repo.UpdateCourseDuration(ctx, duration, courseID)
+}
 func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) error {
 
 	course, err := s.repo.GetCourseByID(ctx, courseId)

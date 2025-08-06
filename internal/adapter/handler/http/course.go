@@ -21,11 +21,13 @@ func NewCourseHandler(service port.CourseService) *CourseHandler {
 }
 
 type NewCourseRequest struct {
-	Title       string `json:"title"  binding:"required,min=3" `
-	Category    string `json:"category" binding:"required"`
-	Level       string `json:"level" binding:"required,oneof=Beginner Intermediate Advance"`
-	Description string `json:"description" binding:"required,min=10"`
-	ImageUrl    string `json:"image_url" binding:"required"`
+	Title             string   `json:"title"  binding:"required,min=3" `
+	CourseDescription string   `json:"course_description"`
+	Category          string   `json:"category" binding:"required"`
+	Level             string   `json:"level" binding:"required,oneof=Beginner Intermediate Advance"`
+	ImageUrl          string   `json:"image_url" binding:"required"`
+	AboutTheCourse    []string `json:"about_the_course"`
+	AddPrerequisite   []string `json:"prerequisites"`
 }
 
 func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
@@ -56,9 +58,11 @@ func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
 
 	Course := domain.Courses{
 		CourseTitle:       req.Title,
-		CourseDescription: req.Description,
+		CourseDescription: req.CourseDescription,
 		CourseLevel:       strings.ToLower(req.Level),
 		CoverImage:        req.ImageUrl,
+		AboutTheCourse:    req.AboutTheCourse,
+		Prerequisites:     req.AddPrerequisite,
 		CreatedBy:         userPayload.UserId,
 	}
 
@@ -157,12 +161,12 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 	}
 
 	Course := domain.Courses{
-		ID:                parsedID,
-		CourseTitle:       req.Title,
-		CourseDescription: req.Description,
-		CourseLevel:       strings.ToLower(req.Level),
-		CoverImage:        req.ImageUrl,
-		CreatedBy:         userPayload.UserId,
+		ID:          parsedID,
+		CourseTitle: req.Title,
+		//	CourseDescription: req.Description,
+		CourseLevel: strings.ToLower(req.Level),
+		CoverImage:  req.ImageUrl,
+		CreatedBy:   userPayload.UserId,
 	}
 
 	courseUpdated, err := h.svc.UpdateCourse(ctx, &Course, req.Category)
@@ -260,13 +264,15 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 
 	response := CourseResponse{
 		Course: CourseReponse{
-			ID:                courseDetail.CourseAggegate.Courses.ID,
-			CourseTitle:       courseDetail.CourseAggegate.Courses.CourseTitle,
-			CategoryName:      courseDetail.CourseAggegate.CourseCategory.Name,
-			CourseLevel:       courseDetail.CourseAggegate.Courses.CourseLevel,
-			CourseDescription: courseDetail.CourseAggegate.Courses.CourseDescription,
-			CoverImage:        courseDetail.CourseAggegate.Courses.CoverImage,
-			Price:             courseDetail.Price,
+			ID:                  courseDetail.CourseAggegate.Courses.ID,
+			CourseTitle:         courseDetail.CourseAggegate.Courses.CourseTitle,
+			CourseDescription:   courseDetail.CourseAggegate.CourseDescription,
+			CategoryName:        courseDetail.CourseAggegate.CourseCategory.Name,
+			CourseLevel:         courseDetail.CourseAggegate.Courses.CourseLevel,
+			AboutTheCourse:      courseDetail.CourseAggegate.Courses.AboutTheCourse,
+			CoursePrerequisites: courseDetail.CourseAggegate.Courses.Prerequisites,
+			CoverImage:          courseDetail.CourseAggegate.Courses.CoverImage,
+			Price:               courseDetail.Price,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
@@ -347,11 +353,12 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 }
 
 type UpdateCourseStatus struct {
-	Status string `json:"status"`
-	Price  string `json:"price" `
+	Status   string `json:"status"`
+	Price    string `json:"price" `
+	Duration string `json:"duration"`
 }
 
-func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
+func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 
 	var req UpdateCourseStatus
 
@@ -374,7 +381,7 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 
 		err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
 		if err != nil {
-			handleError(ctx, err)
+			validationError(ctx, err)
 			return
 		}
 	}
@@ -384,11 +391,19 @@ func (h *CourseHandler) UpdateCourseStatusAndPrice(ctx *gin.Context) {
 		parsePrice, err := strconv.ParseFloat(req.Price, 64)
 
 		if err != nil {
-			validationError(ctx, err)
+			handleError(ctx, err)
 			return
 		}
 
 		err = h.svc.UpdateCoursePrice(ctx, parsePrice, parsedID)
+		if err != nil {
+			handleError(ctx, err)
+			return
+		}
+
+	}
+	if req.Duration != "" {
+		err = h.svc.UpdateCourseDuration(ctx, req.Duration, parsedID)
 		if err != nil {
 			handleError(ctx, err)
 			return
@@ -527,13 +542,15 @@ type ProfileResponse struct {
 	UserID      uuid.UUID `json:"user_id"`
 }
 type CourseReponse struct {
-	ID                uuid.UUID `json:"course_id"`
-	CourseTitle       string    `json:"title"`
-	CategoryName      string    `json:"category"`
-	CourseLevel       string    `json:"level"`
-	CourseDescription string    `json:"description"`
-	CoverImage        string    `json:"image_url"`
-	Price             float64   `json:"price"`
+	ID                  uuid.UUID `json:"course_id"`
+	CourseTitle         string    `json:"title"`
+	CourseDescription   string    `json:"course_description"`
+	CategoryName        string    `json:"category"`
+	CourseLevel         string    `json:"level"`
+	AboutTheCourse      []string  `json:"about_the_course"`
+	CoursePrerequisites []string  `json:"course_prerequisites"`
+	CoverImage          string    `json:"image_url"`
+	Price               float64   `json:"price"`
 }
 
 // Define a response struct for chapters with only the required fields
@@ -588,14 +605,15 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			UserID:      courseDetail.CreatedBy,
 		},
 		Course: CourseReponse{
-			ID: courseDetail.ID,
-
-			CourseTitle:       courseDetail.CourseTitle,
-			CategoryName:      courseDetail.CourseCategory.Name,
-			CourseLevel:       courseDetail.CourseLevel,
-			CourseDescription: courseDetail.CourseDescription,
-			CoverImage:        courseDetail.CoverImage,
-			Price:             courseDetail.Price,
+			ID:                  courseDetail.ID,
+			CourseTitle:         courseDetail.CourseTitle,
+			CourseDescription:   courseDetail.CourseDescription,
+			CategoryName:        courseDetail.CourseCategory.Name,
+			CourseLevel:         courseDetail.CourseLevel,
+			AboutTheCourse:      courseDetail.AboutTheCourse,
+			CoursePrerequisites: courseDetail.Prerequisites,
+			CoverImage:          courseDetail.CoverImage,
+			Price:               courseDetail.Price,
 		},
 		Chapters: make([]ChapterResponseForStudent, 0),
 		Status:   courseDetail.Status,
@@ -735,12 +753,14 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 			Designation: courseDetail.Profile.Designation,
 		},
 		Course: CourseReponse{
-			ID:                courseDetail.ID,
-			CourseTitle:       courseDetail.CourseTitle,
-			CategoryName:      courseDetail.CourseCategory.Name,
-			CourseLevel:       courseDetail.CourseLevel,
-			CourseDescription: courseDetail.CourseDescription,
-			CoverImage:        courseDetail.CoverImage,
+			ID:                  courseDetail.ID,
+			CourseTitle:         courseDetail.CourseTitle,
+			CategoryName:        courseDetail.CourseCategory.Name,
+			CourseLevel:         courseDetail.CourseLevel,
+			CourseDescription:   courseDetail.CourseDescription,
+			AboutTheCourse:      courseDetail.AboutTheCourse,
+			CoursePrerequisites: courseDetail.Prerequisites,
+			CoverImage:          courseDetail.CoverImage,
 		},
 		Chapters: make([]ChapterResponseForEnrolledStudent, 0),
 		Status:   courseDetail.Status,

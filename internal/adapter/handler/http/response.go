@@ -207,6 +207,18 @@ func updateLessonResponse(lesson *domain.LessonAggregate) UpdateLessonResponse {
 	}
 }
 
+type EnrollCourseResponse struct {
+	EnrollmentID     uuid.UUID `json:"enrollment_id"`
+	CourseTrackingID uuid.UUID `json:"course_tracking_id"`
+}
+
+func enrollCourseResponse(enroll *domain.Enrollments, courseTracking *domain.UserCourseProgress) EnrollCourseResponse {
+	return EnrollCourseResponse{
+		EnrollmentID:     enroll.ID,
+		CourseTrackingID: courseTracking.Id,
+	}
+}
+
 func validationError(ctx *gin.Context, err error) {
 	errMsg := parseError(err)
 	errRsp := newErrorResponse(errMsg)
@@ -272,6 +284,7 @@ var errorStatusMap = map[error]int{
 	domain.ErrInsufficientPayment:        http.StatusBadRequest,
 	domain.ErrExisitingEmail:             http.StatusConflict,
 	domain.ErrSameLesson:                 http.StatusBadRequest,
+	domain.ErrStudentNotEnrolled:         http.StatusForbidden,
 }
 
 func handleError(ctx *gin.Context, err error) {

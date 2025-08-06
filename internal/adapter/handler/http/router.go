@@ -25,6 +25,7 @@ func NewRouter(
 	quizHandler QuizHandler,
 	notesHandler NotesHandler,
 	ratingHandler RatingHandler,
+	seedHandler SeedHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -108,7 +109,7 @@ func NewRouter(
 		course.GET("/course-category", courseHandler.GetAllCategory)
 		course.GET(":id", courseHandler.GetCourseDetails)
 		course.DELETE(":id", courseHandler.DeleteCourse)
-		course.PUT(":id/status-price", courseHandler.UpdateCourseStatusAndPrice)
+		course.PUT(":id/status-price-duration", courseHandler.UpdateCourseStatusDurationPrice)
 		course.PUT(":id", courseHandler.UpdateCourse)
 		course.POST("", courseHandler.CreateCourse)
 		course.POST("/:id/chapters", chapterHandler.CreateChapter)

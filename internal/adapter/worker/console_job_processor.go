@@ -37,7 +37,8 @@ func (p *ConsoleJobProcessor) Process(job domain.Job) error {
 	case "check-for-unverified-profile":
 		var token uuid.UUID
 		return p.processCheckUnverifiedProfile(job, token)
-
+	case "proceess-signup-email":
+		return p.processSendRegisterEmail(job)
 	default:
 		fmt.Printf("Worker: Unknown event '%s' for job %d\n", job.EventName, job.ID)
 	}
@@ -50,7 +51,7 @@ func (p *ConsoleJobProcessor) processCalculateProgress(job domain.Job) error {
 
 	// Call GetProgressPercentage
 	ctx := context.Background()
-	progress := &domain.User_Course_Progress{
+	progress := &domain.UserCourseProgress{
 		UserId:   job.Payload.UserID,
 		CourseID: job.Payload.CourseID,
 	}
@@ -121,6 +122,32 @@ func (p *ConsoleJobProcessor) processCheckUnverifiedProfile(job domain.Job, veri
 	}
 	return nil
 }
+
+func (p *ConsoleJobProcessor) processSendRegisterEmail(job domain.Job) error {
+
+	fmt.Printf("Worker: Processing 'processSendRegisterEmail' job %d\n", job.ID)
+
+	ctx := context.Background()
+	otp := &domain.OTP{
+		CustomerProfileID: job.Payload.Profile.Profile.ID,
+		Token:             uuid.New(),
+	}
+	_, err := p.UserService.CreateOTP(ctx, otp)
+	if err != nil {
+		fmt.Printf("Error in creating otp : %v\n", err)
+		return err
+	}
+
+	//call email service here
+	err = p.EmailService.SignUpEmail(&job.Payload.Profile, otp.Token)
+	if err != nil {
+		fmt.Printf("Error in sending email profile: %v\n", err)
+		return err
+	}
+	return nil
+
+}
+
 func StarUnverifiedProfileCronJobs(jobChan chan<- domain.Job) {
 	c := cron.New()
 

@@ -17,12 +17,14 @@ import (
 type UserService struct {
 	repo         port.UserRepository
 	emailService port.EmailService
+	JobService   port.JobService
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService) *UserService {
+func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService) *UserService {
 	return &UserService{
 		repo:         repo,
 		emailService: es,
+		JobService:   js,
 	}
 }
 
@@ -64,23 +66,12 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 		return nil, err
 	}
 
-	otp := &domain.OTP{
-		CustomerProfileID: user.Profile.ID,
-		Token:             uuid.New(),
-	}
 
-	_, err = s.CreateOTP(ctx, otp)
-	if err != nil {
-		return nil, err
-	}
+	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
+		Profile: *user,
+	})
 
-	//call email service here
-	err = s.emailService.SignUpEmail(user, otp.Token)
-	if err != nil {
-		return nil, err
-	}
 	return user, nil
-
 }
 
 func (s *UserService) GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.Profile, string, error) {

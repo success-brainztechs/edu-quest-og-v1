@@ -11,6 +11,13 @@ VALUES
     (gen_random_uuid(), 'Medical', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL),
     (gen_random_uuid(), 'Business', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL);
 
+INSERT INTO language ("name")
+VALUES 
+    ( 'Nepali'),
+    ('English'),
+    ('French');
+
+
 -- +goose StatementEnd
 
 -- +goose Down
