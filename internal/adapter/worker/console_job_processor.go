@@ -15,14 +15,16 @@ type ConsoleJobProcessor struct {
 	ProgressService port.ProgressTrackingService
 	UserService     port.UserService
 	EmailService    port.EmailService
+	CourseService   port.CourseService
 }
 
 // NewConsoleJobProcessor creates a new ConsoleJobProcessor.
-func NewConsoleJobProcessor(ps port.ProgressTrackingService, us port.UserService, es port.EmailService) *ConsoleJobProcessor {
+func NewConsoleJobProcessor(ps port.ProgressTrackingService, us port.UserService, es port.EmailService, cs port.CourseService) *ConsoleJobProcessor {
 	return &ConsoleJobProcessor{
 		ProgressService: ps,
 		UserService:     us,
 		EmailService:    es,
+		CourseService:   cs,
 	}
 }
 
@@ -39,6 +41,8 @@ func (p *ConsoleJobProcessor) Process(job domain.Job) error {
 		return p.processCheckUnverifiedProfile(job, token)
 	case "proceess-signup-email":
 		return p.processSendRegisterEmail(job)
+	case "process-update-course-rating":
+		return p.processUpdateCourseRating(job)
 	default:
 		fmt.Printf("Worker: Unknown event '%s' for job %d\n", job.EventName, job.ID)
 	}
@@ -143,6 +147,22 @@ func (p *ConsoleJobProcessor) processSendRegisterEmail(job domain.Job) error {
 	if err != nil {
 		fmt.Printf("Error in sending email profile: %v\n", err)
 		return err
+	}
+	return nil
+
+}
+
+func (p *ConsoleJobProcessor) processUpdateCourseRating(job domain.Job) error {
+
+	fmt.Printf("Worker: Processing 'process-update-course-rating' job %d\n", job.ID)
+
+	ctx := context.Background()
+
+	err := p.CourseService.UpdateCourseRating(ctx)
+	if err != nil {
+		fmt.Printf("Error update-course-rating: %v\n", err)
+		return err
+
 	}
 	return nil
 

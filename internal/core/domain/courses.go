@@ -16,7 +16,8 @@ type Courses struct {
 	CreatedBy         uuid.UUID `json:"created_by"`
 	Status            string    `json:"status"`
 	Price             float64   `json:"price"`
-	RatingID          uuid.UUID `json:"rating_id"`
+	Rating            string    `json:"rating"`
+	Duration          string    `json:"duration"`
 	AboutTheCourse    []string  `json:"about_the_course"`
 	Prerequisites     []string  `json:"prerequisites"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -49,10 +50,12 @@ type CourseDetailsForStudent struct {
 
 type CourseList struct {
 	Courses
-	Profile     string `json:"profile"`
-	Rating      int    `json:"rating"`
-	Category    string `json:"category"`
-	Total_count int    `json:"total_count"`
+	FirstName            string  `json:"instructor_first_name"`
+	Lastname             string  `json:"instructor_last_name"`
+	EnrolledStudentCount int     `json:"enrolled_student"`
+	Rating               float64 `json:"rating"`
+	Category             string  `json:"category"`
+	Total_count          int     `json:"total_count"`
 }
 type CourseListForEnrolledStudent struct {
 	Courses
@@ -70,4 +73,9 @@ type CourseWithInstructor struct {
 	CoverImage        string    `json:"cover_image"`
 	Category          uuid.UUID `json:"category_id"`
 	Instructor        Profile   `json:"instructor"`
+}
+type Price struct {
+	CourseID    uuid.UUID
+	Price       float64 `json:"price"`
+	PricingType string  `json:"pricing_type"`
 }

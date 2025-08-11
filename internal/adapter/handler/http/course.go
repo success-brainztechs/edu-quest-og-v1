@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -27,7 +28,7 @@ type NewCourseRequest struct {
 	Level             string   `json:"level" binding:"required,oneof=Beginner Intermediate Advance"`
 	ImageUrl          string   `json:"image_url" binding:"required"`
 	AboutTheCourse    []string `json:"about_the_course"`
-	AddPrerequisite   []string `json:"prerequisites"`
+	AddPrerequisite   []string `json:"course_prerequisites"`
 }
 
 func (h *CourseHandler) CreateCourse(ctx *gin.Context) {
@@ -262,6 +263,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 		return
 	}
 
+	fmt.Println("course_category", courseDetail.CourseAggegate.CourseCategory.Name)
 	response := CourseResponse{
 		Course: CourseReponse{
 			ID:                  courseDetail.CourseAggegate.Courses.ID,
@@ -353,9 +355,10 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 }
 
 type UpdateCourseStatus struct {
-	Status   string `json:"status"`
-	Price    string `json:"price" `
-	Duration string `json:"duration"`
+	Status      string `json:"status"`
+	Price       string `json:"price"`
+	PricingType string `json:"pricing_type"`
+	Duration    string `json:"duration"`
 }
 
 func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
@@ -395,7 +398,12 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 			return
 		}
 
-		err = h.svc.UpdateCoursePrice(ctx, parsePrice, parsedID)
+		price := domain.Price{
+			CourseID:    parsedID,
+			Price:       parsePrice,
+			PricingType: req.PricingType,
+		}
+		err = h.svc.UpdateCoursePrice(ctx, &price)
 		if err != nil {
 			handleError(ctx, err)
 			return
@@ -475,13 +483,17 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	var items []CourseSummaryResponse
 	for _, c := range courses {
 		items = append(items, CourseSummaryResponse{
-			CourseID:       c.ID,
-			Title:          c.CourseTitle,
-			InstructorName: c.Profile,
-			Price:          c.Price,
-			Rating:         c.Rating,
-			Image:          c.CoverImage,
-			Category:       c.Category,
+			CourseID:        c.ID,
+			CourseDuration:  c.Duration,
+			Firstname:       c.FirstName,
+			LastName:        c.Lastname,
+			CourseLevel:     c.CourseLevel,
+			EnrolledStudent: c.EnrolledStudentCount,
+			Title:           c.CourseTitle,
+			Price:           c.Price,
+			Rating:          c.Rating,
+			Image:           c.CoverImage,
+			Category:        c.Category,
 		})
 	}
 	paged := NewPaginatedData(items, parsedsize, parsedsize, total_count)

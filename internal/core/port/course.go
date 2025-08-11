@@ -29,12 +29,15 @@ type CourseRepository interface {
 	//GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetChapterCount(ctx context.Context, course_id uuid.UUID) (int, error)
 	GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error)
-	UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error
 	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error)
 	GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
 	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
 	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
+	GetLessondurationsFromCourseID(ctx context.Context, courseID uuid.UUID) ([]*string, error)
+	UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error
+	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
+	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
@@ -48,10 +51,13 @@ type CourseService interface {
 	GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error)
 	GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error)
-	UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error
 	GetAllCourse(ctx context.Context, categoryParam, userParam string, page, size uint64, searchstring string) ([]*domain.CourseList, int, error)
 	GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error)
 	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)
 	GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error)
 	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
+	CalculateCourseDuration(ctx context.Context, courseID uuid.UUID) (string, error)
+	UpdateCourseRating(ctx context.Context) error
+	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
+	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
 }

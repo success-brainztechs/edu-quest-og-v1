@@ -14,6 +14,7 @@ type Lessons struct {
 	IsCompleted bool       `json:"is_completed"`
 	Notes       string     `json:"notes"`
 	Preview     bool       `json:"preview"`
+	Duration    string     `json:"lesson_duration"`
 	VideoID     *uuid.UUID `json:"video_id"`
 	PdfID       *uuid.UUID `json:"pdf_id"`
 	QuizID      *uuid.UUID `json:"quiz_id"`

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,13 +17,15 @@ type CourseService struct {
 	repo              port.CourseRepository
 	enrollmentService port.EnrollmentService
 	AwsService        port.AwsService
+	RatingService     port.RatingsRepository
 }
 
-func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService) *CourseService {
+func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService, ratingService port.RatingsRepository) *CourseService {
 	return &CourseService{
 		repo:              repo,
 		enrollmentService: eservice,
 		AwsService:        Awssvc,
+		RatingService:     ratingService,
 	}
 }
 
@@ -204,8 +207,8 @@ func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, c
 
 }
 
-func (s *CourseService) UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error {
-	return s.repo.UpdateCoursePrice(ctx, price, courseID)
+func (s *CourseService) UpdateCoursePrice(ctx context.Context, price *domain.Price) error {
+	return s.repo.UpdateCoursePrice(ctx, price)
 }
 func (s *CourseService) UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error {
 	return s.repo.UpdateCourseDuration(ctx, duration, courseID)
@@ -224,7 +227,6 @@ func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) er
 	}
 
 	return nil
-
 }
 
 func (s *CourseService) GetCategoryName(ctx context.Context) ([]domain.CategoryList, error) {
@@ -356,4 +358,46 @@ func (s *CourseService) GetCourseByID(ctx context.Context, courseID uuid.UUID) (
 
 func (s *CourseService) GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error) {
 	return s.repo.GetCourseWithInstructorByID(ctx, courseID)
+}
+
+func (s *CourseService) CalculateCourseDuration(ctx context.Context, courseID uuid.UUID) (string, error) {
+	totalDurations, err := s.repo.GetLessondurationsFromCourseID(ctx, courseID)
+	if err != nil {
+		return "", err
+	}
+	var total time.Duration
+	for _, d := range totalDurations {
+		duration, err := time.ParseDuration(*d)
+		if err != nil {
+			fmt.Printf("Invalid duration: %s\n", *d)
+			continue
+		}
+		total += duration
+	}
+	hours := int(total.Hours())
+	minutes := int(total.Minutes()) % 60
+	seconds := int(total.Seconds()) % 60
+
+	totalTimeinStringtring := fmt.Sprintf("%dH%dm%ds", hours, minutes, seconds)
+
+	return totalTimeinStringtring, nil
+}
+func (s *CourseService) UpdateCourseRating(ctx context.Context) error {
+
+	courseRating, err := s.RatingService.GetCourseRating(ctx)
+	if err != nil {
+		return err
+	}
+	for _, courses := range courseRating {
+		err = s.repo.UpdateCourseRating(ctx, courses)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+
+}
+func (s *CourseService) UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error {
+	return s.repo.UpdateEnrolledStudents(ctx, courseID)
 }

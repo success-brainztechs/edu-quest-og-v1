@@ -23,3 +23,7 @@ type Rating struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 	DeletedAt     *time.Time `json:"deleted_at,"`
 }
+type CourseRating struct {
+	CourseID        uuid.UUID `json:"course_id"`
+	AvgCourseRating float64   `json:"avg_course_rating"`
+}

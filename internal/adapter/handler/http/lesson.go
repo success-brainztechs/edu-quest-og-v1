@@ -1,6 +1,8 @@
 package http
 
 import (
+	"time"
+
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -8,11 +10,14 @@ import (
 )
 
 type LessonHandler struct {
-	svc port.LessonService
+	svc  port.LessonService
+	csvc port.CourseService
 }
 
-func NewLessonHandler(service port.LessonService) *LessonHandler {
-	return &LessonHandler{svc: service}
+func NewLessonHandler(service port.LessonService, csv port.CourseService) *LessonHandler {
+	return &LessonHandler{
+		svc:  service,
+		csvc: csv}
 }
 
 type VideoRequest struct {
@@ -32,11 +37,12 @@ type QuizRequest struct {
 }
 
 type NewLessonRequest struct {
-	Type  string        `json:"type" binding:"required"`
-	Order int           `json:"order"`
-	Video *VideoRequest `json:"video"`
-	Pdf   *PdfRequest   `json:"pdf"`
-	Quiz  *QuizRequest  `json:"quiz"`
+	Type     string        `json:"type" binding:"required"`
+	Order    int           `json:"order"`
+	Duration string        `json:"lesson_duration"`
+	Video    *VideoRequest `json:"video"`
+	Pdf      *PdfRequest   `json:"pdf"`
+	Quiz     *QuizRequest  `json:"quiz"`
 }
 
 func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
@@ -59,6 +65,18 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 	parsedID, err := uuid.Parse(cid)
 	if err != nil {
 		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	courseID := ctx.Param("id")
+	parsedCourseID, err := uuid.Parse(courseID)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	_, err = time.ParseDuration(req.Duration)
+	if err != nil {
+		validationError(ctx, domain.ErrinDurationFormat)
 		return
 	}
 
@@ -111,6 +129,7 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 
 	lesson := domain.Lessons{
 		ChapterID:  parsedID,
+		Duration:   req.Duration,
 		LessonType: req.Type,
 		Order:      req.Order,
 	}
@@ -133,6 +152,18 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		handleSuccess(ctx, resp)
 		return
 
+	}
+
+	courseDuration, err := h.csvc.CalculateCourseDuration(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = h.csvc.UpdateCourseDuration(ctx, courseDuration, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
 	}
 
 	resp := createLessonResponse(newLesson)
@@ -209,6 +240,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
+
 	resp := updateLessonResponse(updatedLesson)
 
 	handleSuccess(ctx, resp)

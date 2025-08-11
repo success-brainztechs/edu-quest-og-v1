@@ -55,6 +55,7 @@ func (r *RatingsRepository) UpdateRatings(ctx context.Context, ratings *domain.R
 		Set("usefulness", ratings.Usefulness).
 		Set("value_for_money", ratings.ValueForMoney).
 		Set("comment", ratings.Comment).
+		Set("overall", ratings.Overall).
 		Set("updated_at", time.Now()).
 		Where(sq.Eq{"rating_token": ratings.RatingToken}).
 		PlaceholderFormat(sq.Dollar).
@@ -68,7 +69,6 @@ func (r *RatingsRepository) UpdateRatings(ctx context.Context, ratings *domain.R
 		return err
 	}
 
-	fmt.Println(query)
 	return err
 }
 
@@ -154,4 +154,38 @@ func (r *RatingsRepository) GetRatingByTokenIfValid(ctx context.Context, token u
 	}
 
 	return &rating, true, nil
+}
+
+func (r *RatingsRepository) GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error) {
+	query := `
+		SELECT
+			course_id,
+			AVG(overall) AS avg_course_rating
+		FROM
+			ratings
+		GROUP BY
+			course_id
+	`
+
+	rows, err := r.DB.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch course ratings: %w", err)
+	}
+	defer rows.Close()
+
+	var ratings []*domain.CourseRating
+
+	for rows.Next() {
+		var rating domain.CourseRating
+		if err := rows.Scan(&rating.CourseID, &rating.AvgCourseRating); err != nil {
+			return nil, fmt.Errorf("failed to scan course rating: %w", err)
+		}
+		ratings = append(ratings, &rating)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("row iteration error: %w", err)
+	}
+
+	return ratings, nil
 }

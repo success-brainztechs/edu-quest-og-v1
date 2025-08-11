@@ -94,24 +94,32 @@ func newUpdateCourseResponse(course *domain.Courses) UpdateCourse {
 }
 
 type CourseSummaryResponse struct {
-	CourseID       uuid.UUID `json:"course_id"`
-	Title          string    `json:"title"`
-	InstructorName string    `json:"instructor_name"`
-	Price          float64   `json:"price"`
-	Rating         int       `json:"rating"`
-	Image          string    `json:"image"`
-	Category       string    `json:"category"`
+	CourseID        uuid.UUID `json:"course_id"`
+	Title           string    `json:"title"`
+	Firstname       string    `json:"first_name"`
+	LastName        string    `json:"last_name"`
+	CourseLevel     string    `json:"course_level"`
+	Price           float64   `json:"price"`
+	EnrolledStudent int       `json:"enrolled_student"`
+	CourseDuration  string    `json:"course_duration"`
+	Rating          float64   `json:"rating"`
+	Image           string    `json:"image"`
+	Category        string    `json:"category"`
 }
 
 func newCourseSummaryResponse(c *domain.CourseList) CourseSummaryResponse {
 	return CourseSummaryResponse{
-		CourseID:       c.ID,
-		Title:          c.CourseTitle,
-		InstructorName: c.Profile,
-		Price:          c.Price,
-		Rating:         c.Rating,
-		Image:          c.CoverImage,
-		Category:       c.Category,
+		CourseID:        c.ID,
+		Firstname:       c.FirstName,
+		LastName:        c.Lastname,
+		CourseLevel:     c.CourseLevel,
+		EnrolledStudent: c.EnrolledStudentCount,
+		CourseDuration:  c.Duration,
+		Title:           c.CourseTitle,
+		Price:           c.Price,
+		Rating:          c.Rating,
+		Image:           c.CoverImage,
+		Category:        c.Category,
 	}
 }
 
@@ -187,11 +195,13 @@ func createQuizLessonResponse(lesson *domain.LessonAggregate) CreateQuizLessonRe
 
 type CreateLessonResponse struct {
 	LessonID uuid.UUID `json:"lesson_id"`
+	Duration string    `json:"duration"`
 }
 
 func createLessonResponse(lesson *domain.LessonAggregate) CreateLessonResponse {
 	return CreateLessonResponse{
 		LessonID: lesson.ID,
+		Duration: lesson.Duration,
 	}
 }
 
@@ -285,6 +295,7 @@ var errorStatusMap = map[error]int{
 	domain.ErrExisitingEmail:             http.StatusConflict,
 	domain.ErrSameLesson:                 http.StatusBadRequest,
 	domain.ErrStudentNotEnrolled:         http.StatusForbidden,
+	domain.ErrinDurationFormat:           http.StatusBadRequest,
 }
 
 func handleError(ctx *gin.Context, err error) {

@@ -10,11 +10,14 @@ import (
 )
 
 type RatingHandler struct {
-	Service port.RatingService
+	Service    port.RatingService
+	JobService port.JobService
 }
 
-func NewRatingHandler(service port.RatingService) *RatingHandler {
-	return &RatingHandler{Service: service}
+func NewRatingHandler(service port.RatingService, js port.JobService) *RatingHandler {
+	return &RatingHandler{
+		Service:    service,
+		JobService: js}
 }
 
 type RateCourseRequest struct {
@@ -61,6 +64,7 @@ func (h *RatingHandler) RateCourse(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
+	h.JobService.CreateJob("process-update-course-rating", domain.JobPayload{})
 
 	handleSuccess(ctx, nil)
 }

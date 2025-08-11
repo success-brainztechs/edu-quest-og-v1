@@ -21,11 +21,11 @@ var (
 	ErrExisitingEmail     = errors.New("email already exists")
 	ErrBadVideoRequest    = errors.New("video_request is required for type 'video' and type video")
 	ErrBadPdfRequest      = errors.New("video_request is required for type 'pdf' and type pdf")
-	ErrStudentNotEnrolled = errors.New("Student is Not Enrolled")
-
-	ErrBadQuizRequest = errors.New("video_request is required for type 'quiz' and type quiz")
-	ErrSameLesson     = errors.New("lesson with the same title already exists in this chapter")
-	ErrMissingField   = errors.New(" at least one language,category, audience level,teaching method should be selected")
+	ErrStudentNotEnrolled = errors.New("student is Not Enrolled")
+	ErrinDurationFormat   = errors.New("invalid duration format: use format like 1h30m")
+	ErrBadQuizRequest     = errors.New("video_request is required for type 'quiz' and type quiz")
+	ErrSameLesson         = errors.New("lesson with the same title already exists in this chapter")
+	ErrMissingField       = errors.New(" at least one language,category, audience level,teaching method should be selected")
 
 	// ErrInsufficientStock is an error for when product stock is not enough
 	ErrInsufficientStock = errors.New("product stock is not enough")

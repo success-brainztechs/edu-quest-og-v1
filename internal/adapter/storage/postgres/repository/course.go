@@ -189,8 +189,6 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}
-	fmt.Println(query)
-	fmt.Println(args...)
 
 	var course domain.CourseWithInstructor
 
@@ -200,6 +198,7 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 		&course.CourseDescription,
 		&course.CourseLevel,
 		&course.CoverImage,
+		&course.Category,
 		&course.Instructor.ID,
 		&course.Instructor.FirstName,
 		&course.Instructor.LastName,
@@ -260,6 +259,7 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 
 	return course, nil
 }
+
 func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error) {
 	query, args, err := sq.
 		Select("id", "title", "status", "price").
@@ -288,11 +288,31 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 
 	return courses, nil
 }
-func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, price float64, courseID uuid.UUID) error {
+func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error {
 	query, args, err := sq.
 		Update("courses").
-		Set("price", price).
-		Where(sq.Eq{"id": courseID}).
+		Set("price", pricing.Price).
+		Set("pricing_type", pricing.PricingType).
+		Where(sq.Eq{"id": pricing.CourseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, execErr := cr.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+		return execErr
+	}
+	return nil
+
+}
+func (cr *CourseRepository) UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error {
+	query, args, err := sq.
+		Update("courses").
+		Set("course_rating", rating.AvgCourseRating).
+		Where(sq.Eq{"id": rating.CourseID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -650,7 +670,6 @@ FROM
 		courseDetail.Chapters = append(courseDetail.Chapters, *chapter)
 	}
 
-	fmt.Println("this is courseDetail in repo ", courseDetail)
 	return &courseDetail, nil
 }
 
@@ -812,27 +831,47 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 }
 
 func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error) {
-	var rating sql.NullString
+	var rating sql.NullFloat64
 	var price sql.NullFloat64
 	var totalCount int
 
 	query := sq.
 		Select(
-			`c.id`,
-			`c.title`,
-			`c.price`,
-			`c.cover_image`,
-			`c.course_rating`,
-			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
-			`CC.NAME`,
-			`Count(*)Over() AS total_count`).
-		From("courses AS c").
-		LeftJoin("Course_Category AS CC ON CC.id = C.category_id").
-		LeftJoin("users AS u ON u.id=c.created_by").
-		LeftJoin("profile AS p ON p.user_id = u.id").
-		Where(sq.Eq{"c.status": "published"}).
-		Where("c.deleted_at is NULL").
-		OrderBy("c.CREATED_AT DESC").
+			"C.ID",
+			"C.TITLE",
+			"C.PRICE",
+			"C.LEVEL",
+			"C.COVER_IMAGE",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"CC.NAME",
+			"C.COURSE_DURATION",
+			"C.COURSE_RATING AS COURSE_RATING",
+			"COUNT(DISTINCT E.id) AS ENROLLMENT_COUNT",
+			"COUNT(*) OVER () AS TOTAL_COUNT",
+		).
+		From("COURSES C").
+		LeftJoin("COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID").
+		LeftJoin("USERS AS U ON U.ID = C.CREATED_BY").
+		LeftJoin("ENROLLMENTS AS E ON E.COURSE_ID = C.ID").
+		LeftJoin("PROFILE AS P ON P.USER_ID = U.ID").
+		LeftJoin("RATINGS AS R ON R.COURSE_ID = C.ID").
+		Where(sq.Eq{"C.STATUS": "published"}).
+		Where(sq.Expr("C.DELETED_AT IS NULL")).
+		GroupBy(
+			"C.ID",
+			"C.TITLE",
+			"C.PRICE",
+			"C.LEVEL",
+			"C.COVER_IMAGE",
+			"C.COURSE_RATING",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"CC.NAME",
+			"C.COURSE_DURATION",
+			"C.CREATED_AT",
+		).
+		OrderBy("C.CREATED_AT DESC").
 		Limit(size).Offset((page - 1) * size)
 
 	if len(categoryIDs) > 0 {
@@ -851,7 +890,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
-
+	fmt.Println(sqlQuery)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -871,10 +910,14 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 			&course.ID,
 			&course.CourseTitle,
 			&price,
+			&course.CourseLevel,
 			&course.CoverImage,
-			&rating,
-			&course.Profile,
+			&course.FirstName,
+			&course.Lastname,
 			&course.Category,
+			&course.Duration,
+			&rating,
+			&course.EnrolledStudentCount,
 			&totalCount,
 		)
 		if err != nil {
@@ -885,6 +928,11 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 			course.Price = price.Float64
 		} else {
 			course.Price = 0
+		}
+		if rating.Valid {
+			course.Rating = rating.Float64
+		} else {
+			course.Rating = 0
 		}
 		courseList = append(courseList, &course)
 
@@ -1061,6 +1109,8 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 	if err != nil {
 		return nil, err
 	}
+	fmt.Println("query thissss ", query)
+	fmt.Println("args", args)
 
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
@@ -1656,7 +1706,6 @@ func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID
 			`c.price`,
 			`c.cover_image`,
 			`c.course_rating`,
-			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
 			`CC.NAME`,
 		).From("courses AS c").
 		LeftJoin("Course_Category AS CC ON CC.id = C.category_id").
@@ -1679,7 +1728,6 @@ func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID
 		&price,
 		&CourseList.CoverImage,
 		&rating,
-		&CourseList.Profile,
 		&CourseList.Category,
 	)
 	if err != nil {
@@ -1687,4 +1735,55 @@ func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID
 	}
 	return &CourseList, nil
 
+}
+
+func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, courseID uuid.UUID) ([]*string, error) {
+	query, args, err := sq.
+		Select("L.LESSON_DURATION").
+		From("LESSONS L").
+		LeftJoin("CHAPTERS CH ON CH.ID = L.CHAPTER_ID").
+		LeftJoin("COURSES C ON C.ID = CH.COURSE_ID").
+		Where(sq.Eq{"c.id": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(query)
+	if err != nil {
+		return nil, errors.New("error creating the query")
+	}
+	rows, err := cr.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var durations []*string
+
+	for rows.Next() {
+		var duration *string
+		if err := rows.Scan(&duration); err != nil {
+			return nil, err
+		}
+		durations = append(durations, duration)
+	}
+	return durations, nil
+}
+
+func (cr *CourseRepository) UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error {
+	query, args, err := sq.
+		Update("courses").
+		Set("enrolled_students", sq.Expr("COALESCE(enrolled_students, 0) + 1")).
+		Where(sq.Eq{"id": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+
+	_, err = cr.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

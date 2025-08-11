@@ -88,18 +88,18 @@ func main() {
 	roleHandler := http.NewRoleHandler(roleService)
 
 	EnrollmentLessonRepo := repository.NewEnrollmentLessonRepository(db)
+	ratingRepository := repository.NewRatingsRepository(db)
 
 	EnrollmentRepo := repository.NewEnrollmentRepository(db)
 	courseRepo := repository.NewCourseRepository(db)
 	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, emailService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 
-	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository)
 	courseHander := http.NewCourseHandler(courseService)
-	ratingRepository := repository.NewRatingsRepository(db)
 
 	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
-	ratingHandler := http.NewRatingHandler(ratingService)
+	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
 	chapterRepo := repository.NewChapterRepository(db)
 	chapterService := service.NewChapterService(chapterRepo, courseRepo)
@@ -107,7 +107,7 @@ func main() {
 
 	LessonRepo := repository.NewLessonRepository(db)
 	LessonService := service.NewLessonService(LessonRepo, awsService)
-	LessonHandler := http.NewLessonHandler(LessonService)
+	LessonHandler := http.NewLessonHandler(LessonService, courseService)
 
 	QuizRepo := repository.NewQuizRepository(db)
 	QuizService := service.NewQuizService(QuizRepo)
@@ -121,7 +121,7 @@ func main() {
 	NoteService := service.NewNoteService(NotesRepo)
 	NotesHandler := http.NewNotesHandler(NoteService)
 
-	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService)
+	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService, courseService)
 
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)

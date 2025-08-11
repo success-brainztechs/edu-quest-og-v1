@@ -13,6 +13,7 @@ type RatingsRepository interface {
 	DeleteRatingsToken(ctx context.Context, id uuid.UUID) error
 	GetCourseIDFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (uuid.UUID, error)
 	GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error)
+	GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error)
 }
 type RatingService interface {
 	CreateRatings(ctx context.Context, ratings *domain.Rating) (*domain.Rating, error)
@@ -20,4 +21,5 @@ type RatingService interface {
 	DeleteRatingsToken(ctx context.Context, id uuid.UUID) error
 	GetCourseIDFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (uuid.UUID, error)
 	GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error)
+	GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error)
 }

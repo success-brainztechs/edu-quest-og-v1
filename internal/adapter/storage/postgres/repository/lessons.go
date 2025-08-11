@@ -63,12 +63,13 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	}()
 
 	columns := []string{
-		"id", "chapter_id", "lesson_type", "created_at", "updated_at", "lesson_order",
+		"id", "chapter_id", "lesson_type", "lesson_duration", "created_at", "updated_at", "lesson_order",
 	}
 	values := []any{
 		lessons.ID,
 		lessons.ChapterID,
 		lessons.LessonType,
+		lessons.Duration,
 		lessons.CreatedAt,
 		lessons.UpdatedAt,
 		lessons.Order,
@@ -78,7 +79,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		Insert("lessons").
 		Columns(columns...).
 		Values(values...).
-		Suffix("Returning id, chapter_id, lesson_type, created_at, updated_at, lesson_order").
+		Suffix("Returning id, chapter_id,lesson_duration ,lesson_type, created_at, updated_at, lesson_order").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -88,6 +89,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 	err = lr.DB.QueryRow(ctx, query, args...).Scan(
 		&lessons.ID,
 		&lessons.ChapterID,
+		&lessons.Duration,
 		&lessons.LessonType,
 		&lessons.CreatedAt,
 		&lessons.UpdatedAt,
