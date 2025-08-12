@@ -110,10 +110,6 @@ func main() {
 	chapterService := service.NewChapterService(chapterRepo, courseRepo)
 	chapterHandler := http.NewChapterHandler(chapterService)
 
-	LessonRepo := repository.NewLessonRepository(db)
-	LessonService := service.NewLessonService(LessonRepo, awsService)
-	LessonHandler := http.NewLessonHandler(LessonService, courseService)
-
 	QuizRepo := repository.NewQuizRepository(db)
 	QuizService := service.NewQuizService(QuizRepo)
 	QuizHandler := http.NewQuizHandler(QuizService)
