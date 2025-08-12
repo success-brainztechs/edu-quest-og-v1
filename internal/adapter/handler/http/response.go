@@ -93,6 +93,52 @@ func newUpdateCourseResponse(course *domain.Courses) UpdateCourse {
 	}
 }
 
+type CourseDetailsForInstructorDashboardResponse struct {
+	ID                   uuid.UUID `json:"id"`
+	Title                string    `json:"course_title"`
+	Price                float64   `json:"price"`
+	Description          string    `json:"course_description"`
+	Level                string    `json:"course_level"`
+	Status               string    `json:"course_status"`
+	CoverImage           string    `json:"cover_image"`
+	EnrolledStudentCount int       `json:"enrolled_student"`
+	LessonCount          int       `json:"lesson_count"`
+	Rating               float64   `json:"rating"`
+	Category             string    `json:"category"`
+	Duration             string    `json:"duration"`
+	Revenue              float64   `json:"revenue"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+func newwCourseDetailsForInstructorDashboardResponse(course *domain.CourseList) CourseDetailsForInstructorDashboardResponse {
+	return CourseDetailsForInstructorDashboardResponse{
+		ID:                   course.ID,
+		Description:          course.CourseDescription,
+		Title:                course.CourseTitle,
+		Price:                course.Price,
+		Status:               course.Status,
+		Level:                course.CourseLevel,
+		CoverImage:           course.CoverImage,
+		EnrolledStudentCount: course.EnrolledStudentCount,
+		LessonCount:          course.LessonCount,
+		Rating:               course.Rating,
+		Category:             course.Category,
+		Duration:             course.Duration,
+		Revenue:              course.Revenue,
+		CreatedAt:            course.CreatedAt,
+		UpdatedAt:            course.UpdatedAt,
+	}
+}
+
+func newCourseListResponses(courses []*domain.CourseList) []CourseDetailsForInstructorDashboardResponse {
+	res := make([]CourseDetailsForInstructorDashboardResponse, len(courses))
+	for i, course := range courses {
+		res[i] = newwCourseDetailsForInstructorDashboardResponse(course)
+	}
+	return res
+}
+
 type CourseSummaryResponse struct {
 	CourseID        uuid.UUID `json:"course_id"`
 	Title           string    `json:"title"`
@@ -120,6 +166,51 @@ func newCourseSummaryResponse(c *domain.CourseList) CourseSummaryResponse {
 		Rating:          c.Rating,
 		Image:           c.CoverImage,
 		Category:        c.Category,
+	}
+}
+
+type ReviewAndStatsResponse struct {
+	InstructorStats *InstructorStatsResponse `json:"instructor_stats"`
+	Reviews         []*ReviewResponse        `json:"reviews"`
+}
+
+type InstructorStatsResponse struct {
+	CourseCount     int `json:"course_count"`
+	TotalEnrollment int `json:"total_enrollment"`
+}
+
+type ReviewResponse struct {
+	ProfilePic string    `json:"profile_pic"`
+	FirstName  string    `json:"first_name"`
+	LastName   string    `json:"last_name"`
+	Overall    float64   `json:"overall"`
+	CreatedAt  time.Time `json:"created_at"`
+	Comment    string    `json:"comment"`
+}
+
+func reviewAndStatsResponse(instructor *domain.Instructor, reviews []*domain.Review) ReviewAndStatsResponse {
+	// Map instructor stats
+	instructorStats := &InstructorStatsResponse{
+		CourseCount:     instructor.TotalCourses,
+		TotalEnrollment: instructor.TotalEnrolledStudents,
+	}
+
+	// Map reviews
+	reviewResponses := make([]*ReviewResponse, 0, len(reviews))
+	for _, r := range reviews {
+		reviewResponses = append(reviewResponses, &ReviewResponse{
+			ProfilePic: r.ProfilePic,
+			FirstName:  r.FirstName,
+			LastName:   r.LastName,
+			Overall:    r.Overall,
+			CreatedAt:  r.CreatedAt,
+			Comment:    r.Comment,
+		})
+	}
+
+	return ReviewAndStatsResponse{
+		InstructorStats: instructorStats,
+		Reviews:         reviewResponses,
 	}
 }
 
@@ -214,6 +305,38 @@ func updateLessonResponse(lesson *domain.LessonAggregate) UpdateLessonResponse {
 	return UpdateLessonResponse{
 		LessonID: lesson.ID,
 		Message:  "Update Successfully",
+	}
+}
+
+type CategoryResponse struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func newCategoryResponse(c *domain.CourseCategory) *CategoryResponse {
+	return &CategoryResponse{
+		ID:   c.ID,
+		Name: c.Name,
+	}
+}
+
+func newCategoryListResponse(cats []*domain.CourseCategory) []*CategoryResponse {
+	res := make([]*CategoryResponse, len(cats))
+	for i, cat := range cats {
+		res[i] = newCategoryResponse(cat)
+	}
+	return res
+}
+
+type LanguageAndCategoryResponse struct {
+	Languages  []*domain.Language  `json:"languages"`
+	Categories []*CategoryResponse `json:"categories"`
+}
+
+func newLanguageAndCategoryResponse(langs []*domain.Language, cats []*domain.CourseCategory) LanguageAndCategoryResponse {
+	return LanguageAndCategoryResponse{
+		Languages:  langs,
+		Categories: newCategoryListResponse(cats),
 	}
 }
 

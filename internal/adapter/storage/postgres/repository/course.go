@@ -176,8 +176,18 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error) {
 	query, args, err := sq.
 		Select(
-			"C.ID", "C.TITLE", "C.description", "C.LEVEL", "C.COVER_IMAGE", "C.CATEGORY_ID",
-			"P.ID", "P.FIRSTNAME", "P.LASTNAME", "P.EMAIL", "P.PHONENUMBER", "P.USER_ID",
+			"C.ID",
+			"C.TITLE",
+			"C.description",
+			"C.LEVEL",
+			"C.COVER_IMAGE",
+			"C.CATEGORY_ID",
+			"P.ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+			"P.PHONENUMBER",
+			"P.USER_ID",
 		).
 		From("COURSES AS C").
 		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
@@ -830,6 +840,110 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 
 }
 
+func (r *CourseRepository) GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error) {
+
+	var courseRate, price sql.NullFloat64
+	var enrolledStudent sql.NullInt16
+	var duration sql.NullString
+
+	query := `
+        SELECT
+            C.ID,
+            C.TITLE,
+			C.DESCRIPTION,
+            C.PRICE,
+            C.LEVEL,
+            C.COVER_IMAGE,
+            C.COURSE_RATING,
+            C.STATUS,
+            C.CREATED_AT,
+            C.UPDATED_AT,
+            COUNT(DISTINCT L.ID) AS LESSON_COUNT,
+            P.FIRSTNAME,
+            P.LASTNAME,
+            CC.NAME,
+            C.COURSE_DURATION,
+            C.ENROLLED_STUDENT AS ENROLLED_STUDENT,
+            COUNT(*) OVER () AS TOTAL_COUNT
+        FROM
+            COURSES C
+            LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL
+            LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
+            LEFT JOIN COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID
+            LEFT JOIN USERS AS U ON U.ID = C.CREATED_BY
+            LEFT JOIN ENROLLMENTS AS E ON E.COURSE_ID = C.ID
+            LEFT JOIN PROFILE AS P ON P.USER_ID = U.ID
+            LEFT JOIN RATINGS AS R ON R.COURSE_ID = C.ID
+        WHERE
+            C.CREATED_BY = $1
+            AND C.DELETED_AT IS NULL
+        GROUP BY
+            C.ID,
+            C.TITLE,
+            C.PRICE,
+            C.LEVEL,
+            C.COVER_IMAGE,
+            C.COURSE_RATING,
+            P.FIRSTNAME,
+            P.LASTNAME,
+            CC.NAME,
+            C.COURSE_DURATION,
+            C.CREATED_AT
+        ORDER BY
+            C.CREATED_AT DESC
+    `
+
+	rows, err := r.DB.Query(ctx, query, instructorID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var courses []*domain.CourseList
+	for rows.Next() {
+		var c domain.CourseList
+		err := rows.Scan(
+			&c.ID,
+			&c.CourseTitle,
+			&c.CourseDescription,
+			&price,
+			&c.CourseLevel,
+			&c.CoverImage,
+			&courseRate,
+			&c.Status,
+			&c.CreatedAt,
+			&c.UpdatedAt,
+			&c.LessonCount,
+			&c.FirstName,
+			&c.Lastname,
+			&c.Category,
+			&duration,
+			&enrolledStudent,
+			&c.TotalCount,
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		if courseRate.Valid {
+			c.Rating = courseRate.Float64
+		}
+		if price.Valid {
+			c.Price = price.Float64
+		}
+		if duration.Valid {
+			c.Duration = duration.String
+		}
+		if enrolledStudent.Valid {
+			c.EnrolledStudentCount = int(enrolledStudent.Int16)
+		}
+		courses = append(courses, &c)
+	}
+
+	return courses, nil
+}
+
 func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error) {
 	var rating sql.NullFloat64
 	var price sql.NullFloat64
@@ -1056,39 +1170,287 @@ func (cr *CourseRepository) GetCategoryName(ctx context.Context) ([]domain.Categ
 
 }
 
-func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
-	//var lastname sql.NullString
+// func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 
+// 	query, args, err := sq.Select(
+// 		"P.firstname",
+// 		"P.lastname",
+// 		"P.USER_ID",
+// 		"P.PROFILE_PIC",
+// 		"C.ID AS course_id",
+// 		"C.TITLE",
+// 		"C.LEVEL",
+// 		"C.COVER_IMAGE",
+// 		"c.description",
+// 		"C.about_the_course",
+// 		"C.prerequisites",
+// 		"C.STATUS",
+// 		"CAT.NAME AS category_name",
+// 		"CH.ID AS chapter_id",
+// 		"CH.TITLE AS chapter_title",
+// 		"CH.DESCRIPTION AS chapter_description",
+// 		"CH.CHAPTER_ORDER",
+// 		"CH.STATUS AS chapter_status",
+// 		"L.ID AS lesson_id",
+// 		"L.LESSON_TYPE",
+// 		"L.LESSON_ORDER",
+// 		"V.ID",
+// 		"V.TITLE AS video_title",
+// 		"CASE WHEN L.PREVIEW = TRUE THEN V.VIDEO_URL ELSE NULL END AS VIDEO_URL",
+// 		"PDF.ID",
+// 		"PDF.TITLE AS pdf_title",
+// 		"Q.ID AS QUIZ_ID",
+// 		"Q.TITLE AS QUIZ_TITLE",
+// 		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
+// 	).
+// 		From("COURSES C").
+// 		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
+// 		Join("PROFILE P ON P.USER_ID = U.ID AND P.DELETED_AT IS NULL").
+// 		Join("COURSE_CATEGORY CAT ON CAT.ID = C.CATEGORY_ID").
+// 		LeftJoin("CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL").
+// 		LeftJoin("LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL").
+// 		LeftJoin("VIDEOS V ON V.LESSON_ID = L.ID AND V.DELETED_AT IS NULL").
+// 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
+// 		LeftJoin("QUIZ Q ON Q.LESSON_ID = L.ID AND Q.DELETED_AT IS NULL").
+// 		Where(sq.Eq{"C.ID": courseID}).
+// 		Where(sq.Eq{"C.status": "published"}).
+// 		Where(sq.Eq{"CH.status": "published"}).
+// 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
+// 		PlaceholderFormat(sq.Dollar).
+// 		ToSql()
+
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	rows, err := cr.DB.Query(ctx, query, args...)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	defer rows.Close()
+
+// 	var courseDetail *domain.CourseDetailsForStudent
+
+// 	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
+
+// 	for rows.Next() {
+// 		var (
+// 			firstname           string
+// 			lastname            string
+// 			designation         sql.NullString
+// 			createdBy           uuid.UUID
+// 			courseID            uuid.UUID
+// 			courseTitle         string
+// 			courseLevel         string
+// 			coverImage          string
+// 			courseStatus        string
+// 			courseDescription   string
+// 			AboutTheCourse      []string
+// 			coursePrerequisites []string
+// 			categoryName        string
+// 			chapterID           uuid.NullUUID
+// 			chapterTitle        sql.NullString
+// 			chapterDescription  sql.NullString
+// 			chapterOrder        sql.NullInt16
+// 			chapterStatus       sql.NullString
+// 			lessonId            uuid.NullUUID
+// 			lessonType          sql.NullString
+// 			lessonOrder         sql.NullInt16
+// 			videoID             uuid.NullUUID
+// 			videoTitle          sql.NullString
+// 			VideoUrl            sql.NullString
+// 			pdfID               uuid.NullUUID
+// 			pdfTitle            sql.NullString
+// 			quizID              uuid.NullUUID
+// 			quizTitle           sql.NullString
+// 			count               int
+// 		)
+
+// 		// Scan the row into variables
+// 		if err := rows.Scan(
+// 			&firstname,
+// 			&lastname,
+// 			&designation,
+// 			&createdBy,
+// 			&courseID,
+// 			&courseTitle,
+// 			&courseLevel,
+// 			&coverImage,
+// 			&courseDescription,
+// 			&AboutTheCourse,
+// 			&coursePrerequisites,
+// 			&courseStatus,
+// 			&categoryName,
+// 			&chapterID,
+// 			&chapterTitle,
+// 			&chapterDescription,
+// 			&chapterOrder,
+// 			&chapterStatus,
+// 			&lessonId,
+// 			&lessonType,
+// 			&lessonOrder,
+// 			&videoID,
+// 			&videoTitle,
+// 			&VideoUrl,
+// 			&pdfID,
+// 			&pdfTitle,
+// 			&quizID,
+// 			&quizTitle,
+// 			&count,
+// 		); err != nil {
+// 			return nil, fmt.Errorf("failed to scan row: %w", err)
+// 		}
+
+// 		if courseDetail == nil {
+// 			courseDetail = &domain.CourseDetailsForStudent{
+
+// 				ChapterCount: count,
+
+// 				Profile: &domain.Profile{
+// 					FirstName:   firstname,
+// 					LastName:    lastname,
+// 					Designation: designation.String,
+// 				},
+// 				CourseAggegate: domain.CourseAggegate{
+// 					Courses: domain.Courses{
+// 						ID:                courseID,
+// 						CreatedBy:         createdBy,
+// 						CourseDescription: courseDescription,
+// 						CourseTitle:       courseTitle,
+// 						CourseLevel:       courseLevel,
+// 						CoverImage:        coverImage,
+// 						AboutTheCourse:    AboutTheCourse,
+// 						Prerequisites:     coursePrerequisites,
+// 						Status:            courseStatus,
+// 					},
+// 					CourseCategory: &domain.CourseCategory{
+// 						Name: categoryName,
+// 					},
+// 				},
+// 				Chapters: []domain.ChapterAggregate{},
+// 			}
+
+// 		}
+
+// 		// If the chapter exists, append it to the chapters slice
+// 		if chapterID.Valid {
+// 			if _, exists := chapterMap[chapterID.UUID]; !exists {
+// 				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
+
+// 					Chapters: domain.Chapters{
+// 						ID:          chapterID.UUID,
+// 						CourseID:    courseID,
+// 						Title:       chapterTitle.String,
+// 						Description: chapterDescription.String,
+// 						Status:      chapterStatus.String,
+// 						Order:       int(chapterOrder.Int16),
+// 					},
+// 					Lessons: []domain.LessonAggregate{},
+// 				}
+// 			}
+// 			if lessonId.Valid {
+// 				if _, exists := chapterMap[chapterID.UUID]; exists {
+
+// 					lessonAgg := domain.LessonAggregate{
+// 						Lessons: domain.Lessons{
+// 							ID:         lessonId.UUID,
+// 							LessonType: lessonType.String,
+// 							Order:      int(lessonOrder.Int16),
+// 						},
+// 					}
+
+// 					if videoID.Valid {
+// 						lessonAgg.Video = &domain.Video{
+// 							Id:       videoID.UUID,
+// 							Title:    videoTitle.String,
+// 							VideoUrl: VideoUrl.String,
+// 						}
+
+// 					}
+// 					if pdfID.Valid {
+// 						lessonAgg.Pdf = &domain.Pdf{
+// 							Id:    pdfID.UUID,
+// 							Title: pdfTitle.String,
+// 						}
+// 					}
+// 					if quizID.Valid {
+// 						lessonAgg.Quiz = &domain.QuizAggregate{
+
+// 							Quiz: domain.Quiz{
+// 								Id:    quizID.UUID,
+// 								Title: quizTitle.String,
+// 							},
+// 							Questions: nil,
+// 						}
+// 					}
+
+// 					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
+
+// 				}
+// 			}
+
+// 		}
+
+// 	}
+
+// 	if err = rows.Err(); err != nil {
+// 		return nil, fmt.Errorf("row iteration error: %w", err)
+// 	}
+
+// 	if courseDetail == nil {
+// 		return nil, fmt.Errorf("course not found or unauthorized")
+// 	}
+
+// 	for _, ch := range chapterMap {
+// 		courseDetail.Chapters = append(courseDetail.Chapters, *ch)
+// 	}
+
+//		return courseDetail, nil
+//	}
+func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 	query, args, err := sq.Select(
-		"P.firstname",
-		"P.lastname",
-		"P.DESIGNATION",
+		"P.FIRSTNAME",
+		"P.LASTNAME",
 		"P.USER_ID",
-		"C.ID AS course_id",
+		"P.PROFILE_PIC",
+		"P.BIO",
+		"C.CREATED_BY",
+		"C.PRICE",
+		"C.ID AS COURSE_ID",
 		"C.TITLE",
 		"C.LEVEL",
 		"C.COVER_IMAGE",
-		"c.description",
-		"C.about_the_course",
-		"C.prerequisites",
+		"C.DESCRIPTION",
+		"C.ABOUT_THE_COURSE",
+		"C.PREREQUISITES",
 		"C.STATUS",
-		"CAT.NAME AS category_name",
-		"CH.ID AS chapter_id",
-		"CH.TITLE AS chapter_title",
-		"CH.DESCRIPTION AS chapter_description",
+		"C.COURSE_DURATION",
+		"CAT.NAME AS CATEGORY_NAME",
+		"C.ENROLLED_STUDENT",
+		"C.COURSE_RATING",
+		"CH.ID AS CHAPTER_ID",
+		"CH.TITLE AS CHAPTER_TITLE",
+		"CH.DESCRIPTION AS CHAPTER_DESCRIPTION",
 		"CH.CHAPTER_ORDER",
-		"CH.STATUS AS chapter_status",
-		"L.ID AS lesson_id",
+		"CH.STATUS AS CHAPTER_STATUS",
+		"L.ID AS LESSON_ID",
 		"L.LESSON_TYPE",
 		"L.LESSON_ORDER",
+		"L.Lesson_duration",
 		"V.ID",
-		"V.TITLE AS video_title",
+		"V.TITLE AS VIDEO_TITLE",
 		"CASE WHEN L.PREVIEW = TRUE THEN V.VIDEO_URL ELSE NULL END AS VIDEO_URL",
 		"PDF.ID",
-		"PDF.TITLE AS pdf_title",
+		"PDF.TITLE AS PDF_TITLE",
 		"Q.ID AS QUIZ_ID",
 		"Q.TITLE AS QUIZ_TITLE",
-		"(SELECT COUNT(*) FROM CHAPTERS CH2 WHERE CH2.COURSE_ID = C.ID AND CH2.DELETED_AT IS NULL AND CH2.STATUS='published') AS total_chapter_count",
+		`(
+			SELECT COUNT(*)
+			FROM CHAPTERS CH2
+			WHERE CH2.COURSE_ID = C.ID
+			AND CH2.DELETED_AT IS NULL
+			AND CH2.STATUS = 'published'
+		) AS TOTAL_CHAPTER_COUNT`,
 	).
 		From("COURSES C").
 		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
@@ -1100,8 +1462,8 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		LeftJoin("PDF PDF ON PDF.LESSON_ID = L.ID AND PDF.DELETED_AT IS NULL").
 		LeftJoin("QUIZ Q ON Q.LESSON_ID = L.ID AND Q.DELETED_AT IS NULL").
 		Where(sq.Eq{"C.ID": courseID}).
-		Where(sq.Eq{"C.status": "published"}).
-		Where(sq.Eq{"CH.status": "published"}).
+		Where(sq.Eq{"C.STATUS": "published"}).
+		Where(sq.Eq{"CH.STATUS": "published"}).
 		OrderBy("CH.CHAPTER_ORDER ASC", "L.LESSON_ORDER ASC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -1119,98 +1481,114 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 	defer rows.Close()
 
 	var courseDetail *domain.CourseDetailsForStudent
-
 	chapterMap := make(map[uuid.UUID]*domain.ChapterAggregate)
 
 	for rows.Next() {
 		var (
 			firstname           string
 			lastname            string
-			designation         sql.NullString
+			userID              uuid.UUID
+			profilePic          sql.NullString
+			bio                 sql.NullString
 			createdBy           uuid.UUID
-			courseID            uuid.UUID
+			price               sql.NullFloat64
+			courseIDVal         uuid.UUID
 			courseTitle         string
 			courseLevel         string
 			coverImage          string
-			courseStatus        string
 			courseDescription   string
-			AboutTheCourse      []string
+			aboutTheCourse      []string
 			coursePrerequisites []string
+			courseStatus        string
+			courseDuration      sql.NullString
 			categoryName        string
+			enrolledStudent     sql.NullInt64
+			courseRating        sql.NullFloat64
 			chapterID           uuid.NullUUID
 			chapterTitle        sql.NullString
 			chapterDescription  sql.NullString
 			chapterOrder        sql.NullInt16
 			chapterStatus       sql.NullString
-			lessonId            uuid.NullUUID
+			lessonID            uuid.NullUUID
 			lessonType          sql.NullString
 			lessonOrder         sql.NullInt16
+			lessonDuration      sql.NullString
 			videoID             uuid.NullUUID
 			videoTitle          sql.NullString
-			VideoUrl            sql.NullString
+			videoURL            sql.NullString
 			pdfID               uuid.NullUUID
 			pdfTitle            sql.NullString
 			quizID              uuid.NullUUID
 			quizTitle           sql.NullString
-			count               int
+			totalChapterCount   int
 		)
 
-		// Scan the row into variables
 		if err := rows.Scan(
 			&firstname,
 			&lastname,
-			&designation,
+			&userID,
+			&profilePic,
+			&bio,
 			&createdBy,
-			&courseID,
+			&price,
+			&courseIDVal,
 			&courseTitle,
 			&courseLevel,
 			&coverImage,
 			&courseDescription,
-			&AboutTheCourse,
+			&aboutTheCourse,
 			&coursePrerequisites,
 			&courseStatus,
+			&courseDuration,
 			&categoryName,
+			&enrolledStudent,
+			&courseRating,
 			&chapterID,
 			&chapterTitle,
 			&chapterDescription,
 			&chapterOrder,
 			&chapterStatus,
-			&lessonId,
+			&lessonID,
 			&lessonType,
 			&lessonOrder,
+			&lessonDuration,
 			&videoID,
 			&videoTitle,
-			&VideoUrl,
+			&videoURL,
 			&pdfID,
 			&pdfTitle,
 			&quizID,
 			&quizTitle,
-			&count,
+			&totalChapterCount,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		if courseDetail == nil {
 			courseDetail = &domain.CourseDetailsForStudent{
-
-				ChapterCount: count,
-
+				ChapterCount: totalChapterCount,
 				Profile: &domain.Profile{
-					FirstName:   firstname,
-					LastName:    lastname,
-					Designation: designation.String,
+					FirstName:  firstname,
+					LastName:   lastname,
+					User_ID:    userID,
+					ProfilePic: profilePic.String,
+					Bio:        bio.String,
 				},
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
-						ID:                courseID,
-						CreatedBy:         createdBy,
-						CourseDescription: courseDescription,
-						CourseTitle:       courseTitle,
-						CourseLevel:       courseLevel,
-						CoverImage:        coverImage,
-						AboutTheCourse:    AboutTheCourse,
-						Prerequisites:     coursePrerequisites,
-						Status:            courseStatus,
+						CreatedBy:            createdBy,
+						ID:                   courseIDVal,
+						CourseTitle:          courseTitle,
+						CourseLevel:          courseLevel,
+						CoverImage:           coverImage,
+						CourseDescription:    courseDescription,
+						AboutTheCourse:       aboutTheCourse,
+						Prerequisites:        coursePrerequisites,
+						Status:               courseStatus,
+						Duration:             courseDuration.String,
+						EnrolledStudentCount: int(enrolledStudent.Int64),
+						Rating:               courseRating.Float64,
+						Price:                price.Float64,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName,
@@ -1218,17 +1596,14 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 				},
 				Chapters: []domain.ChapterAggregate{},
 			}
-
 		}
 
-		// If the chapter exists, append it to the chapters slice
 		if chapterID.Valid {
 			if _, exists := chapterMap[chapterID.UUID]; !exists {
 				chapterMap[chapterID.UUID] = &domain.ChapterAggregate{
-
 					Chapters: domain.Chapters{
 						ID:          chapterID.UUID,
-						CourseID:    courseID,
+						CourseID:    courseIDVal,
 						Title:       chapterTitle.String,
 						Description: chapterDescription.String,
 						Status:      chapterStatus.String,
@@ -1237,49 +1612,42 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 					Lessons: []domain.LessonAggregate{},
 				}
 			}
-			if lessonId.Valid {
-				if _, exists := chapterMap[chapterID.UUID]; exists {
 
-					lessonAgg := domain.LessonAggregate{
-						Lessons: domain.Lessons{
-							ID:         lessonId.UUID,
-							LessonType: lessonType.String,
-							Order:      int(lessonOrder.Int16),
+			if lessonID.Valid {
+				lessonAgg := domain.LessonAggregate{
+					Lessons: domain.Lessons{
+						ID:         lessonID.UUID,
+						LessonType: lessonType.String,
+						Duration:   lessonDuration.String,
+						Order:      int(lessonOrder.Int16),
+					},
+				}
+
+				if videoID.Valid {
+					lessonAgg.Video = &domain.Video{
+						Id:       videoID.UUID,
+						Title:    videoTitle.String,
+						VideoUrl: videoURL.String,
+					}
+				}
+				if pdfID.Valid {
+					lessonAgg.Pdf = &domain.Pdf{
+						Id:    pdfID.UUID,
+						Title: pdfTitle.String,
+					}
+				}
+				if quizID.Valid {
+					lessonAgg.Quiz = &domain.QuizAggregate{
+						Quiz: domain.Quiz{
+							Id:    quizID.UUID,
+							Title: quizTitle.String,
 						},
 					}
-
-					if videoID.Valid {
-						lessonAgg.Video = &domain.Video{
-							Id:       videoID.UUID,
-							Title:    videoTitle.String,
-							VideoUrl: VideoUrl.String,
-						}
-
-					}
-					if pdfID.Valid {
-						lessonAgg.Pdf = &domain.Pdf{
-							Id:    pdfID.UUID,
-							Title: pdfTitle.String,
-						}
-					}
-					if quizID.Valid {
-						lessonAgg.Quiz = &domain.QuizAggregate{
-
-							Quiz: domain.Quiz{
-								Id:    quizID.UUID,
-								Title: quizTitle.String,
-							},
-							Questions: nil,
-						}
-					}
-
-					chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
-
 				}
+
+				chapterMap[chapterID.UUID].Lessons = append(chapterMap[chapterID.UUID].Lessons, lessonAgg)
 			}
-
 		}
-
 	}
 
 	if err = rows.Err(); err != nil {
@@ -1772,7 +2140,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 func (cr *CourseRepository) UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error {
 	query, args, err := sq.
 		Update("courses").
-		Set("enrolled_students", sq.Expr("COALESCE(enrolled_students, 0) + 1")).
+		Set("enrolled_student", sq.Expr("COALESCE(enrolled_student, 0) + 1")). // enrolled_students ?
 		Where(sq.Eq{"id": courseID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -1786,4 +2154,168 @@ func (cr *CourseRepository) UpdateEnrolledStudents(ctx context.Context, courseID
 	}
 
 	return nil
+}
+
+func (r *CourseRepository) GetLanguages(ctx context.Context) ([]*domain.Language, error) {
+	query, args, err := sq.
+		Select("id", "name").
+		From("language").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var langs []*domain.Language
+	for rows.Next() {
+		var l domain.Language
+		if err := rows.Scan(
+			&l.ID,
+			&l.Name); err != nil {
+			return nil, err
+		}
+		langs = append(langs, &l)
+	}
+
+	return langs, nil
+}
+
+func (r *CourseRepository) GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error) {
+	query, args, err := sq.
+		Select("id", "name").
+		From("course_category").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var cats []*domain.CourseCategory
+	for rows.Next() {
+		var c domain.CourseCategory
+		if err := rows.Scan(&c.ID, &c.Name); err != nil {
+			return nil, err
+		}
+		cats = append(cats, &c)
+	}
+
+	return cats, nil
+}
+func (cr *CourseRepository) GetCourseDurationFromCourseID(ctx context.Context, courseID uuid.UUID) (string, error) {
+	query, args, err := sq.
+		Select("course_duration").
+		From("courses").
+		Where(sq.Eq{"id": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return "", fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	var duration string
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&duration)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", nil
+		}
+		return "", fmt.Errorf("failed to fetch course duration: %w", err)
+	}
+
+	return duration, nil
+}
+func (r *CourseRepository) GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error) {
+
+	var insRating sql.NullFloat64
+	query, args, err := sq.
+		Select(
+			"COUNT(*) AS total_courses",
+			"COALESCE(SUM(enrolled_student), 0) AS total_enrolled_students",
+			"IP.instructor_rating",
+		).
+		From("courses C").
+		Join("users U ON U.id = C.created_by").
+		Join("profile P ON P.user_id = U.id").
+		Join("instructor_profile IP ON IP.profile_id = P.id").
+		Where(sq.Eq{"C.ID": CourseID}).
+		GroupBy("IP.instructor_rating").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+	fmt.Println(query)
+	fmt.Println(args...)
+
+	var stats domain.Instructor
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&stats.TotalCourses,
+		&stats.TotalEnrolledStudents,
+		&insRating)
+
+	if insRating.Valid {
+		stats.InstructorRating = insRating.Float64
+	}
+
+	if err != nil {
+
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return &stats, nil
+}
+
+func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
+	query, args, err := sq.
+		Select(
+			"P.PROFILE_PIC",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"R.OVERALL",
+			"R.CREATED_AT",
+			"R.COMMENT",
+		).
+		From("RATINGS R").
+		LeftJoin("PROFILE P ON P.USER_ID = R.USER_ID").
+		Where(sq.Eq{"R.COURSE_ID": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var reviews []*domain.Review
+	for rows.Next() {
+		var review domain.Review
+		if err := rows.Scan(
+			&review.ProfilePic,
+			&review.FirstName,
+			&review.LastName,
+			&review.Overall,
+			&review.CreatedAt,
+			&review.Comment,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		reviews = append(reviews, &review)
+	}
+
+	return reviews, nil
 }

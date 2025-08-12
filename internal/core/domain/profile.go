@@ -16,6 +16,7 @@ type Profile struct {
 	Bio         string    `json:"bio"`
 	User_ID     uuid.UUID `json:"user_id"`
 	Designation string    `json:"designation"`
+	ProfilePic  string    `json:"profile_pic"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	DeletedAt   time.Time `json:"deleted_at"`

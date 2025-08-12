@@ -378,7 +378,7 @@ func (s *CourseService) CalculateCourseDuration(ctx context.Context, courseID uu
 	minutes := int(total.Minutes()) % 60
 	seconds := int(total.Seconds()) % 60
 
-	totalTimeinStringtring := fmt.Sprintf("%dH%dm%ds", hours, minutes, seconds)
+	totalTimeinStringtring := fmt.Sprintf("%dh%dm%ds", hours, minutes, seconds)
 
 	return totalTimeinStringtring, nil
 }
@@ -400,4 +400,55 @@ func (s *CourseService) UpdateCourseRating(ctx context.Context) error {
 }
 func (s *CourseService) UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error {
 	return s.repo.UpdateEnrolledStudents(ctx, courseID)
+}
+
+func (s *CourseService) GetLanguagesAndCategories(ctx context.Context) ([]*domain.Language, []*domain.CourseCategory, error) {
+	langs, err := s.repo.GetLanguages(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	cats, err := s.repo.GetCourseCategories(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return langs, cats, nil
+}
+
+func (s *CourseService) GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error) {
+
+	courses, err := s.repo.GetAllCourseByInstructorID(ctx, instructorID, size, page)
+	if err != nil {
+		return nil, err
+	}
+	for _, course := range courses {
+		course.Revenue = float64(course.Price * float64(course.EnrolledStudentCount))
+	}
+	return courses, err
+
+}
+func (s *CourseService) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
+	return s.repo.GetCourseReviews(ctx, courseID)
+
+}
+func (s *CourseService) GetInstructorStats(ctx context.Context, userID uuid.UUID) (*domain.Instructor, error) {
+	return s.repo.GetInstructorStats(ctx, userID)
+
+}
+
+func (s *CourseService) GetReviewAndInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.ReviewAndStats, error) {
+	instructorStats, err := s.repo.GetInstructorStats(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get instructor ID: %w", err)
+	}
+	reviews, err := s.repo.GetCourseReviews(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get course reviews: %w", err)
+	}
+	return &domain.ReviewAndStats{
+		Reviews:    reviews,
+		Instructor: instructorStats,
+	}, nil
+
 }

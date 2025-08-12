@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -10,20 +13,24 @@ import (
 )
 
 type EnrollmentService struct {
-	user         port.UserService
-	courseRepo   port.CourseRepository
-	repo         port.EnrollmentRepository
-	lessonRepo   port.EnrollmentLessonRepository
-	EmailService port.EmailService
+	user                 port.UserService
+	courseRepo           port.CourseRepository
+	repo                 port.EnrollmentRepository
+	lessonRepo           port.EnrollmentLessonRepository
+	LessonService        port.LessonRepository
+	EmailService         port.EmailService
+	ProgressTrackingRepo port.ProgressTrackingRepository
 }
 
-func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, es port.EmailService) *EnrollmentService {
+func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository) *EnrollmentService {
 	return &EnrollmentService{
-		user:         us,
-		courseRepo:   Course,
-		repo:         Repo,
-		lessonRepo:   lrepo,
-		EmailService: es}
+		user:                 us,
+		courseRepo:           Course,
+		repo:                 Repo,
+		lessonRepo:           lrepo,
+		LessonService:        lsvc,
+		EmailService:         es,
+		ProgressTrackingRepo: psv}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
@@ -36,9 +43,9 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 		fmt.Println("error 1")
 		return nil, nil, err
 	}
-	err = Ens.courseRepo.UpdateEnrolledStudents(ctx, cp.CourseID)
+	err = Ens.courseRepo.UpdateEnrolledStudents(ctx, e.CourseID)
 	if err != nil {
-		fmt.Println("error 1")
+		fmt.Println("error 122")
 		return nil, nil, err
 	}
 	courseWithInstructorDetail, err := Ens.courseRepo.GetCourseWithInstructorByID(ctx, cp.CourseID)
@@ -91,6 +98,19 @@ func (Ens *EnrollmentService) IsStudentEnrolled(ctx context.Context, userID, cou
 	return nil
 
 }
+func parseDurationString(s string) (time.Duration, error) {
+	return time.ParseDuration(strings.ToLower(s))
+}
+func formatDuration(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	h := int(d.Hours())
+	m := int(d.Minutes()) % 60
+	s := int(d.Seconds()) % 60
+	return fmt.Sprintf("%dh%dm%ds", h, m, s)
+}
+
 func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
 
 	if page <= 0 {
@@ -100,7 +120,55 @@ func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Con
 		size = 9
 	}
 
-	return Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size, filter)
+	courses, count, err := Ens.repo.GetCourseListOfEnrolledCourses(ctx, userID, page, size, filter)
+
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, course := range courses {
+
+		courseDuration, err := Ens.courseRepo.GetCourseDurationFromCourseID(ctx, course.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		totalDuration, err := parseDurationString(courseDuration)
+		if err != nil {
+			return nil, 0, fmt.Errorf("invalid course duration format: %v", err)
+		}
+
+		lessonDurations, err := Ens.ProgressTrackingRepo.GetCompletedLessonsByCourseAndUser(ctx, course.ID, userID)
+		if err != nil {
+			return nil, 0, err
+		}
+		var completedDuration time.Duration
+		for _, lesson := range lessonDurations {
+			ld, err := parseDurationString(lesson.LessonDuration)
+			if err != nil {
+				return nil, 0, fmt.Errorf("invalid lesson duration format: %v", err)
+			}
+			completedDuration += ld
+		}
+		remaining := totalDuration - completedDuration
+		course.TimeLeft = formatDuration(remaining)
+
+		totalNumberOfLesson, err := Ens.LessonService.GetLessonCountByCourseID(ctx, course.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		if totalNumberOfLesson == 0 {
+			return nil, 0, errors.New("totalNumberOfLesson is zero, cannot calculate progress")
+		}
+
+		lessonCompleted, err := Ens.ProgressTrackingRepo.GetCompletedLessonCountByCourseID(ctx, userID, course.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		course.TotalLesson = totalNumberOfLesson
+		course.CompletedLesson = lessonCompleted
+
+	}
+	return courses, count, nil
 
 }
 

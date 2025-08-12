@@ -146,15 +146,19 @@ func (h *EnrollmentHandler) GetAllCourseListofEnrolledStudent(ctx *gin.Context) 
 	response := make([]gin.H, 0)
 	for _, c := range courses {
 		response = append(response, gin.H{
-
-			"course_id":       c.ID,
-			"title":           c.CourseTitle,
-			"instructor_name": c.Profile,
-			"price":           c.Price,
-			"rating":          c.Rating,
-			"image":           c.CoverImage,
-			"category":        c.Category,
-			"progressPercent": c.ProgressPercent,
+			"id":                c.ID,
+			"course_title":      c.CourseTitle,
+			"instructor":        c.Profile,
+			"price":             c.Price,
+			"rating":            c.Rating,
+			"cover_image":       c.CoverImage,
+			"category":          c.Category,
+			"lessons_completed": c.CompletedLesson,
+			"lesson_count":      c.TotalLesson,
+			"progress":          c.ProgressPercent,
+			"enrolled_date":     c.CreatedAt,
+			"is_completed":      c.IsComplted,
+			"time_left":         c.TimeLeft,
 		})
 	}
 

@@ -7,22 +7,23 @@ import (
 )
 
 type Courses struct {
-	ID                uuid.UUID `json:"id"`
-	CourseTitle       string    `json:"course_title"`
-	CourseDescription string    `json:"course_description"`
-	Category          uuid.UUID `json:"category"`
-	CourseLevel       string    `json:"course_level"`
-	CoverImage        string    `json:"cover_image"`
-	CreatedBy         uuid.UUID `json:"created_by"`
-	Status            string    `json:"status"`
-	Price             float64   `json:"price"`
-	Rating            string    `json:"rating"`
-	Duration          string    `json:"duration"`
-	AboutTheCourse    []string  `json:"about_the_course"`
-	Prerequisites     []string  `json:"prerequisites"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
-	DeletedAt         time.Time `json:"deleted_at"`
+	ID                   uuid.UUID `json:"id"`
+	CourseTitle          string    `json:"course_title"`
+	CourseDescription    string    `json:"course_description"`
+	Category             uuid.UUID `json:"category"`
+	CourseLevel          string    `json:"course_level"`
+	CoverImage           string    `json:"cover_image"`
+	CreatedBy            uuid.UUID `json:"created_by"`
+	Status               string    `json:"status"`
+	Price                float64   `json:"price"`
+	Rating               float64   `json:"rating"`
+	Duration             string    `json:"duration"`
+	EnrolledStudentCount int       `json:"enrolled_student"`
+	AboutTheCourse       []string  `json:"about_the_course"`
+	Prerequisites        []string  `json:"prerequisites"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+	DeletedAt            time.Time `json:"deleted_at"`
 }
 
 type CourseListAggregate struct {
@@ -53,17 +54,22 @@ type CourseList struct {
 	FirstName            string  `json:"instructor_first_name"`
 	Lastname             string  `json:"instructor_last_name"`
 	EnrolledStudentCount int     `json:"enrolled_student"`
+	LessonCount          int     `json:"lesson_cout"`
 	Rating               float64 `json:"rating"`
 	Category             string  `json:"category"`
-	Total_count          int     `json:"total_count"`
+	TotalCount           int     `json:"total_count"`
+	Revenue              float64 `json:"revenue"`
 }
 type CourseListForEnrolledStudent struct {
 	Courses
-	Profile         string  `json:"profile"`
-	Rating          int     `json:"rating"`
+	Profile         string  `json:"instructor"`
 	Category        string  `json:"category"`
-	Total_count     int     `json:"total_count"`
-	ProgressPercent float32 `json:"progress_percent"`
+	TotalCount      int     `json:"total_count"`
+	TotalLesson     int     `json:"total_lesson"`
+	CompletedLesson int     `json:"completed_lesson"`
+	TimeLeft        string  `json:"time_left"`
+	ProgressPercent float32 `json:"progress"`
+	IsComplted      bool    `json:"is_completed"`
 }
 type CourseWithInstructor struct {
 	ID                uuid.UUID `json:"course_id"`
@@ -78,4 +84,28 @@ type Price struct {
 	CourseID    uuid.UUID
 	Price       float64 `json:"price"`
 	PricingType string  `json:"pricing_type"`
+}
+
+type Language struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+type Instructor struct {
+	TotalCourses          int     `json:"total_courses"`
+	TotalEnrolledStudents int     `json:"total_enrolled_students"`
+	InstructorRating      float64 `json:"instructor_rating"`
+}
+type Review struct {
+	ProfilePic string    `json:"profile_pic"`
+	FirstName  string    `json:"firstname"`
+	LastName   string    `json:"lastname"`
+	CreatedAt  time.Time `json:"created_at"`
+	Overall    float64   `json:"overall"`
+	Comment    string    `json:"comment"`
+}
+
+type ReviewAndStats struct {
+	Reviews    []*Review   `json:"reviews"`
+	Instructor *Instructor `json:"instructor"`
 }

@@ -228,3 +228,40 @@ func (pr *ProgressTrackingRepository) GetCourseIDFromLessonID(ctx context.Contex
 
 	return courseID, nil
 }
+
+func (r *ProgressTrackingRepository) GetCompletedLessonsByCourseAndUser(ctx context.Context, courseID uuid.UUID, userID uuid.UUID) ([]*domain.CompletedLesson, error) {
+	query, args, err := sq.
+		Select("ULP.LESSON_ID", "L.LESSON_DURATION").
+		From("USER_LESSON_PROGRESS ULP").
+		Join("LESSONS L ON ULP.LESSON_ID = L.ID").
+		Join("COURSES C ON C.ID = ULP.COURSE_ID").
+		Where(sq.Eq{
+			"ULP.COURSE_ID":    courseID,
+			"ULP.USER_ID":      userID,
+			"ULP.IS_COMPLETED": true,
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var lessons []*domain.CompletedLesson
+	for rows.Next() {
+		var lesson domain.CompletedLesson
+
+		if err := rows.Scan(&lesson.LessonID, &lesson.LessonDuration); err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		lessons = append(lessons, &lesson)
+	}
+
+	return lessons, nil
+}

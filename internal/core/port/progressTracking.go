@@ -20,6 +20,7 @@ type ProgressTrackingRepository interface {
 	InsertIntoChapterProgress(ctx context.Context, progess *domain.UserChapterProgress) (uuid.UUID, error)
 	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
 	UpdateCourseToCompleted(ctx context.Context, ucp *domain.UserCourseProgress) error
+	GetCompletedLessonsByCourseAndUser(ctx context.Context, courseID uuid.UUID, userID uuid.UUID) ([]*domain.CompletedLesson, error)
 }
 
 type ProgressTrackingService interface {

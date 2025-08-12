@@ -47,3 +47,8 @@ type Event struct {
 	LessonID   uuid.UUID `json:"lesson_id"`
 	ProfileIDs []Profile `json:"profile_ids"`
 }
+
+type CompletedLesson struct {
+	LessonID       uuid.UUID `db:"lesson_id" json:"lesson_id"`
+	LessonDuration string    `db:"lesson_duration" json:"lesson_duration"`
+}

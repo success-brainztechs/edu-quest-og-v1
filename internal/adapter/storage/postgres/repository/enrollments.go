@@ -109,34 +109,53 @@ func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.C
 }
 
 func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
-	var rating, price sql.NullString
+	var rating, price sql.NullFloat64
 	var totalCount int
 
 	query := sq.
 		Select(
-			`CONCAT(p.firstname, ' ', p.lastname) AS full_name`,
+			"CONCAT(p.firstname, ' ', p.lastname) AS full_name",
 			"c.id",
 			"c.title",
 			"c.price",
 			"c.course_rating",
 			"cc.name",
-			"UCP.PROGRESS_PERCENTAGE",
+			"c.cover_image",
+			"cat.name AS category_name",
+			"ucp.progress_percentage",
+			"e.created_at",
+			"ucp.is_completed",
+			"COUNT(l.id) AS lesson_count",
 			"COUNT(*) OVER () AS total_count",
 		).
 		From("enrollments AS e").
 		Join("courses AS c ON c.id = e.course_id").
-		LeftJoin("USER_COURSE_PROGRESS AS UCP ON UCP.COURSE_ID = E.COURSE_ID AND UCP.USER_ID = E.USER_ID").
+		Join("course_category AS cat ON cat.id = c.category_id").
+		LeftJoin("user_course_progress AS ucp ON ucp.course_id = e.course_id AND ucp.user_id = e.user_id").
+		LeftJoin("chapters AS ch ON ch.course_id = c.id").
+		LeftJoin("lessons AS l ON l.chapter_id = ch.id").
 		LeftJoin("course_category AS cc ON cc.id = c.category_id").
 		LeftJoin("users AS u ON u.id = c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		Where(sq.Eq{"e.user_id": userID}).
 		Where("e.deleted_at IS NULL").
-		GroupBy("e.user_id, c.id, r.rating, p.id, cc.id,UCP.PROGRESS_PERCENTAGE").
+		GroupBy(
+			"e.user_id",
+			"c.id",
+			"c.course_rating",
+			"p.id",
+			"cc.id",
+			"ucp.progress_percentage",
+			"cat.name",
+			"e.created_at",
+			"ucp.is_completed",
+		).
 		OrderBy("c.created_at DESC").
-		Limit(size).Offset((page - 1) * size)
+		Limit(size).
+		Offset((page - 1) * size)
 
 	if filter == "active" {
-		query = query.Where(" UCP.LAST_ACCESSED_AT >= NOW() - INTERVAL '5 hours'")
+		query = query.Where("ucp.last_accessed_at >= NOW() - INTERVAL '5 hours'")
 	}
 	if filter == "completed" {
 		query = query.Where("ucp.is_completed = true")
@@ -157,6 +176,9 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 
 	for rows.Next() {
 		var course domain.CourseListForEnrolledStudent
+		var lessonCount int
+		var categoryName sql.NullString
+		var isCompleted sql.NullBool
 
 		err := rows.Scan(
 			&course.Profile,
@@ -165,11 +187,22 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			&price,
 			&rating,
 			&course.Category,
+			&course.CoverImage,
+			&categoryName,
 			&course.ProgressPercent,
+			&course.CreatedAt,
+			&isCompleted,
+			&lessonCount,
 			&totalCount,
 		)
 		if err != nil {
 			return nil, 0, err
+		}
+		if price.Valid {
+			course.Price = price.Float64
+		}
+		if rating.Valid {
+			course.Rating = rating.Float64
 		}
 
 		courseList = append(courseList, &course)

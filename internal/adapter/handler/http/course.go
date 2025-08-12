@@ -274,7 +274,6 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			AboutTheCourse:      courseDetail.CourseAggegate.Courses.AboutTheCourse,
 			CoursePrerequisites: courseDetail.CourseAggegate.Courses.Prerequisites,
 			CoverImage:          courseDetail.CourseAggegate.Courses.CoverImage,
-			Price:               courseDetail.Price,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
@@ -500,6 +499,38 @@ func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 	handleSuccess(ctx, paged)
 
 }
+func (h *CourseHandler) GetAllCoursebyInstrucorID(ctx *gin.Context) {
+
+	page_no := ctx.Query("page")
+
+	parsedpage, _ := strconv.ParseUint(page_no, 0, 64)
+
+	size := ctx.Query("size")
+	parsedsize, _ := strconv.ParseUint(size, 0, 64)
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	courses, err := h.svc.GetAllCourseByInstructorID(ctx, userPayload.UserId, parsedpage, parsedsize)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := newCourseListResponses(courses)
+	handleSuccess(ctx, resp)
+
+}
 
 func (h *CourseHandler) GetAllCategory(ctx *gin.Context) {
 
@@ -548,21 +579,25 @@ type CourseDetailsForStudent struct {
 }
 
 type ProfileResponse struct {
-	FirstName   string    `json:"first_name"`
-	LastName    string    `json:"last_name"`
-	Designation string    `json:"designation"`
-	UserID      uuid.UUID `json:"user_id"`
+	FirstName  string    `json:"first_name"`
+	LastName   string    `json:"last_name"`
+	UserID     uuid.UUID `json:"user_id"`
+	ProfilePic string    `json:"profile_pic"`
+	Bio        string    `json:"bio"`
 }
 type CourseReponse struct {
-	ID                  uuid.UUID `json:"course_id"`
-	CourseTitle         string    `json:"title"`
-	CourseDescription   string    `json:"course_description"`
-	CategoryName        string    `json:"category"`
-	CourseLevel         string    `json:"level"`
-	AboutTheCourse      []string  `json:"about_the_course"`
-	CoursePrerequisites []string  `json:"course_prerequisites"`
-	CoverImage          string    `json:"image_url"`
-	Price               float64   `json:"price"`
+	ID                   uuid.UUID `json:"course_id"`
+	CourseTitle          string    `json:"title"`
+	CourseDescription    string    `json:"course_description"`
+	CategoryName         string    `json:"category"`
+	CourseLevel          string    `json:"level"`
+	AboutTheCourse       []string  `json:"about_the_course"`
+	CoursePrerequisites  []string  `json:"course_prerequisites"`
+	CoverImage           string    `json:"image_url"`
+	Rating               float64   `json:"course_rating"`
+	EnrolledStudentCount int       `json:"enrolled_student"`
+	CourseDuration       string    `json:"course_duration"`
+	Price                float64   `json:"price"`
 }
 
 // Define a response struct for chapters with only the required fields
@@ -576,6 +611,7 @@ type ChapterResponseForStudent struct {
 type LessonResponseForStudent struct {
 	ID         uuid.UUID                         `json:"lesson_id"`
 	Order      int                               `json:"order"`
+	Duration   string                            `json:"lesson_duration"`
 	LessonType string                            `json:"type"`
 	Video      *VideoResponsForStudentForStudent `json:"video"`
 	Pdf        *PdfResponsForStudentForStudent   `json:"pdf"`
@@ -590,6 +626,24 @@ type VideoResponsForStudentForStudent struct {
 }
 type PdfResponsForStudentForStudent struct {
 	PdfTitle string `json:"title"`
+}
+
+func (h *CourseHandler) GetReviewAndInstructorStats(ctx *gin.Context) {
+	id := ctx.Param("course_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	result, err := h.svc.GetReviewAndInstructorStats(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := reviewAndStatsResponse(result.Instructor, result.Reviews)
+	handleSuccess(ctx, resp)
 }
 
 func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
@@ -611,22 +665,26 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 	response := CourseDetailsForStudent{
 		Count: courseDetail.ChapterCount,
 		Profile: ProfileResponse{
-			FirstName:   courseDetail.Profile.FirstName,
-			LastName:    courseDetail.Profile.LastName,
-			Designation: courseDetail.Profile.Designation,
-			UserID:      courseDetail.CreatedBy,
+			FirstName:  courseDetail.Profile.FirstName,
+			LastName:   courseDetail.Profile.LastName,
+			UserID:     courseDetail.CreatedBy,
+			Bio:        courseDetail.Profile.Bio,
+			ProfilePic: courseDetail.Profile.ProfilePic,
 		},
 		Course: CourseReponse{
-			ID:                  courseDetail.ID,
-			CourseTitle:         courseDetail.CourseTitle,
-			CourseDescription:   courseDetail.CourseDescription,
-			CategoryName:        courseDetail.CourseCategory.Name,
-			CourseLevel:         courseDetail.CourseLevel,
-			AboutTheCourse:      courseDetail.AboutTheCourse,
-			CoursePrerequisites: courseDetail.Prerequisites,
-			CoverImage:          courseDetail.CoverImage,
-			Price:               courseDetail.Price,
-		},
+			ID:                   courseDetail.ID,
+			CourseTitle:          courseDetail.CourseTitle,
+			CourseDescription:    courseDetail.CourseDescription,
+			CategoryName:         courseDetail.CourseCategory.Name,
+			CourseLevel:          courseDetail.CourseLevel,
+			AboutTheCourse:       courseDetail.AboutTheCourse,
+			CoursePrerequisites:  courseDetail.Prerequisites,
+			CoverImage:           courseDetail.CoverImage,
+			Rating:               courseDetail.Rating,
+			EnrolledStudentCount: courseDetail.EnrolledStudentCount,
+			CourseDuration:       courseDetail.Duration,
+			Price:                courseDetail.Price},
+
 		Chapters: make([]ChapterResponseForStudent, 0),
 		Status:   courseDetail.Status,
 	}
@@ -647,6 +705,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 				ID:         lesson.ID,
 				LessonType: lesson.LessonType,
 				Order:      lesson.Order,
+				Duration:   lesson.Duration,
 			}
 
 			switch lesson.LessonType {
@@ -760,9 +819,8 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 		}(),
 		Count: courseDetail.ChapterCount,
 		Profile: ProfileResponse{
-			FirstName:   courseDetail.Profile.FirstName,
-			LastName:    courseDetail.Profile.LastName,
-			Designation: courseDetail.Profile.Designation,
+			FirstName: courseDetail.Profile.FirstName,
+			LastName:  courseDetail.Profile.LastName,
 		},
 		Course: CourseReponse{
 			ID:                  courseDetail.ID,
@@ -848,4 +906,16 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 	}
 
 	handleSuccess(ctx, response)
+}
+
+func (h *CourseHandler) GetLanguagesAndCategories(ctx *gin.Context) {
+	langs, cat, err := h.svc.GetLanguagesAndCategories(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := newLanguageAndCategoryResponse(langs, cat)
+	handleSuccess(ctx, resp)
+
 }

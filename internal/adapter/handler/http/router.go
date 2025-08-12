@@ -50,10 +50,12 @@ func NewRouter(
 
 	public := api.Group("/public")
 	{
+
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
 		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
+		public.GET("/reviews/:course_id", courseHandler.GetReviewAndInstructorStats)
 
 		courses := public.Group("/courses")
 		{
@@ -82,12 +84,14 @@ func NewRouter(
 
 	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())
 	{
+		instructor.GET("/languages-categories", courseHandler.GetLanguagesAndCategories)
 		instructor.POST("/bio", userHandler.InsertInstructorBio)
 		instructor.POST("/certifications", userHandler.InsertInstructorCertifications)
 		instructor.POST("/educations", userHandler.InsertInstructorEducations)
 		instructor.POST("/video-intro", userHandler.InsertInstructorVideoUrl)
 		instructor.POST("/availability", userHandler.InsertInstructorAvailability)
 		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
+		instructor.GET("/courses", courseHandler.GetAllCoursebyInstrucorID)
 	}
 	rating := api.Group("/review-rating")
 	{
@@ -105,6 +109,7 @@ func NewRouter(
 
 	course := api.Group("/courses").Use(authMiddleware(token), instructorMiddleware())
 	{
+
 		course.GET("", courseHandler.GetCourse)
 		course.GET("/course-category", courseHandler.GetAllCategory)
 		course.GET(":id", courseHandler.GetCourseDetails)

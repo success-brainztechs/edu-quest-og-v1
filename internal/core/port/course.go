@@ -25,8 +25,6 @@ type CourseRepository interface {
 
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 	GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
-	//GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID, userId uuid.UUID) (*domain.CourseDetailsForStudent, error)
-	//GetCourseDetailsForEnrolledStudent(ctx context.Context, userId, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetChapterCount(ctx context.Context, course_id uuid.UUID) (int, error)
 	GetOneCourse(ctx context.Context, courseID uuid.UUID) (*domain.CourseList, error)
 	GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error)
@@ -38,6 +36,12 @@ type CourseRepository interface {
 	UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
 	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
+	GetLanguages(ctx context.Context) ([]*domain.Language, error)
+	GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error)
+	GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error)
+	GetCourseDurationFromCourseID(ctx context.Context, courseID uuid.UUID) (string, error)
+	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
+	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
@@ -60,4 +64,9 @@ type CourseService interface {
 	UpdateCourseRating(ctx context.Context) error
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
 	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
+	GetLanguagesAndCategories(ctx context.Context) ([]*domain.Language, []*domain.CourseCategory, error)
+	GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error)
+	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
+	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
+	GetReviewAndInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.ReviewAndStats, error)
 }
