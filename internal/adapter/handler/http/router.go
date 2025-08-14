@@ -26,6 +26,7 @@ func NewRouter(
 	notesHandler NotesHandler,
 	ratingHandler RatingHandler,
 	seedHandler SeedHandler,
+	sessionHandler SessionHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -56,6 +57,9 @@ func NewRouter(
 		public.GET("/courses", courseHandler.GetAllCourse)
 		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 		public.GET("/reviews/:course_id", courseHandler.GetReviewAndInstructorStats)
+		public.GET("/session-booking", sessionHandler.GetInstructorProfile)
+		public.GET("/session-booking/:profile_id", sessionHandler.GetInstructorProfilebyProfileID)
+
 
 		courses := public.Group("/courses")
 		{

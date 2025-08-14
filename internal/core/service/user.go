@@ -18,13 +18,15 @@ type UserService struct {
 	repo         port.UserRepository
 	emailService port.EmailService
 	JobService   port.JobService
+	course       port.CourseRepository
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService) *UserService {
+func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository) *UserService {
 	return &UserService{
 		repo:         repo,
 		emailService: es,
 		JobService:   js,
+		course:       course,
 	}
 }
 
@@ -65,7 +67,6 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	if err != nil {
 		return nil, err
 	}
-
 
 	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
 		Profile: *user,
@@ -340,4 +341,13 @@ func (s *UserService) GetUnverifiedProfiles(ctx context.Context) ([]domain.Profi
 }
 func (s *UserService) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	return s.repo.GetOtpFromProfileID(ctx, id)
+}
+func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error {
+
+	profile, err := s.course.GetInstructorDetailByCourseID(ctx, CourseID)
+	if err != nil {
+		return err
+	}
+	return s.repo.UpdateInstructorRating(ctx, profile.User_ID)
+
 }

@@ -327,11 +327,13 @@ func (cr *CourseRepository) UpdateCourseRating(ctx context.Context, rating *doma
 		ToSql()
 
 	if err != nil {
+
 		return err
 	}
 	_, execErr := cr.DB.Exec(ctx, query, args...)
 
 	if execErr != nil {
+
 		return execErr
 	}
 	return nil
@@ -1070,7 +1072,7 @@ func (cr *CourseRepository) GetInstructorDetailByCourseID(ctx context.Context, c
 		ToSql()
 
 	if err != nil {
-		fmt.Println(err)
+
 		return nil, err
 	}
 	var instructor domain.Profile
@@ -1082,7 +1084,7 @@ func (cr *CourseRepository) GetInstructorDetailByCourseID(ctx context.Context, c
 		&instructor.PhoneNumber,
 		&instructor.User_ID)
 	if err != nil {
-		fmt.Println("error ", err)
+
 		return nil, err
 	}
 
@@ -2140,7 +2142,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 func (cr *CourseRepository) UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error {
 	query, args, err := sq.
 		Update("courses").
-		Set("enrolled_student", sq.Expr("COALESCE(enrolled_student, 0) + 1")). // enrolled_students ?
+		Set("enrolled_student", sq.Expr("COALESCE(enrolled_student, 0) + 1")).
 		Where(sq.Eq{"id": courseID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -2277,6 +2279,7 @@ func (r *CourseRepository) GetInstructorStats(ctx context.Context, CourseID uuid
 }
 
 func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
+  var profile_pic sql.NullString
 	query, args, err := sq.
 		Select(
 			"P.PROFILE_PIC",
@@ -2304,14 +2307,18 @@ func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.U
 	var reviews []*domain.Review
 	for rows.Next() {
 		var review domain.Review
-		if err := rows.Scan(
-			&review.ProfilePic,
+		err := rows.Scan(
+			&profile_pic,
 			&review.FirstName,
 			&review.LastName,
 			&review.Overall,
 			&review.CreatedAt,
 			&review.Comment,
-		); err != nil {
+		)
+		if profile_pic.Valid {
+			review.ProfilePic = profile_pic.String
+		}
+		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 		reviews = append(reviews, &review)

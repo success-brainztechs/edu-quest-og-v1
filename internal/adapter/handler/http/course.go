@@ -594,7 +594,7 @@ type CourseReponse struct {
 	AboutTheCourse       []string  `json:"about_the_course"`
 	CoursePrerequisites  []string  `json:"course_prerequisites"`
 	CoverImage           string    `json:"image_url"`
-	Rating               float64   `json:"course_rating"`
+	Rating               string    `json:"course_rating"`
 	EnrolledStudentCount int       `json:"enrolled_student"`
 	CourseDuration       string    `json:"course_duration"`
 	Price                float64   `json:"price"`
@@ -661,6 +661,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
+	convertedFloat := strconv.FormatFloat(courseDetail.Rating, 'f', 2, 64)
 	// Build response
 	response := CourseDetailsForStudent{
 		Count: courseDetail.ChapterCount,
@@ -680,7 +681,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			AboutTheCourse:       courseDetail.AboutTheCourse,
 			CoursePrerequisites:  courseDetail.Prerequisites,
 			CoverImage:           courseDetail.CoverImage,
-			Rating:               courseDetail.Rating,
+			Rating:               convertedFloat,
 			EnrolledStudentCount: courseDetail.EnrolledStudentCount,
 			CourseDuration:       courseDetail.Duration,
 			Price:                courseDetail.Price},

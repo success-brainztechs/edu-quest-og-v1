@@ -79,6 +79,7 @@ type UserRepository interface {
 	IsOTPTokenValid(ctx context.Context, token string) (bool, error)
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error
 }
 
 type UserService interface {
@@ -118,4 +119,5 @@ type UserService interface {
 	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.Profile, string, error)
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
 }

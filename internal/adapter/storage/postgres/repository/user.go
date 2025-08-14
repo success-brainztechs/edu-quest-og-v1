@@ -627,6 +627,28 @@ func (r *UserRepository) InsertInstructorPricing(ctx context.Context, pricing *d
 
 	return pricing, nil
 }
+func (r *UserRepository) UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error {
+	query := `
+		UPDATE instructor_profile ip
+		SET instructor_rating = sub.avg_course_rating
+		FROM profile p
+		JOIN users u ON u.id = p.user_id
+		JOIN (
+			SELECT created_by, AVG(course_rating) AS avg_course_rating
+			FROM courses
+			GROUP BY created_by
+		) sub ON sub.created_by = u.id
+		WHERE ip.profile_id = p.id
+		  AND u.id = $1;
+	`
+
+	_, err := r.DB.Exec(ctx, query, UserID)
+	if err != nil {
+		return fmt.Errorf("failed to update instructor rating: %w", err)
+	}
+
+	return nil
+}
 
 func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error) {
 	query, args, err := sq.

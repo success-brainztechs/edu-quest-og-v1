@@ -40,42 +40,30 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	ess, cps, err := Ens.repo.InsertEnrolledStudent(ctx, e, cp)
 
 	if err != nil {
-		fmt.Println("error 1")
 		return nil, nil, err
 	}
 	err = Ens.courseRepo.UpdateEnrolledStudents(ctx, e.CourseID)
 	if err != nil {
-		fmt.Println("error 122")
 		return nil, nil, err
 	}
 	courseWithInstructorDetail, err := Ens.courseRepo.GetCourseWithInstructorByID(ctx, cp.CourseID)
 	if err != nil {
-
-		fmt.Println("error 12")
 		return nil, nil, err
 	}
 	courseDetail, err := Ens.courseRepo.GetCourseByID(ctx, cp.CourseID)
 	if err != nil {
-
-		fmt.Println("error 13")
 		return nil, nil, err
 	}
 	StudentDetail, _, err := Ens.user.GetProfile(ctx, &e.UserID)
 	if err != nil {
-
-		fmt.Println("error 14")
 		return nil, nil, err
 	}
 	err = Ens.EmailService.CourseEnrollementEmailForStudent(StudentDetail, courseDetail)
 	if err != nil {
-
-		fmt.Println("error 142")
 		return nil, nil, err
 	}
 	err = Ens.EmailService.CourseEnrollementEmailForInstructor(courseWithInstructorDetail)
 	if err != nil {
-
-		fmt.Println("error 15")
 		return nil, nil, err
 	}
 

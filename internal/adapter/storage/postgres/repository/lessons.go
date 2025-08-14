@@ -96,7 +96,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		&lessons.Order,
 	)
 	if err != nil {
-		fmt.Println("Error Save Lesson:", err)
+
 		return nil, err
 	}
 	switch lessons.LessonType {
@@ -120,7 +120,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 			}
 
 			if _, err := tx.Exec(ctx, videoQuery, videoArgs...); err != nil {
-				fmt.Println("Error saving video", err)
+
 				return nil, err
 			}
 

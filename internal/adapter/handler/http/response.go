@@ -175,8 +175,9 @@ type ReviewAndStatsResponse struct {
 }
 
 type InstructorStatsResponse struct {
-	CourseCount     int `json:"course_count"`
-	TotalEnrollment int `json:"total_enrollment"`
+	InstructorRating float64 `json:"instructor_rating"`
+	CourseCount      int     `json:"course_count"`
+	TotalEnrollment  int     `json:"total_enrollment"`
 }
 
 type ReviewResponse struct {
@@ -191,8 +192,9 @@ type ReviewResponse struct {
 func reviewAndStatsResponse(instructor *domain.Instructor, reviews []*domain.Review) ReviewAndStatsResponse {
 	// Map instructor stats
 	instructorStats := &InstructorStatsResponse{
-		CourseCount:     instructor.TotalCourses,
-		TotalEnrollment: instructor.TotalEnrolledStudents,
+		InstructorRating: instructor.InstructorRating,
+		CourseCount:      instructor.TotalCourses,
+		TotalEnrollment:  instructor.TotalEnrolledStudents,
 	}
 
 	// Map reviews

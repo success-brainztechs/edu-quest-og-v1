@@ -389,8 +389,10 @@ func (s *CourseService) UpdateCourseRating(ctx context.Context) error {
 		return err
 	}
 	for _, courses := range courseRating {
+
 		err = s.repo.UpdateCourseRating(ctx, courses)
 		if err != nil {
+
 			return err
 		}
 	}

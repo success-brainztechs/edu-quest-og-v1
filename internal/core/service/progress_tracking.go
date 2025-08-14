@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -113,8 +112,6 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 
 	Progress_percent := float64(lessonCompleted) / float64(totalNumberOfLesson) * 100
 
-	fmt.Println(Progress_percent)
-
 	ucp.ProgressPercentage = Progress_percent
 
 	err = lp.repo.UpdateCourseProgressPercent(ctx, ucp)
@@ -158,13 +155,11 @@ func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ev *d
 	if err != nil {
 		return false, err
 	}
-	fmt.Println("this chapter has this much of lesson", lesson_count)
 
 	completed_lesson, err := lp.repo.GetCountOfCompletedLessonsByChapterID(ctx, ev.UserID, ev.ChapterID)
 	if err != nil {
 		return false, err
 	}
-	fmt.Println("this is the completed_lesson count by user", completed_lesson)
 
 	if lesson_count != completed_lesson {
 		return false, nil

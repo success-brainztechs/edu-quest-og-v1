@@ -186,7 +186,7 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 	}
 	urlFromS3, err := h.awsService.GetPreSignedURLRead(url.Key)
 	if err != nil {
-		fmt.Println("err", err.Error())
+
 		return
 	}
 

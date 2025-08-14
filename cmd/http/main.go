@@ -74,10 +74,10 @@ func main() {
 	jobService := service.NewJobService(jobChan)
 	awsRepo := awsRepository.NewAwsRepository(config.AWS)
 	awsService := service.NewAwsService(awsRepo)
-
+	courseRepo := repository.NewCourseRepository(db)
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
-	userService := service.NewUserService(userRepo, emailService, jobService)
+	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo)
 	authService := service.NewAuthService(userRepo, token)
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 
@@ -91,7 +91,7 @@ func main() {
 	ratingRepository := repository.NewRatingsRepository(db)
 
 	EnrollmentRepo := repository.NewEnrollmentRepository(db)
-	courseRepo := repository.NewCourseRepository(db)
+
 	LessonRepo := repository.NewLessonRepository(db)
 
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
@@ -113,6 +113,9 @@ func main() {
 	QuizRepo := repository.NewQuizRepository(db)
 	QuizService := service.NewQuizService(QuizRepo)
 	QuizHandler := http.NewQuizHandler(QuizService)
+	seesionRepo := repository.NewSessionRepository(db)
+	sessionService := service.NewSessionService(seesionRepo)
+	sessionHandler := http.NewSessionHandler(sessionService)
 
 	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
@@ -127,7 +130,7 @@ func main() {
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler)
 	if err != nil {
 		fmt.Println(err)
 

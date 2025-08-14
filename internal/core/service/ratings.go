@@ -51,7 +51,6 @@ func (s *RatingsService) UpdateRatings(ctx context.Context, ratings *domain.Rati
 	ratings.UserID = r.UserID
 
 	overAllrating := float64(ratings.Clarity+ratings.Engagement+ratings.TeachingStyle+ratings.Usefulness+ratings.ValueForMoney) / 5
-	fmt.Println("overall rating ", overAllrating)
 	ratings.Overall = overAllrating
 
 	err = s.repo.UpdateRatings(ctx, ratings)

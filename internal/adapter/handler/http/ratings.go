@@ -1,8 +1,6 @@
 package http
 
 import (
-	"fmt"
-
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -42,7 +40,7 @@ func (h *RatingHandler) RateCourse(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-	fmt.Println("parsed token ", parsedToken)
+
 	var req RateCourseRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -58,13 +56,25 @@ func (h *RatingHandler) RateCourse(ctx *gin.Context) {
 		ValueForMoney: req.ValueForMoney,
 		Comment:       req.Comment,
 	}
+	courseId, err := h.Service.GetCourseIDFromRatingToken(ctx, parsedToken)
+	if err != nil {
 
+		handleError(ctx, err)
+		return
+	}
+	job := domain.JobPayload{
+		CourseID: courseId,
+	}
 	err = h.Service.UpdateRatings(ctx, rating)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
 	h.JobService.CreateJob("process-update-course-rating", domain.JobPayload{})
+
+	h.JobService.CreateJob("process-update-course-rating", domain.JobPayload{})
+
+	h.JobService.CreateJob("process-update-instructor-rating", job)
 
 	handleSuccess(ctx, nil)
 }

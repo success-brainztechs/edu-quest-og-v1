@@ -40,7 +40,7 @@ func (r *RatingsRepository) CreateRatings(ctx context.Context, ratings *domain.R
 		&ratings.RatingToken,
 	)
 	if err != nil {
-		fmt.Println("error saving ratings::", err)
+
 		return nil, err
 	}
 	return ratings, nil
@@ -79,6 +79,9 @@ func (r *RatingsRepository) GetCourseIDFromRatingToken(ctx context.Context, rati
 		Where(sq.Eq{"rating_token": ratingToken}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
+	fmt.Println("sql query", query)
+	fmt.Println("args", args)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -132,7 +135,7 @@ func (r *RatingsRepository) IsRatingTokenValid(ctx context.Context, token uuid.U
 
 func (r *RatingsRepository) GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error) {
 	query, args, err := sq.
-		Select("course_id", "course_id").
+		Select("course_id").
 		From("ratings").
 		Where(sq.Eq{"rating_token": token}).
 		PlaceholderFormat(sq.Dollar).
@@ -143,7 +146,6 @@ func (r *RatingsRepository) GetRatingByTokenIfValid(ctx context.Context, token u
 
 	var rating domain.Rating
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
-		&rating.CourseID,
 		&rating.CourseID,
 	)
 	if err != nil {
@@ -160,7 +162,7 @@ func (r *RatingsRepository) GetCourseRating(ctx context.Context) ([]*domain.Cour
 	query := `
 		SELECT
 			course_id,
-			AVG(overall) AS avg_course_rating
+			ROUND(AVG(overall)::numeric, 2) AS avg_course_rating
 		FROM
 			ratings
 		GROUP BY
