@@ -950,6 +950,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	var rating sql.NullFloat64
 	var price sql.NullFloat64
 	var totalCount int
+	var enrolleStudent sql.NullInt16
 
 	query := sq.
 		Select(
@@ -963,13 +964,12 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 			"CC.NAME",
 			"C.COURSE_DURATION",
 			"C.COURSE_RATING AS COURSE_RATING",
-			"COUNT(DISTINCT E.id) AS ENROLLMENT_COUNT",
+			"C.ENROLLED_STUDENT",
 			"COUNT(*) OVER () AS TOTAL_COUNT",
 		).
 		From("COURSES C").
 		LeftJoin("COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID").
 		LeftJoin("USERS AS U ON U.ID = C.CREATED_BY").
-		LeftJoin("ENROLLMENTS AS E ON E.COURSE_ID = C.ID").
 		LeftJoin("PROFILE AS P ON P.USER_ID = U.ID").
 		LeftJoin("RATINGS AS R ON R.COURSE_ID = C.ID").
 		Where(sq.Eq{"C.STATUS": "published"}).
@@ -1033,13 +1033,15 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 			&course.Category,
 			&course.Duration,
 			&rating,
-			&course.EnrolledStudentCount,
+			&enrolleStudent,
 			&totalCount,
 		)
 		if err != nil {
 			return nil, 0, err
 		}
-
+		if enrolleStudent.Valid {
+			course.EnrolledStudentCount = int(enrolleStudent.Int16)
+		}
 		if price.Valid {
 			course.Price = price.Float64
 		} else {

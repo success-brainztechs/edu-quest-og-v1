@@ -144,13 +144,11 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			"P.COUNTRY",
 			"CASE WHEN COUNT(L.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT L.NAME), NULL), ',') END AS languages",
 			"CASE WHEN COUNT(CAT.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CAT.NAME), NULL), ',') END AS categories",
-			"A.AVAILABILITY_DATA",
 			"PR.HOURLY_BASE_RATE",
 		).
 		From("INSTRUCTOR_PROFILE IP").
 		LeftJoin("PROFILE P ON IP.PROFILE_ID = P.ID").
 		LeftJoin("INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID").
-		LeftJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
@@ -165,7 +163,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			"P.LASTNAME",
 			"P.BIO",
 			"P.COUNTRY",
-			"A.AVAILABILITY_DATA",
 			"PR.HOURLY_BASE_RATE",
 		).
 		PlaceholderFormat(sq.Dollar).
@@ -188,7 +185,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		var categoriesStr sql.NullString
 		var rating sql.NullFloat64
 		var hourlyRate sql.NullFloat64
-		var availabilityRaw sql.NullString
 
 		err = rows.Scan(
 			&instructor.ProfileID,
@@ -202,7 +198,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			&instructor.Location,
 			&languagesStr,
 			&categoriesStr,
-			&availabilityRaw,
 			&hourlyRate,
 		)
 		if err != nil {
@@ -226,15 +221,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			instructor.Categories = strings.Split(categoriesStr.String, ",")
 		} else {
 			instructor.Categories = []string{}
-		}
-
-		// Fix the JSON unmarshaling
-		if availabilityRaw.Valid && availabilityRaw.String != "" {
-			if err := json.Unmarshal([]byte(availabilityRaw.String), &instructor.Availability); err != nil {
-				return nil, fmt.Errorf("failed to unmarshal availability JSON: %w", err)
-			}
-		} else {
-			instructor.Availability = []domain.AvailabilityPerDay{}
 		}
 
 		instructors = append(instructors, instructor)
