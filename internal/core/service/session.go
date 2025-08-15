@@ -23,9 +23,6 @@ func NewSessionService(repo port.SessionRepostory, us port.UserService) *Session
 func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
 	return s.repo.GetInstructors(ctx)
 }
-func (s *SessionService) GetInstructorsBYProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
-	return s.repo.GetInstructorsBYProfileID(ctx, profileID)
-}
 
 type TimeRange struct {
 	Start string
