@@ -58,8 +58,6 @@ func NewRouter(
 		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 		public.GET("/reviews/:course_id", courseHandler.GetReviewAndInstructorStats)
 		public.GET("/session-booking", sessionHandler.GetInstructorProfile)
-		public.GET("/session-booking/:profile_id", sessionHandler.GetInstructorProfilebyProfileID)
-
 
 		courses := public.Group("/courses")
 		{
@@ -72,7 +70,11 @@ func NewRouter(
 	}
 
 	student := api.Group("/student").Use(authMiddleware(token))
+
 	{
+		student.POST("/session-booking", sessionHandler.CreateSessionBooking)
+
+		student.GET("/session-booking/:profile_id", sessionHandler.GetInstructorProfileDetails)
 		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
 		student.POST("/enroll", enrollmentHandler.Enroll)
 		student.GET("/enrolledstudent/courses-detail/:course_id", courseHandler.GetCourseDetailsForEnrolledStudent)

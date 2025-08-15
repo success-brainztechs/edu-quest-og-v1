@@ -80,6 +80,7 @@ type UserRepository interface {
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error
+	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 }
 
 type UserService interface {
@@ -120,4 +121,5 @@ type UserService interface {
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
+	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 }

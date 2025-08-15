@@ -242,6 +242,17 @@ func updateChapterResponse(chapter *domain.Chapters) UpdateChapter {
 	}
 }
 
+type NewBooking struct {
+	ID uuid.UUID `json:"booking_id"`
+}
+
+func newSessionBookingResponse(booking *domain.Bookings) NewBooking {
+	return NewBooking{
+		ID: booking.ID,
+	}
+
+}
+
 type CourseCountResponse struct {
 	EnrolledCourse  int `json:"enrolled_course"`
 	ActiveCourse    int `json:"active_course"`
@@ -307,6 +318,152 @@ func updateLessonResponse(lesson *domain.LessonAggregate) UpdateLessonResponse {
 	return UpdateLessonResponse{
 		LessonID: lesson.ID,
 		Message:  "Update Successfully",
+	}
+}
+
+type instructorProfileData struct {
+	ProfileID           uuid.UUID            `json:"id"`
+	InstructorRating    float64              `json:"rating"`
+	YearsOfExperience   string               `json:"experience"`
+	InstructorVideoUrl  string               `json:"introduction_video_url"`
+	ProfilePic          string               `json:"profile_picture"`
+	InstructorFirstName string               `json:"tutor_first_name"`
+	InstructorLastName  string               `json:"tutor_last_name"`
+	Bio                 string               `json:"bio"`
+	Location            string               `json:"location"`
+	Languages           []string             `json:"languages"`
+	Categories          []string             `json:"course_categories"`
+	Availability        []availabilityPerDay `json:"availability"` // Use response struct, not domain struct
+	HourlyBaseRate      float64              `json:"hourly_rate"`
+}
+
+type availabilityPerDay struct {
+	Type          string          `json:"type"`
+	AvailableTime []availableTime `json:"available_time"`
+}
+
+type availableTime struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func InstructorProfileResponse(profile domain.InstructorProfile) instructorProfileData {
+	// Convert availability from domain type to response type
+	availability := make([]availabilityPerDay, len(profile.Availability))
+	for i, avail := range profile.Availability {
+		// Convert available times
+		availableTimes := make([]availableTime, len(avail.AvailableTime))
+		for j, time := range avail.AvailableTime {
+			availableTimes[j] = availableTime{
+				From: time.From,
+				To:   time.To,
+			}
+		}
+
+		availability[i] = availabilityPerDay{
+			Type:          avail.Type,
+			AvailableTime: availableTimes,
+		}
+	}
+
+	return instructorProfileData{
+		ProfileID:           profile.ProfileID,
+		InstructorRating:    profile.InstructorRating,
+		YearsOfExperience:   profile.YearsOfExperience,
+		InstructorVideoUrl:  profile.InstructorVideoUrl,
+		ProfilePic:          profile.ProfilePic,
+		InstructorFirstName: profile.InstructorFirstName,
+		InstructorLastName:  profile.InstructorLastName,
+		Bio:                 profile.Bio,
+		Location:            profile.Location,
+		Languages:           profile.Languages,
+		Categories:          profile.Categories,
+		Availability:        availability,
+		HourlyBaseRate:      profile.HourlyBaseRate,
+	}
+}
+
+type InstructorProfileDetailsResponse struct {
+	ID                uuid.UUID                         `json:"id"`
+	Rating            *float64                          `json:"rating"`
+	YearsOfExperience string                            `json:"experience"`
+	IntroductionVideo *string                           `json:"introduction_video_url"`
+	ProfilePicture    *string                           `json:"profile_picture"`
+	TutorFirstName    string                            `json:"tutor_first_name"`
+	TutorLastName     string                            `json:"tutor_last_name"`
+	Bio               *string                           `json:"bio"`
+	Location          *string                           `json:"location"`
+	Languages         []string                          `json:"languages"`
+	CourseCategories  []string                          `json:"course_categories"`
+	Availability      []InstructorAvailabilityResponse  `json:"availability"`
+	Certifications    []InstructorCertificationResponse `json:"certifications"`
+	Education         []InstructorEducationResponse     `json:"educations"`
+	HourlyRate        *float64                          `json:"hourly_rate"`
+}
+
+type InstructorAvailabilityResponse struct {
+	Type           string   `json:"type"`
+	AvailableSlots []string `json:"available_time"`
+}
+
+type InstructorCertificationResponse struct {
+	Name     string `json:"name"`
+	FromYear *int   `json:"from_year"`
+	ToYear   *int   `json:"to_year"`
+}
+
+type InstructorEducationResponse struct {
+	University string `json:"university"`
+	Degree     string `json:"name"`
+	FromYear   int    `json:"from_year"`
+	ToYear     int    `json:"to_year,omitempty"`
+}
+
+// Constructor function
+func instructorProfileDetailsResponse(p *domain.InstructorProfileDetails) InstructorProfileDetailsResponse {
+	availability := make([]InstructorAvailabilityResponse, 0, len(p.AvailabilityData))
+	for _, a := range p.AvailabilityData {
+		availability = append(availability, InstructorAvailabilityResponse{
+			Type:           a.Type,
+			AvailableSlots: a.AvailableSlots,
+		})
+	}
+
+	certifications := make([]InstructorCertificationResponse, 0, len(p.Certifications))
+	for _, c := range p.Certifications {
+		certifications = append(certifications, InstructorCertificationResponse{
+			Name:     c.CertificateName,
+			FromYear: c.FromYear,
+			ToYear:   c.ToYear,
+		})
+	}
+
+	educations := make([]InstructorEducationResponse, 0, len(p.Education))
+	for _, e := range p.Education {
+		educations = append(educations, InstructorEducationResponse{
+			University: e.University,
+			Degree:     e.Degree,
+			FromYear:   e.FromYear,
+			ToYear:     e.ToYear,
+		})
+	}
+
+	return InstructorProfileDetailsResponse{
+		ID:                uuid.MustParse(p.ProfileID),
+		Rating:            p.InstructorRating,
+		YearsOfExperience: p.YearsOfExperience,
+		IntroductionVideo: p.InstructorVideoUrl,
+		ProfilePicture:    p.ProfilePicture,
+		TutorFirstName:    p.FirstName,
+		TutorLastName:     p.LastName,
+		Bio:               p.Bio,
+		Location:          p.Location,
+		Languages:         p.Languages,
+		CourseCategories:  p.Categories,
+		Availability:      availability,
+		Certifications:    certifications,
+		Education:         educations,
+		HourlyRate:        p.HourlyBaseRate,
 	}
 }
 

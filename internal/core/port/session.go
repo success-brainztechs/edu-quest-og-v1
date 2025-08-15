@@ -8,10 +8,12 @@ import (
 )
 
 type SessionRepostory interface {
-	GetInstructorsBYProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)
+	GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
+	CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 }
 type SessionService interface {
-	GetInstructorsBYProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)
+	GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
+	CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 }

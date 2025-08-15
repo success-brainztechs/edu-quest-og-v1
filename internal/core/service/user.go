@@ -351,3 +351,6 @@ func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.
 	return s.repo.UpdateInstructorRating(ctx, profile.User_ID)
 
 }
+func (s *UserService) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	return s.repo.GetUserIdByProfileId(ctx, id)
+}

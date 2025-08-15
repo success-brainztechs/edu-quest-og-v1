@@ -89,8 +89,9 @@ type AvailableTime struct {
 }
 
 type AvailabilityPerDay struct {
-	Type          string          `json:"type"`
-	AvailableTime []AvailableTime `json:"available_time"`
+	Type           string          `json:"type"`
+	AvailableTime  []AvailableTime `json:"available_time"`
+	AvailableSlots []string        `json:"available_slots"`
 }
 
 type InstructorAvailability struct {

@@ -385,7 +385,9 @@ func (s *CourseService) CalculateCourseDuration(ctx context.Context, courseID uu
 func (s *CourseService) UpdateCourseRating(ctx context.Context) error {
 
 	courseRating, err := s.RatingService.GetCourseRating(ctx)
+
 	if err != nil {
+
 		return err
 	}
 	for _, courses := range courseRating {
@@ -395,6 +397,7 @@ func (s *CourseService) UpdateCourseRating(ctx context.Context) error {
 
 			return err
 		}
+
 	}
 
 	return nil

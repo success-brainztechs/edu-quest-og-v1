@@ -314,6 +314,29 @@ func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID)
 
 	return profileId, err
 }
+func (r *UserRepository) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	query, args, err := sq.Select("p.user_id").
+		From("profile AS p").
+		Where(sq.Eq{"p.id": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var userID *uuid.UUID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&userID,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return userID, err
+}
 func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
 	query, args, err := sq.Select("EMAIL").
 		From("PROFILE AS P").

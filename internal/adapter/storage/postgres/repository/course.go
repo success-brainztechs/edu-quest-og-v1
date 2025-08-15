@@ -1678,16 +1678,25 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 
 	query := ` WITH
 	STUDENT_PROGRESS AS (
-		SELECT DISTINCT
-			ON (ULP.LESSON_ID) UCP.LAST_VIEWED_LESSON_ID,
+		SELECT
 			ULP.LESSON_ID,
-			ULP.IS_COMPLETED AS IS_COMPLETED
+			ULP.IS_COMPLETED
+		FROM
+			ENROLLMENTS E
+			LEFT JOIN USER_LESSON_PROGRESS ULP ON ULP.COURSE_ID = E.COURSE_ID
+			AND ULP.USER_ID = E.USER_ID
+		WHERE
+			E.USER_ID = $1
+			AND E.COURSE_ID = $2
+	),
+	COURSE_PROGRESS AS (
+		SELECT
+			UCP.COURSE_ID,
+			UCP.LAST_VIEWED_LESSON_ID
 		FROM
 			ENROLLMENTS E
 			LEFT JOIN USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = E.COURSE_ID
 			AND UCP.USER_ID = E.USER_ID
-			LEFT JOIN USER_LESSON_PROGRESS ULP ON ULP.COURSE_ID = E.COURSE_ID
-			AND ULP.USER_ID = E.USER_ID
 		WHERE
 			E.USER_ID = $1
 			AND E.COURSE_ID = $2
@@ -1710,8 +1719,8 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			C.LEVEL,
 			C.COVER_IMAGE,
 			C.DESCRIPTION,
-			c.about_the_course,
-			c.prerequisites,
+			C.ABOUT_THE_COURSE,
+			C.PREREQUISITES,
 			C.STATUS,
 			CAT.NAME AS CATEGORY_NAME,
 			CH.ID AS CHAPTER_ID,
@@ -1725,7 +1734,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			V.ID AS VIDEO,
 			V.VIDEO_URL,
 			V.TITLE AS VIDEO_TITLE,
-			PDF.ID,
+			PDF.ID AS PDF_ID,
 			PDF.PDF_URL,
 			PDF.TITLE AS PDF_TITLE,
 			COUNT(CH.ID) OVER (
@@ -1797,17 +1806,21 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 	)
 SELECT
 	I.*,
-	S.*,
+	SP.*,
+	CP.LAST_VIEWED_LESSON_ID,
 	C.*,
 	Q.*
 FROM
 	COURSE_DETAIL C
 	JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
 	LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID
-	LEFT JOIN STUDENT_PROGRESS S ON S.LESSON_ID = C.LESSON_ID
+	LEFT JOIN STUDENT_PROGRESS SP ON SP.LESSON_ID = C.LESSON_ID
+	LEFT JOIN COURSE_PROGRESS CP ON CP.COURSE_ID = C.COURSE_ID;
 `
 
 	rows, err := cr.DB.Query(ctx, query, args...)
+	fmt.Println(userId)
+	fmt.Println(courseID)
 	if err != nil {
 		return nil, err
 	}
@@ -1858,13 +1871,20 @@ FROM
 		)
 
 		if err := rows.Scan(
-			&instructorID,
-			&firstname,
-			&lastname,
-			&designation,
-			&last_viewed_lesson_id,
-			&lessonId,
-			&is_completed,
+			// I.*  (INSTRUCTOR_INFO CTE)
+			&instructorID, // U.ID AS CREATED_BY
+			&firstname,    // P.FIRSTNAME
+			&lastname,     // P.LASTNAME
+			&designation,  // P.DESIGNATION
+
+			// SP.*  (STUDENT_PROGRESS CTE)
+			&lessonId,     // ULP.LESSON_ID
+			&is_completed, // ULP.IS_COMPLETED
+
+			// CP.LAST_VIEWED_LESSON_ID  (COURSE_PROGRESS CTE)
+			&last_viewed_lesson_id, // LAST_VIEWED_LESSON_ID
+
+			// C.*  (COURSE_DETAIL CTE)
 			&courseID,
 			&courseTitle,
 			&courseLevel,
@@ -1879,7 +1899,7 @@ FROM
 			&chapterDescription,
 			&chapterOrder,
 			&chapterStatus,
-			&lessonId,
+			&lessonId, // LESSON_ID
 			&lessonType,
 			&lessonOrder,
 			&videoID,
@@ -2281,7 +2301,7 @@ func (r *CourseRepository) GetInstructorStats(ctx context.Context, CourseID uuid
 }
 
 func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
-  var profile_pic sql.NullString
+	var profile_pic sql.NullString
 	query, args, err := sq.
 		Select(
 			"P.PROFILE_PIC",
