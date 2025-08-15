@@ -73,7 +73,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 
 	for rows.Next() {
 		var instructor domain.InstructorProfile
-		var languagesStr sql.NullString
+		var languagesStr, videoURL sql.NullString
 		var categoriesStr sql.NullString
 		var rating sql.NullFloat64
 		var hourlyRate sql.NullFloat64
@@ -82,7 +82,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			&instructor.ProfileID,
 			&rating,
 			&instructor.YearsOfExperience,
-			&instructor.InstructorVideoUrl,
+			&videoURL,
 			&instructor.ProfilePic,
 			&instructor.InstructorFirstName,
 			&instructor.InstructorLastName,
@@ -94,6 +94,9 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		if videoURL.Valid {
+			instructor.InstructorVideoUrl = videoURL.String
 		}
 
 		if rating.Valid {
