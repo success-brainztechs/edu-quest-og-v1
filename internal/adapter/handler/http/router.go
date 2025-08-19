@@ -103,6 +103,7 @@ func NewRouter(
 		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
 		instructor.GET("/courses", courseHandler.GetAllCoursebyInstrucorID)
 		instructor.GET("/list/session-bookings", sessionHandler.GetTutorBookings)
+		instructor.POST("/list/seesion-bookings/meet-link/:booking_id", sessionHandler.AddMeetLink)
 		instructor.POST("/list/session-bookings/:booking_id", sessionHandler.MarkSessionComplete)
 	}
 	rating := api.Group("/review-rating")
@@ -116,6 +117,7 @@ func NewRouter(
 		user.POST("/role", roleHandler.CreateRole)
 		user.GET("/me", userHandler.GetProfile)
 		user.PUT("/updatepassword", userHandler.UpdatePassword)
+		user.POST("/delete-user", userHandler.DeleteUser)
 		user.PUT("/update", userHandler.UpdateProfile)
 	}
 

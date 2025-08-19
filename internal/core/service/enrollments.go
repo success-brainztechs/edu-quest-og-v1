@@ -54,7 +54,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	if err != nil {
 		return nil, nil, err
 	}
-	StudentDetail, _, err := Ens.user.GetProfile(ctx, &e.UserID)
+	StudentDetail, err := Ens.user.GetProfile(ctx, &e.UserID)
 	if err != nil {
 		return nil, nil, err
 	}

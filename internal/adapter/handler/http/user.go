@@ -10,7 +10,6 @@ import (
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
 type UserHandler struct {
@@ -417,36 +416,41 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		return
 	}
 
-	profile, role_type, err := h.svc.GetProfile(ctx, &userPayload.UserId)
+	profile, err := h.svc.GetProfile(ctx, &userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
 
-	rsp := getDetailsResponse(profile, role_type)
+	rsp := getDetailsResponse(profile)
 
 	handleSuccess(ctx, rsp)
 }
 
 type updateUserRequest struct {
-	FirstName   string `json:"firstname" binding:"min=2"`
+	FirstName   string `json:"first_name" binding:"min=2"`
 	MiddleName  string `json:"middlename"`
-	LastName    string `json:"lastname" binding:"min=2"`
+	LastName    string `json:"last_name" binding:"min=2"`
 	Phonenumber string `json:"phone" binding:"len=10,numeric"`
+	ProfilePic  string `json:"profile_pic"`
 	Bio         string `json:"bio"`
+	Country     string `json:"country"`
+	Address     string `json:"address"`
+	LinkedIn    string `json:"linkedin"`
+	Website     string `json:"website"`
 }
 
 func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 	var req updateUserRequest
 
-	err := ctx.ShouldBindJSON(&req)
-
-	if err != nil {
-
+	if err := ctx.ShouldBindJSON(&req); err != nil {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
-			validationError(ctx, err)
+			ctx.JSON(http.StatusBadRequest, gin.H{
+				"success":  false,
+				"messages": errors,
+			})
 			return
 		}
 
@@ -454,11 +458,15 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		return
 	}
 
-	whitespace := strings.Contains(req.FirstName, " ") || strings.Contains(req.LastName, " ") || strings.Contains(req.MiddleName, " ")
-	if whitespace {
-		validationError(ctx, domain.ErrPasswordFormat)
+	// Validate names (no spaces allowed)
+	if strings.Contains(req.FirstName, " ") ||
+		strings.Contains(req.LastName, " ") ||
+		strings.Contains(req.MiddleName, " ") {
+		validationError(ctx, domain.ErrBadPdfRequest)
 		return
 	}
+
+	// Get auth payload
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -476,20 +484,21 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		MiddleName:  req.MiddleName,
 		LastName:    req.LastName,
 		PhoneNumber: req.Phonenumber,
+		ProfilePic:  req.ProfilePic,
 		Bio:         req.Bio,
-		User_ID:     userPayload.UserId,
+		Country:     req.Country,
+		Address:     req.Address,
+		LinkedIn:    req.Address,
+		Website:     req.Website,
+		UserID:      userPayload.UserId,
 	}
 
-	p2, e2 := h.svc.UpdateProfile(ctx, &p1)
-	if e2 != nil {
+	if err := h.svc.UpdateProfile(ctx, &p1); err != nil {
 		handleError(ctx, err)
 		return
 	}
 
-	rsp := getDetailsResponse(p2, "")
-
-	handleSuccess(ctx, rsp)
-
+	handleSuccess(ctx, nil)
 }
 
 type UpdatePasswordRequest struct {
@@ -523,14 +532,32 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
-	userID, err := uuid.Parse(userPayload.UserId.String())
 
+	err := h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userPayload.UserId)
 	if err != nil {
-		handleError(ctx, domain.ErrDataNotFound)
+		handleError(ctx, err)
+		return
+
+	}
+	handleSuccess(ctx, nil)
+
+}
+
+func (h *UserHandler) DeleteUser(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
-	err = h.svc.UpdatePassword(ctx, req.OldPassword, req.NewPassWord, userID)
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	err := h.svc.DeleteUser(ctx, userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return

@@ -36,26 +36,34 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 }
 
 type profileResponse struct {
+	Id         uuid.UUID `json:"id"`
 	FirstName  string    `json:"firstname"`
 	MiddleName string    `json:"middlename"`
 	LastName   string    `json:"lastname"`
 	Phone      string    `json:"phone"`
 	Bio        string    `json:"bio"`
+	Country    string    `json:"country"`
+	ProfilePic string    `json:"profile_pic"`
+	Address    string    `json:"address"`
 	Email      string    `json:"email"`
 	Roletype   string    `json:"role_type"`
-	Id         uuid.UUID `json:"user_id"`
+	UserID     uuid.UUID `json:"user_id"`
 }
 
-func getDetailsResponse(profile *domain.Profile, roletype string) profileResponse {
+func getDetailsResponse(profile *domain.ProfileWithRole) profileResponse {
 	return profileResponse{
+		Id:         profile.ID,
 		FirstName:  profile.FirstName,
 		MiddleName: profile.MiddleName,
 		LastName:   profile.LastName,
 		Phone:      profile.PhoneNumber,
+		Country:    profile.Country,
 		Bio:        profile.Bio,
+		Address:    profile.Address,
+		ProfilePic: profile.ProfilePic,
 		Email:      profile.Email,
-		Roletype:   roletype,
-		Id:         profile.User_ID,
+		Roletype:   profile.RoleType,
+		UserID:     profile.UserID,
 	}
 }
 
@@ -578,6 +586,9 @@ var errorStatusMap = map[error]int{
 	domain.ErrSameLesson:                 http.StatusBadRequest,
 	domain.ErrStudentNotEnrolled:         http.StatusForbidden,
 	domain.ErrinDurationFormat:           http.StatusBadRequest,
+	domain.ErrWrongCurrentPassword:       http.StatusBadRequest,
+	domain.ErrSamePassword:               http.StatusBadRequest,
+	domain.ErrCannotMarkComplete:         http.StatusBadRequest,
 }
 
 func handleError(ctx *gin.Context, err error) {

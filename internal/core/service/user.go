@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/util"
@@ -19,14 +20,16 @@ type UserService struct {
 	emailService port.EmailService
 	JobService   port.JobService
 	course       port.CourseRepository
+	awsService   port.AwsService
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository) *UserService {
+func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService) *UserService {
 	return &UserService{
 		repo:         repo,
 		emailService: es,
 		JobService:   js,
 		course:       course,
+		awsService:   awsService,
 	}
 }
 
@@ -75,15 +78,15 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 	return user, nil
 }
 
-func (s *UserService) GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.Profile, string, error) {
+func (s *UserService) GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error) {
 
 	// Fetch profile from the repository
-	profile, role, err := s.repo.GetProfileByUserID(ctx, userID)
+	profile, err := s.repo.GetProfileByUserID(ctx, userID)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
-	return profile, role, nil
+	return profile, nil
 
 }
 
@@ -240,7 +243,7 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 	if err != nil {
 
-		return domain.ErrDataNotFound
+		return domain.ErrWrongCurrentPassword
 
 	}
 
@@ -260,47 +263,22 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 
 }
 
-func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) error {
 
-	existingProfile, _, err := s.repo.GetProfileByUserID(ctx, &profile.User_ID)
+	file := &domain.UploadFile{
+		FileName:   profile.ProfilePic,
+		UserId:     profile.UserID,
+		FolderType: constants.FolderProfilePicture,
+	}
+	url, err := s.awsService.GetPreSignedURLSave(file)
 	if err != nil {
-		if errors.Is(err, domain.ErrDataNotFound) {
-			return nil, domain.ErrDataNotFound
-		}
-		return nil, err
+		return err
 	}
 
-	// Check if there's any actual data to update
-	emptyData := profile.FirstName == "" &&
-		profile.MiddleName == "" &&
-		profile.LastName == "" &&
-		profile.PhoneNumber == "" &&
-		profile.Bio == ""
+	profile.ProfilePic = url.Key
 
-	if emptyData {
-		return nil, err
-	}
+	return s.repo.UpdateProfile(ctx, profile)
 
-	sameData := profile.FirstName == existingProfile.FirstName &&
-		profile.MiddleName == existingProfile.MiddleName &&
-		profile.LastName == existingProfile.LastName &&
-		profile.Email == existingProfile.Email &&
-		profile.PhoneNumber == existingProfile.PhoneNumber &&
-		profile.Bio == existingProfile.Bio
-
-	if sameData {
-		return nil, nil
-	}
-
-	profile.ID = existingProfile.ID
-
-	// Update the user's profile in the database
-	updatedProfile, err := s.repo.Update(ctx, profile)
-	if err != nil {
-		return nil, err
-	}
-
-	return updatedProfile, nil
 }
 func (s *UserService) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
 	return s.repo.GetEmailFromUserID(ctx, id)
@@ -348,9 +326,13 @@ func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.
 	if err != nil {
 		return err
 	}
-	return s.repo.UpdateInstructorRating(ctx, profile.User_ID)
+	return s.repo.UpdateInstructorRating(ctx, profile.UserID)
 
 }
 func (s *UserService) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	return s.repo.GetUserIdByProfileId(ctx, id)
+}
+
+func (s *UserService) DeleteUser(ctx context.Context, userID uuid.UUID) error {
+	return s.repo.DeleteUser(ctx, userID)
 }

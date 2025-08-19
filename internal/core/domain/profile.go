@@ -14,10 +14,18 @@ type Profile struct {
 	PhoneNumber string    `json:"phone_number"`
 	Email       string    `json:"email"`
 	Bio         string    `json:"bio"`
-	User_ID     uuid.UUID `json:"user_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	LinkedIn    string    `json:"linkedin"`
+	Address     string    `json:"address"`
+	Country     string    `json:"country"`
+	Website     string    `json:"website"`
 	Designation string    `json:"designation"`
 	ProfilePic  string    `json:"profile_pic"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	DeletedAt   time.Time `json:"deleted_at"`
+}
+type ProfileWithRole struct {
+	Profile
+	RoleType string
 }

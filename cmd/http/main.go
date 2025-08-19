@@ -77,7 +77,7 @@ func main() {
 	courseRepo := repository.NewCourseRepository(db)
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
-	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo)
+	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService)
 	authService := service.NewAuthService(userRepo, token)
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 

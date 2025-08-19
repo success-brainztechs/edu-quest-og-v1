@@ -459,6 +459,93 @@ FROM
 
 	return sessions, nil
 }
+func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID uuid.UUID) (*domain.SessionList, error) {
+
+	args := []interface{}{
+		bookingID,
+	}
+	query := `WITH
+	INSTRUCTOR AS (
+		SELECT
+			S.ID AS BOOKING_ID,
+			P.FIRSTNAME AS INSTRUCTOR_FIRST_NAME,
+			P.LASTNAME AS INSTRUCTOR_LAST_NAME,
+			S.SESSION_PRICE,
+			S.BOOKED_DATE,
+			ARRAY_AGG(DISTINCT CC.NAME) AS CATEGORIES,
+			S.BOOKED_TIMES,
+			S.STATUS,
+			S.CREATED_AT
+		FROM
+			SESSION_BOOKINGS S
+			LEFT JOIN USERS U ON U.ID = S.TUTOR_ID
+			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+			LEFT JOIN INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID
+			LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+			LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
+		GROUP BY
+			P.FIRSTNAME,
+			P.LASTNAME,
+			S.SESSION_PRICE,
+			S.BOOKED_DATE,
+			S.BOOKED_TIMES,
+			S.STATUS,
+			S.ID,
+			S.CREATED_AT
+	),
+	STUDENT AS (
+		SELECT
+			S.ID AS BOOKING_ID,
+			P.FIRSTNAME STUDENT_FIRST_NAME,
+			P.LASTNAME STUDENT_LAST_NAME,
+			S.SPECIAL_REQUEST
+		FROM
+			SESSION_BOOKINGS S
+			LEFT JOIN USERS U ON U.ID = S.STUDENT_ID
+			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+	)
+SELECT
+	S.ID,
+	ST.SPECIAL_REQUEST,
+	I.INSTRUCTOR_FIRST_NAME,
+	I.INSTRUCTOR_LAST_NAME,
+	I.SESSION_PRICE,
+	I.BOOKED_DATE,
+	I.CATEGORIES,
+	ST.STUDENT_FIRST_NAME,
+	ST.STUDENT_LAST_NAME,
+	I.BOOKED_TIMES,
+	I.STATUS,
+	I.CREATED_AT
+FROM
+	SESSION_BOOKINGS S
+	LEFT JOIN INSTRUCTOR I ON I.BOOKING_ID = S.ID
+	LEFT JOIN STUDENT ST ON ST.BOOKING_ID = S.ID
+WHERE 
+ S.ID = $1`
+
+	var session domain.SessionList
+	err := r.DB.QueryRow(ctx, query, args...).Scan(
+		&session.BookingID,
+		&session.SpecialRequest,
+		&session.InstructorFirstName,
+		&session.InstructorLastName,
+		&session.SessionPrice,
+		&session.BookedDate,
+		&session.Categories,
+		&session.StudentFirstName,
+		&session.StudentLastName,
+		&session.BookedTimes,
+		&session.Status,
+		&session.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &session, nil
+}
+
 func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error {
 
 	ub := r.DB.QueryBuilder.Update("session_bookings").
@@ -466,6 +553,7 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 		Set("admin_remarks", sq.Expr("COALESCE(?, admin_remarks)", booking.AdminRemarks)).
 		Set("upload_file", sq.Expr("COALESCE(?, upload_file)", booking.UploadFile)).
 		Set("updated_by", sq.Expr("COALESCE(?, updated_by)", booking.UpdatedBy)).
+		Set("meet_link", sq.Expr("COALESCE(?, meet_link)", booking.MeetLink)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": booking.ID})
 

@@ -60,6 +60,7 @@ type Bookings struct {
 	SessionPrice   float64    `json:"session_price"`
 	UploadFile     string     `json:"uploaded_file"`
 	UpdatedBy      uuid.UUID  `json:"updated_by"`
+	MeetLink       string     `json:"meet_link"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 	DeletedAt      *time.Time `json:"deleted_at,omitempty"`

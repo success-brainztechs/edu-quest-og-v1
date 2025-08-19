@@ -80,8 +80,6 @@ func (r *RatingsRepository) GetCourseIDFromRatingToken(ctx context.Context, rati
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
-	fmt.Println("sql query", query)
-	fmt.Println("args", args)
 	if err != nil {
 		return uuid.Nil, err
 	}

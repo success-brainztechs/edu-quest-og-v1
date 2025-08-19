@@ -198,3 +198,45 @@ func (h *SessionHandler) MarkSessionComplete(ctx *gin.Context) {
 	handleSuccess(ctx, nil)
 
 }
+
+type MeetLinkRequest struct {
+	MeetLink string `json:"meet_link"`
+}
+
+func (h *SessionHandler) AddMeetLink(ctx *gin.Context) {
+
+	var req MeetLinkRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+
+	}
+
+	id := ctx.Param("booking_id")
+	parsedID := uuid.MustParse(id)
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	book := domain.Bookings{
+		ID:        parsedID,
+		UpdatedBy: userPayload.UserId,
+		MeetLink:  req.MeetLink,
+	}
+	err := h.Service.AddMeetLink(ctx, &book)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, nil)
+
+}

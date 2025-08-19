@@ -1,7 +1,6 @@
 package http
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -263,7 +262,6 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 		return
 	}
 
-	fmt.Println("course_category", courseDetail.CourseAggegate.CourseCategory.Name)
 	response := CourseResponse{
 		Course: CourseReponse{
 			ID:                  courseDetail.CourseAggegate.Courses.ID,

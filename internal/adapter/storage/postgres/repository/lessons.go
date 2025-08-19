@@ -507,16 +507,8 @@ func (lr *LessonRepository) UpdateVideo(ctx context.Context, video *domain.Video
 	)
 
 	if err != nil {
-		fmt.Println(err)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errors.New("lesson not found; update failed")
-		}
 
-		if lr.DB.ErrorCode(err) == "23505" {
-			return nil, errors.New("conflict with existing unique data")
-		}
-
-		return nil, fmt.Errorf("database execution error: %w", err)
+		return nil, err
 	}
 
 	return video, nil
@@ -539,23 +531,15 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
 	}
 
-	// Execute the query
 	row := lr.DB.QueryRow(ctx, query, args...)
-	if err := row.Scan(
+	err = row.Scan(
 		&pdf.Id,
 		&pdf.PdfUrl,
 		&pdf.Title,
 		&pdf.UpdatedAt,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errors.New("lesson not found; update failed")
-		}
-
-		if lr.DB.ErrorCode(err) == "23505" {
-			return nil, errors.New("conflict with existing unique data")
-		}
-
-		return nil, fmt.Errorf("database execution error: %w", err)
+	)
+	if err != nil {
+		return nil, err
 	}
 
 	return pdf, nil

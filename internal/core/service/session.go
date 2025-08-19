@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -102,9 +103,39 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 	return s.repo.UpdateSessionBookings(ctx, booking)
 }
 func (s *SessionService) MarkAsComplete(ctx context.Context, booking *domain.Bookings) error {
+	//check for time
+	session, err := s.repo.GetSessionBookingbyID(ctx, booking.ID)
+	if err != nil {
+		return err
+	}
+	date := session.BookedDate
+
+	sort.Strings(session.BookedTimes)
+
+	parsedTime, err := time.Parse("15:04", session.BookedTimes[0])
+	if err != nil {
+		panic(err)
+	}
+	combined := time.Date(
+		date.Year(),
+		date.Month(),
+		date.Day(),
+		parsedTime.Hour(),
+		parsedTime.Minute(),
+		0, 0,
+		date.Location(),
+	)
+
+	if combined.After(time.Now()) {
+		return domain.ErrCannotMarkComplete
+	}
+
 	booking.BookingStatus = "completed"
 	return s.repo.UpdateSessionBookings(ctx, booking)
 }
 func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
 	return s.repo.GetTutorBookings(ctx, tutorID)
+}
+func (s *SessionService) AddMeetLink(ctx context.Context, booking *domain.Bookings) error {
+	return s.repo.UpdateSessionBookings(ctx, booking)
 }

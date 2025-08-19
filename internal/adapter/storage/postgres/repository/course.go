@@ -214,7 +214,7 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 		&course.Instructor.LastName,
 		&course.Instructor.Email,
 		&course.Instructor.PhoneNumber,
-		&course.Instructor.User_ID,
+		&course.Instructor.UserID,
 	)
 
 	if err != nil {
@@ -1006,7 +1006,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	}
 
 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
-	fmt.Println(sqlQuery)
+
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1084,7 +1084,7 @@ func (cr *CourseRepository) GetInstructorDetailByCourseID(ctx context.Context, c
 		&instructor.LastName,
 		&instructor.Email,
 		&instructor.PhoneNumber,
-		&instructor.User_ID)
+		&instructor.UserID)
 	if err != nil {
 
 		return nil, err
@@ -1572,7 +1572,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 				Profile: &domain.Profile{
 					FirstName:  firstname,
 					LastName:   lastname,
-					User_ID:    userID,
+					UserID:     userID,
 					ProfilePic: profilePic.String,
 					Bio:        bio.String,
 				},
@@ -1927,7 +1927,7 @@ FROM
 					FirstName:   firstname,
 					LastName:    lastname,
 					Designation: designation.String,
-					User_ID:     instructorID.UUID,
+					UserID:      instructorID.UUID,
 				},
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
@@ -2140,7 +2140,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 		Where("c.deleted_at is NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	fmt.Println(query)
+
 	if err != nil {
 		return nil, errors.New("error creating the query")
 	}
@@ -2280,8 +2280,6 @@ func (r *CourseRepository) GetInstructorStats(ctx context.Context, CourseID uuid
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}
-	fmt.Println(query)
-	fmt.Println(args...)
 
 	var stats domain.Instructor
 	err = r.DB.QueryRow(ctx, query, args...).Scan(

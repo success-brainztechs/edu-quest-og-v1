@@ -84,7 +84,7 @@ func (es *EmailService) SignUpEmail(user *domain.UserAggregate, verifyToken uuid
 
 	return nil
 }
-func (es *EmailService) CourseEnrollementEmailForStudent(studentProfile *domain.Profile, courseDetail *domain.Courses) error {
+func (es *EmailService) CourseEnrollementEmailForStudent(studentProfile *domain.ProfileWithRole, courseDetail *domain.Courses) error {
 	apiKey := os.Getenv("RESEND_API_KEY")
 	url := "https://api.resend.com/emails"
 

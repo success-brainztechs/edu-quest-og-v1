@@ -14,9 +14,6 @@ type UserRepository interface {
 	//GetUserByUserName selects user by username
 	GetUserByUserName(ctx context.Context, email string) (*domain.User, error)
 
-	//GetUserById selects user by ID
-	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.Profile, string, error)
-
 	//Get ProfileId by UserId
 	GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 
@@ -65,8 +62,7 @@ type UserRepository interface {
 	//Creates profile after user is created
 	CreateProfile(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error)
 
-	Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error)
-
+	UpdateProfile(ctx context.Context, profile *domain.Profile) error
 	UpdatePassword(ctx context.Context, Newpass string, courseID uuid.UUID) error
 
 	GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error)
@@ -81,6 +77,8 @@ type UserRepository interface {
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
+	DeleteUser(ctx context.Context, userID uuid.UUID) error
 }
 
 type UserService interface {
@@ -107,7 +105,7 @@ type UserService interface {
 	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, user_id uuid.UUID) (*domain.InstructorAvailability, error)
 
 	//Updates the profile
-	UpdateProfile(ctx context.Context, profile *domain.Profile) (*domain.Profile, error)
+	UpdateProfile(ctx context.Context, profile *domain.Profile) error
 
 	UpdatePassword(ctx context.Context, oldpass string, newPass string, us uuid.UUID) error
 
@@ -117,9 +115,12 @@ type UserService interface {
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
 	VerifyProfileByToken(ctx context.Context, token string) error
-	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.Profile, string, error)
+
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	DeleteUser(ctx context.Context, userID uuid.UUID) error
+
+	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error)
 }

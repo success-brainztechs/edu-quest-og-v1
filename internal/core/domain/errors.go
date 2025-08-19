@@ -8,7 +8,8 @@ var (
 	// ErrInternal is an error for when an internal service fails to process the request
 	ErrInternal = errors.New("internal error")
 	// ErrDataNotFound is an error for when requested data is not found
-	ErrDataNotFound = errors.New("data not found")
+	ErrDataNotFound         = errors.New("data not found")
+	ErrWrongCurrentPassword = errors.New("current password is wrong")
 	// ErrNoUpdatedData is an error for when no data is provided to update
 	ErrNoUpdatedData = errors.New("no data to update")
 	// ErrConflictingData is an error for when data conflicts with existing data
@@ -21,6 +22,8 @@ var (
 	ErrExisitingEmail     = errors.New("email already exists")
 	ErrBadVideoRequest    = errors.New("video_request is required for type 'video' and type video")
 	ErrBadPdfRequest      = errors.New("video_request is required for type 'pdf' and type pdf")
+	ErrInvalidName        = errors.New("invalid name format")
+	ErrCannotMarkComplete = errors.New("you cannot mark complete before completing the session")
 	ErrStudentNotEnrolled = errors.New("student is Not Enrolled")
 	ErrinDurationFormat   = errors.New("invalid duration format: use format like 1h30m")
 	ErrBadQuizRequest     = errors.New("video_request is required for type 'quiz' and type quiz")

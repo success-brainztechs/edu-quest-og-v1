@@ -15,6 +15,7 @@ type SessionRepostory interface {
 	GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error)
 	UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error
 	GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error)
+	GetSessionBookingbyID(ctx context.Context, bookingID uuid.UUID) (*domain.SessionList, error)
 }
 type SessionService interface {
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)
@@ -24,4 +25,5 @@ type SessionService interface {
 	UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error
 	GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error)
 	MarkAsComplete(ctx context.Context, booking *domain.Bookings) error
+	AddMeetLink(ctx context.Context, booking *domain.Bookings) error
 }

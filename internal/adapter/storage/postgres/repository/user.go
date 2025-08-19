@@ -12,7 +12,6 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -198,7 +197,7 @@ func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAg
 		&user.Profile.LastName,
 		&user.Profile.PhoneNumber,
 		&user.Profile.Email,
-		&user.Profile.User_ID,
+		&user.Profile.UserID,
 		&user.Profile.CreatedAt,
 		&user.Profile.UpdatedAt,
 	)
@@ -239,12 +238,24 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 	return &user, nil
 }
 
-func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.Profile, string, error) {
-	var phonenumber, bio sql.NullString
+func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error) {
+
+	var phonenumber, bio, profilePic, country, address sql.NullString
 
 	query, args, err := sq.Select(
-		"p.id", "p.firstname", "p.middlename", "p.lastname", "p.phonenumber", "p.bio",
-		"p.email", "p.user_id", "r.role_type").
+		"p.id",
+		"p.firstname",
+		"p.middlename",
+		"p.lastname",
+		"P.PROFILE_PIC",
+		"p.phonenumber",
+		"p.country",
+		"p.address",
+		"p.created_at",
+		"p.bio",
+		"p.email",
+		"p.user_id",
+		"r.role_type").
 		From("profile AS P").
 		Join("users U ON U.ID=P.USER_ID").
 		Join("ROLE R ON R.ID=U.ROLE_ID").
@@ -252,42 +263,50 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 		Where("p.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
-	var profile domain.Profile
-	var roletype string
+	var profile domain.ProfileWithRole
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
-		&profile.ID,         // UUID
-		&profile.FirstName,  // String
-		&profile.MiddleName, // String
-		&profile.LastName,   // String
-		&phonenumber,        // sql.NullString for nullable field
+		&profile.ID,
+		&profile.FirstName,
+		&profile.MiddleName,
+		&profile.LastName,
+		&profilePic,
+		&phonenumber,
+		&country,
+		&address,
+		&profile.CreatedAt,
 		&bio,
 		&profile.Email,
-		&profile.User_ID, // UUID
-		&roletype,
+		&profile.UserID,
+		&profile.RoleType,
 	)
 
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
-	// Handle nullable fields
 	if phonenumber.Valid {
 		profile.PhoneNumber = phonenumber.String
-	} else {
-		profile.PhoneNumber = ""
 	}
 	if bio.Valid {
 		profile.Bio = bio.String
-	} else {
-		profile.Bio = ""
+	}
+	if profilePic.Valid {
+		profile.ProfilePic = profilePic.String
+	}
+	if country.Valid {
+		profile.Country = country.String
+	}
+	if address.Valid {
+		profile.Address = address.String
 	}
 
-	return &profile, roletype, nil
+	return &profile, nil
 }
 
 func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
@@ -395,6 +414,7 @@ func (r *UserRepository) CompleteBasicProfile(ctx context.Context, instructor *d
 		Set("profile_pic", instructor.ProfilePhotoUrl).
 		Set("bio", instructor.Bio).
 		Set("country", instructor.Country).
+		Set("linkedin", instructor.LinkedUrl).
 		Set("date_of_birth", instructor.DateOfBirth).
 		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": profileId}).
@@ -431,9 +451,9 @@ func (r *UserRepository) CreateInstructorProfile(ctx context.Context, instructor
 
 	query, args, err := sq.
 		Insert("instructor_profile").
-		Columns("profile_id", "years_of_experience", "employment_status", "linkedin_url", "preferred_audience_level", "teaching_method").
-		Values(profileId, instructor.YearsOfExperience, instructor.EmploymentStatus, instructor.LinkedUrl, audienceLevelsJSON, teachingMethodsJSON).
-		Suffix("RETURNING id, years_of_experience, employment_status, linkedin_url, preferred_audience_level, teaching_method").
+		Columns("profile_id", "years_of_experience", "employment_status", "preferred_audience_level", "teaching_method").
+		Values(profileId, instructor.YearsOfExperience, instructor.EmploymentStatus, audienceLevelsJSON, teachingMethodsJSON).
+		Suffix("RETURNING id, years_of_experience, employment_status, preferred_audience_level, teaching_method").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -447,7 +467,6 @@ func (r *UserRepository) CreateInstructorProfile(ctx context.Context, instructor
 		&instructor.Id,
 		&instructor.YearsOfExperience,
 		&instructor.EmploymentStatus,
-		&instructor.LinkedUrl,
 		&audienceLevelsRaw,
 		&teachingMethodsRaw,
 	)
@@ -799,52 +818,90 @@ func (r *UserRepository) UpdatePassword(ctx context.Context, newPassword string,
 
 	return nil
 }
+func (r *UserRepository) DeleteUser(ctx context.Context, userID uuid.UUID) error {
+	tx, err := r.DB.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(ctx)
+			panic(p)
+		} else if err != nil {
+			_ = tx.Rollback(ctx)
+		} else {
+			err = tx.Commit(ctx)
+		}
+	}()
 
-func (r *UserRepository) Update(ctx context.Context, profile *domain.Profile) (*domain.Profile, error) {
+	userQuery, userArgs, err := sq.
+		Update("users").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build user delete query: %w", err)
+	}
+
+	if _, err = tx.Exec(ctx, userQuery, userArgs...); err != nil {
+		return fmt.Errorf("failed to soft delete user: %w", err)
+	}
+
+	profileQuery, profileArgs, err := sq.
+		Update("profile ").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"user_id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build profile delete query: %w", err)
+	}
+
+	if _, err = tx.Exec(ctx, profileQuery, profileArgs...); err != nil {
+		return fmt.Errorf("failed to soft delete profile: %w", err)
+	}
+
+	return nil
+}
+
+func (r *UserRepository) UpdateProfile(ctx context.Context, profile *domain.Profile) error {
 
 	firstName := nullString(profile.FirstName)
 	middleName := nullString(profile.MiddleName)
 	lastName := nullString(profile.LastName)
 	phoneNumber := nullString(profile.PhoneNumber)
+	profilePic := nullString(profile.ProfilePic)
 	bio := nullString(profile.Bio)
+	website := nullString(profile.Website)
+	linkedIn := nullString(profile.LinkedIn)
+	address := nullString(profile.Address)
+	country := nullString(profile.Country)
 
-	query, args, err := r.DB.QueryBuilder.Update("profile").
+	query, args, err := sq.Update("profile p").
 		Set("firstname", sq.Expr("COALESCE(?, firstname)", firstName)).
 		Set("middlename", sq.Expr("COALESCE(?, middlename)", middleName)).
 		Set("lastname", sq.Expr("COALESCE(?, lastname)", lastName)).
 		Set("phonenumber", sq.Expr("COALESCE(?, phonenumber)", phoneNumber)).
+		Set("profile_pic", sq.Expr("COALESCE(?, profile_pic)", profilePic)).
 		Set("bio", sq.Expr("COALESCE(?, bio)", bio)).
+		Set("website", sq.Expr("COALESCE(?, website)", website)).
+		Set("linkedin", sq.Expr("COALESCE(?, linkedin)", linkedIn)).
+		Set("address", sq.Expr("COALESCE(?, address)", address)).
+		Set("country", sq.Expr("COALESCE(?, country)", country)).
 		Set("updated_at", sq.Expr("NOW()")).
-		Where(sq.Eq{"id": profile.ID}).
-		Suffix("RETURNING id, firstname, middlename,lastname, phonenumber,bio, updated_at").
+		Where(sq.Eq{"p.user_id": profile.UserID}).
+		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
-		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+		return fmt.Errorf("failed to build SQL query: %w", err)
 	}
 
-	// Execute the query
-	row := r.DB.QueryRow(ctx, query, args...)
-	if err := row.Scan(
-		&profile.ID,
-		&profile.FirstName,
-		&profile.MiddleName,
-		&profile.LastName,
-		&profile.PhoneNumber,
-		&profile.Bio,
-		&profile.UpdatedAt,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errors.New("profile not found; update failed")
-		}
-
-		if r.DB.ErrorCode(err) == "23505" {
-			return nil, errors.New("conflict with existing unique data")
-		}
-
-		return nil, fmt.Errorf("database execution error: %w", err)
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query: %w", err)
 	}
-
-	return profile, nil
+	return nil
 }
 
 func (r *UserRepository) VerifyProfileByToken(ctx context.Context, token string) error {
