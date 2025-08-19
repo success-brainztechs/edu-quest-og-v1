@@ -311,6 +311,7 @@ func (r *SessionRepostory) CreateSessionBooking(ctx context.Context, booking *do
 			"booked_times",
 			"special_request",
 			"phone_number",
+			"session_price",
 			"created_at",
 			"updated_at",
 		).
@@ -322,6 +323,7 @@ func (r *SessionRepostory) CreateSessionBooking(ctx context.Context, booking *do
 			pq.Array(booking.BookedTimes),
 			booking.SpecialRequest,
 			booking.PhoneNumber,
+			booking.SessionPrice,
 			time.Now(),
 			time.Now(),
 		).
@@ -341,4 +343,205 @@ func (r *SessionRepostory) CreateSessionBooking(ctx context.Context, booking *do
 	}
 
 	return booking, nil
+}
+func (r *SessionRepostory) GetInstructorPriceFromProfileID(ctx context.Context, profileID uuid.UUID) (float64, error) {
+	query, args, err := sq.
+		Select("HOURLY_BASE_RATE").
+		From("PRICING PR").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = PR.INSTRUCTOR_PROFILE_ID").
+		LeftJoin("PROFILE P ON P.ID =IP.PROFILE_ID ").
+		Where(sq.Eq{"p.id": profileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+	var profile float64
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profile,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return profile, nil
+}
+func (r *SessionRepostory) GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error) {
+	query := `WITH
+	INSTRUCTOR AS (
+		SELECT
+			S.ID AS BOOKING_ID,
+			P.FIRSTNAME AS INSTRUCTOR_FIRST_NAME,
+			P.LASTNAME AS INSTRUCTOR_LAST_NAME,
+			S.SESSION_PRICE,
+			S.BOOKED_DATE,
+			ARRAY_AGG(DISTINCT CC.NAME) AS CATEGORIES,
+			S.BOOKED_TIMES,
+			S.STATUS,
+			S.CREATED_AT
+		FROM
+			SESSION_BOOKINGS S
+			LEFT JOIN USERS U ON U.ID = S.TUTOR_ID
+			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+			LEFT JOIN INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID
+			LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+			LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
+		GROUP BY
+			P.FIRSTNAME,
+			P.LASTNAME,
+			S.SESSION_PRICE,
+			S.BOOKED_DATE,
+			S.BOOKED_TIMES,
+			S.STATUS,
+			S.ID,
+			S.CREATED_AT
+	),
+	STUDENT AS (
+		SELECT
+			S.ID AS BOOKING_ID,
+			P.FIRSTNAME STUDENT_FIRST_NAME,
+			P.LASTNAME STUDENT_LAST_NAME,
+			S.SPECIAL_REQUEST
+		FROM
+			SESSION_BOOKINGS S
+			LEFT JOIN USERS U ON U.ID = S.STUDENT_ID
+			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+	)
+SELECT
+	S.ID,
+	ST.SPECIAL_REQUEST,
+	I.INSTRUCTOR_FIRST_NAME,
+	I.INSTRUCTOR_LAST_NAME,
+	I.SESSION_PRICE,
+	I.BOOKED_DATE,
+	I.CATEGORIES,
+	ST.STUDENT_FIRST_NAME,
+	ST.STUDENT_LAST_NAME,
+	I.BOOKED_TIMES,
+	I.STATUS,
+	I.CREATED_AT
+FROM
+	SESSION_BOOKINGS S
+	LEFT JOIN INSTRUCTOR I ON I.BOOKING_ID = S.ID
+	LEFT JOIN STUDENT ST ON ST.BOOKING_ID = S.ID;`
+	rows, err := r.DB.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var sessions []domain.SessionList
+
+	for rows.Next() {
+		var session domain.SessionList
+		err := rows.Scan(
+			&session.BookingID,
+			&session.SpecialRequest,
+			&session.InstructorFirstName,
+			&session.InstructorLastName,
+			&session.SessionPrice,
+			&session.BookedDate,
+			&session.Categories,
+			&session.StudentFirstName,
+			&session.StudentLastName,
+			&session.BookedTimes,
+			&session.Status,
+			&session.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		sessions = append(sessions, session)
+	}
+
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+
+	return sessions, nil
+}
+func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error {
+
+	ub := r.DB.QueryBuilder.Update("session_bookings").
+		Set("status", sq.Expr("COALESCE(?, status)", booking.BookingStatus)).
+		Set("admin_remarks", sq.Expr("COALESCE(?, admin_remarks)", booking.AdminRemarks)).
+		Set("upload_file", sq.Expr("COALESCE(?, upload_file)", booking.UploadFile)).
+		Set("updated_by", sq.Expr("COALESCE(?, updated_by)", booking.UpdatedBy)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": booking.ID})
+
+	if booking.ApprovedBy != uuid.Nil {
+		ub = ub.Set("approved_by", booking.ApprovedBy)
+	}
+	query, args, err := ub.ToSql()
+	if err != nil {
+		return err
+
+	}
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+
+	}
+
+	return nil
+}
+func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
+	queryBuilder := sq.
+		Select(
+			"S.ID AS booking_id",
+			"S.SESSION_PRICE",
+			"S.BOOKED_DATE",
+			"P.FIRSTNAME AS student_first_name",
+			"P.LASTNAME AS student_last_name",
+			"P.EMAIL",
+			"S.BOOKED_TIMES",
+			"S.STATUS",
+			"S.SPECIAL_REQUEST",
+		).
+		From("SESSION_BOOKINGS S").
+		LeftJoin("USERS U ON U.ID = S.STUDENT_ID").
+		LeftJoin("PROFILE P ON P.USER_ID = U.ID").
+		Where(sq.Eq{"S.TUTOR_ID": tutorID}).
+		Where(sq.Or{
+			sq.Eq{"S.STATUS": "confirmed"},
+			sq.Eq{"S.STATUS": "completed"},
+		})
+
+	sql, args, err := queryBuilder.PlaceholderFormat(sq.Dollar).ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var bookings []*domain.TutorSessionBooking
+
+	for rows.Next() {
+		var booking domain.TutorSessionBooking
+		err := rows.Scan(
+			&booking.BookingID,
+			&booking.SessionPrice,
+			&booking.BookedDate,
+			&booking.StudentFirst,
+			&booking.StudentLast,
+			&booking.Email,
+			&booking.BookedTimes,
+			&booking.Status,
+			&booking.SpecialRequest,
+		)
+		if err != nil {
+			return nil, err
+		}
+		bookings = append(bookings, &booking)
+	}
+
+	if rows.Err() != nil {
+		return nil, rows.Err()
+	}
+
+	return bookings, nil
 }

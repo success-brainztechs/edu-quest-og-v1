@@ -114,7 +114,7 @@ func main() {
 	QuizService := service.NewQuizService(QuizRepo)
 	QuizHandler := http.NewQuizHandler(QuizService)
 	seesionRepo := repository.NewSessionRepository(db)
-	sessionService := service.NewSessionService(seesionRepo, userService)
+	sessionService := service.NewSessionService(seesionRepo, userService, awsService)
 	sessionHandler := http.NewSessionHandler(sessionService)
 
 	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService)

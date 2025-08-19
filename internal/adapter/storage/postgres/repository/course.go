@@ -1475,8 +1475,6 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println("query thissss ", query)
-	fmt.Println("args", args)
 
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
@@ -1692,7 +1690,8 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 	COURSE_PROGRESS AS (
 		SELECT
 			UCP.COURSE_ID,
-			UCP.LAST_VIEWED_LESSON_ID
+			UCP.LAST_VIEWED_LESSON_ID,
+			UCP.PROGRESS_PERCENTAGE
 		FROM
 			ENROLLMENTS E
 			LEFT JOIN USER_COURSE_PROGRESS UCP ON UCP.COURSE_ID = E.COURSE_ID
@@ -1731,6 +1730,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			L.ID AS LESSON_ID,
 			L.LESSON_TYPE,
 			L.LESSON_ORDER,
+			L.LESSON_DURATION,
 			V.ID AS VIDEO,
 			V.VIDEO_URL,
 			V.TITLE AS VIDEO_TITLE,
@@ -1808,6 +1808,7 @@ SELECT
 	I.*,
 	SP.*,
 	CP.LAST_VIEWED_LESSON_ID,
+	CP.PROGRESS_PERCENTAGE,
 	C.*,
 	Q.*
 FROM
@@ -1819,8 +1820,7 @@ FROM
 `
 
 	rows, err := cr.DB.Query(ctx, query, args...)
-	fmt.Println(userId)
-	fmt.Println(courseID)
+
 	if err != nil {
 		return nil, err
 	}
@@ -1853,6 +1853,7 @@ FROM
 			lessonId              uuid.NullUUID
 			lessonType            sql.NullString
 			lessonOrder           sql.NullInt16
+			lessonDuration        sql.NullString
 			videoID               uuid.NullUUID
 			videoUrl              sql.NullString
 			videoTitle            sql.NullString
@@ -1862,6 +1863,7 @@ FROM
 			count                 int
 			createdBy             uuid.NullUUID
 			last_viewed_lesson_id uuid.NullUUID
+			progressPercent       sql.NullFloat64
 			is_completed          sql.NullBool
 			quizLessonID          uuid.NullUUID
 			quizID                uuid.NullUUID
@@ -1871,20 +1873,15 @@ FROM
 		)
 
 		if err := rows.Scan(
-			// I.*  (INSTRUCTOR_INFO CTE)
-			&instructorID, // U.ID AS CREATED_BY
-			&firstname,    // P.FIRSTNAME
-			&lastname,     // P.LASTNAME
-			&designation,  // P.DESIGNATION
 
-			// SP.*  (STUDENT_PROGRESS CTE)
-			&lessonId,     // ULP.LESSON_ID
-			&is_completed, // ULP.IS_COMPLETED
-
-			// CP.LAST_VIEWED_LESSON_ID  (COURSE_PROGRESS CTE)
-			&last_viewed_lesson_id, // LAST_VIEWED_LESSON_ID
-
-			// C.*  (COURSE_DETAIL CTE)
+			&instructorID,
+			&firstname,
+			&lastname,
+			&designation,
+			&lessonId,
+			&is_completed,
+			&last_viewed_lesson_id,
+			&progressPercent,
 			&courseID,
 			&courseTitle,
 			&courseLevel,
@@ -1899,9 +1896,11 @@ FROM
 			&chapterDescription,
 			&chapterOrder,
 			&chapterStatus,
-			&lessonId, // LESSON_ID
+			&lessonId,
 			&lessonType,
 			&lessonOrder,
+			&lessonDuration,
+
 			&videoID,
 			&videoUrl,
 			&videoTitle,
@@ -1922,6 +1921,7 @@ FROM
 		if courseDetail == nil {
 			courseDetail = &domain.CourseDetailsForStudent{
 				Last_viewed_lesson_id: last_viewed_lesson_id.UUID,
+				ProgressPercent:       progressPercent.Float64,
 				ChapterCount:          count,
 				Profile: &domain.Profile{
 					FirstName:   firstname,
@@ -1970,6 +1970,7 @@ FROM
 				lessonAgg := domain.LessonAggregate{
 					Lessons: domain.Lessons{
 						ID:          lessonId.UUID,
+						Duration:    lessonDuration.String,
 						LessonType:  lessonType.String,
 						Order:       int(lessonOrder.Int16),
 						IsCompleted: is_completed.Bool,

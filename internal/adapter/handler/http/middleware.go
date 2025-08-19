@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
 )
@@ -99,9 +100,22 @@ func instructorMiddleware() gin.HandlerFunc {
 
 		if !isInstructor {
 
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization Error -> You must be a an instructor to create a course",
-			})
+			HandleAbort(ctx, domain.ErrUnauthorized)
+			return
+		}
+
+		ctx.Next()
+	}
+}
+
+func AdminMiddleware() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		payload := getAuthPayload(ctx, authorizationPayloadKey)
+
+		isAdmin := payload.RoleName == "ROLE_ADMIN"
+
+		if !isAdmin {
+			HandleAbort(ctx, domain.ErrUnauthorized)
 			return
 		}
 

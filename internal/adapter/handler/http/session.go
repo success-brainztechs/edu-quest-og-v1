@@ -94,3 +94,107 @@ func (h *SessionHandler) CreateSessionBooking(ctx *gin.Context) {
 	handleSuccess(ctx, resp)
 
 }
+func (h *SessionHandler) GetAllSessionBookingList(ctx *gin.Context) {
+	c, err := h.Service.GetAllSessionBookingList(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, c)
+
+}
+
+type UpdateBookingReqest struct {
+	Status       string    `json:"status"`
+	File         string    `json:"upload_url"`
+	AdminRemarks string    `json:"admin_remarks"`
+	UpdatedBy    uuid.UUID `json:"updated_by"`
+}
+
+func (h *SessionHandler) UpdateBookingList(ctx *gin.Context) {
+	var req UpdateBookingReqest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+	id := ctx.Param("booking_id")
+	parsedID := uuid.MustParse(id)
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	book := domain.Bookings{
+		ID:            parsedID,
+		BookingStatus: req.Status,
+		UpdatedBy:     userPayload.UserId,
+		ApprovedBy:    userPayload.UserId,
+		UploadFile:    req.File,
+	}
+	err := h.Service.UpdateSessionBookings(ctx, &book)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, nil)
+
+}
+func (h *SessionHandler) GetTutorBookings(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	c, err := h.Service.GetTutorBookings(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, c)
+
+}
+func (h *SessionHandler) MarkSessionComplete(ctx *gin.Context) {
+
+	id := ctx.Param("booking_id")
+	parsedID := uuid.MustParse(id)
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	book := domain.Bookings{
+		ID:        parsedID,
+		UpdatedBy: userPayload.UserId,
+	}
+	err := h.Service.MarkAsComplete(ctx, &book)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, nil)
+
+}

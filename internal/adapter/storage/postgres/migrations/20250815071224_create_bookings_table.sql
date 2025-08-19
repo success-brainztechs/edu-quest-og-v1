@@ -9,9 +9,11 @@ CREATE TABLE session_bookings (
     booked_times TEXT[] NOT NULL,
     special_request TEXT,
     phone_number TEXT,
-    booking_status VARCHAR(50) DEFAULT 'pending',
+    "status" VARCHAR(50) DEFAULT 'pending',
     admin_remarks TEXT,
     approved_by UUID REFERENCES users(id) ON DELETE CASCADE,
+    upload_file TEXT,
+    session_price FLOAT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     deleted_at TIMESTAMPTZ

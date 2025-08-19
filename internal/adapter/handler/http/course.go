@@ -747,7 +747,8 @@ type CourseDetailsForEnrolledStudent struct {
 	Chapters              []ChapterResponseForEnrolledStudent `json:"chapters"`
 	Status                string                              `json:"status"`
 	Count                 int                                 `json:"count"`
-	Last_viewed_lesson_id *string                             `json:"last_viewd_lesson_id"`
+	Last_viewed_lesson_id uuid.UUID                           `json:"last_viewd_lesson_id"`
+	ProgressPercent       float64                             `json:"progress_percent"`
 }
 type ChapterResponseForEnrolledStudent struct {
 	ID          uuid.UUID                          `json:"chapter_id"`
@@ -757,13 +758,14 @@ type ChapterResponseForEnrolledStudent struct {
 	Lesson      []LessonResponseForEnrolledStudent `json:"lessons"`
 }
 type LessonResponseForEnrolledStudent struct {
-	ID          uuid.UUID                       `json:"lesson_id"`
-	Order       int                             `json:"order"`
-	LessonType  string                          `json:"type"`
-	Video       *VideoResponse                  `json:"video"`
-	Pdf         *PdfResponse                    `json:"pdf"`
-	Quiz        *QuizResponseForEnrolledStudent `json:"quiz"`
-	IsCompleted bool                            `json:"is_completed"`
+	ID             uuid.UUID                       `json:"lesson_id"`
+	Order          int                             `json:"order"`
+	LessonDuration string                          `json:"lesson_duration"`
+	LessonType     string                          `json:"type"`
+	Video          *VideoResponse                  `json:"video"`
+	Pdf            *PdfResponse                    `json:"pdf"`
+	Quiz           *QuizResponseForEnrolledStudent `json:"quiz"`
+	IsCompleted    bool                            `json:"is_completed"`
 }
 type QuizResponseForEnrolledStudent struct {
 	QuizId      uuid.UUID                            `json:"quiz_id"`
@@ -810,15 +812,9 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 		return
 	}
 	response := CourseDetailsForEnrolledStudent{
-		Last_viewed_lesson_id: func() *string {
-			if courseDetail.Last_viewed_lesson_id == uuid.Nil {
-				return nil
-			}
-
-			str := courseDetail.Last_viewed_lesson_id.String()
-			return &str
-		}(),
-		Count: courseDetail.ChapterCount,
+		Last_viewed_lesson_id: courseDetail.Last_viewed_lesson_id,
+		ProgressPercent:       courseDetail.ProgressPercent,
+		Count:                 courseDetail.ChapterCount,
 		Profile: ProfileResponse{
 			FirstName: courseDetail.Profile.FirstName,
 			LastName:  courseDetail.Profile.LastName,
@@ -848,10 +844,11 @@ func (h *CourseHandler) GetCourseDetailsForEnrolledStudent(ctx *gin.Context) {
 
 		for _, lesson := range chapter.Lessons {
 			lessonResp := LessonResponseForEnrolledStudent{
-				ID:          lesson.ID,
-				LessonType:  lesson.LessonType,
-				Order:       lesson.Order,
-				IsCompleted: lesson.IsCompleted,
+				ID:             lesson.ID,
+				LessonType:     lesson.LessonType,
+				LessonDuration: lesson.Duration,
+				Order:          lesson.Order,
+				IsCompleted:    lesson.IsCompleted,
 			}
 
 			switch lesson.LessonType {

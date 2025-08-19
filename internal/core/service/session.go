@@ -12,12 +12,14 @@ import (
 type SessionService struct {
 	repo        port.SessionRepostory
 	userService port.UserService
+	AwsService  port.AwsService
 }
 
-func NewSessionService(repo port.SessionRepostory, us port.UserService) *SessionService {
+func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService) *SessionService {
 	return &SessionService{
 		repo:        repo,
 		userService: us,
+		AwsService:  aws,
 	}
 }
 func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
@@ -69,13 +71,40 @@ func (s *SessionService) GetInstructorProfile(ctx context.Context, profileID uui
 	return profile, nil
 }
 func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error) {
-
+	TutorPrice, err := s.repo.GetInstructorPriceFromProfileID(ctx, booking.TutorID)
+	if err != nil {
+		return nil, err
+	}
 	TutorUserID, err := s.userService.GetUserIdByProfileId(ctx, booking.TutorID)
 	if err != nil {
 		return nil, err
 	}
 	booking.TutorID = *TutorUserID
+	lenBookTimes := len(booking.BookedTimes)
+
+	booking.SessionPrice = TutorPrice * float64(lenBookTimes)
 
 	return s.repo.CreateSessionBooking(ctx, booking)
 
+}
+func (s *SessionService) GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error) {
+	return s.repo.GetAllSessionBookingList(ctx)
+}
+func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error {
+	if booking.UploadFile != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(booking.UploadFile)
+		if err != nil {
+			return err
+		}
+		booking.UploadFile = presignedURL
+	}
+
+	return s.repo.UpdateSessionBookings(ctx, booking)
+}
+func (s *SessionService) MarkAsComplete(ctx context.Context, booking *domain.Bookings) error {
+	booking.BookingStatus = "completed"
+	return s.repo.UpdateSessionBookings(ctx, booking)
+}
+func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
+	return s.repo.GetTutorBookings(ctx, tutorID)
 }

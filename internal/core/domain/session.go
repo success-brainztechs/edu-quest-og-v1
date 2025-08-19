@@ -54,8 +54,38 @@ type Bookings struct {
 	BookedTimes    []string   `json:"booked_times"`
 	SpecialRequest string     `json:"special_request"`
 	PhoneNumber    string     `json:"phone_number"`
-	BookingStatus  string     `json:"booking_status"`
+	BookingStatus  string     `json:"status"`
+	AdminRemarks   string     `json:"admin_remarks"`
+	ApprovedBy     uuid.UUID  `json:"approved_by"`
+	SessionPrice   float64    `json:"session_price"`
+	UploadFile     string     `json:"uploaded_file"`
+	UpdatedBy      uuid.UUID  `json:"updated_by"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 	DeletedAt      *time.Time `json:"deleted_at,omitempty"`
+}
+type SessionList struct {
+	BookingID           uuid.UUID `json:"booking_id"`
+	InstructorFirstName string    `json:"instructor_first_name"`
+	InstructorLastName  string    `json:"instructor_last_name"`
+	SessionPrice        float64   `json:"session_price"`
+	BookedDate          time.Time `json:"booked_date"`
+	Categories          []string  `json:"categories"`
+	StudentFirstName    string    `json:"student_first_name"`
+	StudentLastName     string    `json:"student_last_name"`
+	SpecialRequest      string    `json:"special_request"`
+	BookedTimes         []string  `json:"booked_times"`
+	Status              string    `json:"status"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+type TutorSessionBooking struct {
+	BookingID      uuid.UUID `json:"booking_id"`
+	SessionPrice   float64   `json:"session_price"`
+	BookedDate     time.Time `json:"booked_date"`
+	StudentFirst   string    `json:"student_first_name"`
+	StudentLast    string    `json:"student_last_name"`
+	Email          string    `json:"email"`
+	BookedTimes    []string  `json:"booked_times"`
+	Status         string    `json:"status"`
+	SpecialRequest string    `json:"special_request"`
 }

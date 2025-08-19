@@ -68,12 +68,16 @@ func NewRouter(
 			}
 		}
 	}
+	admin := api.Group("/admin").Use(authMiddleware(token), AdminMiddleware())
+	{
+		admin.GET("/list/session-bookings", sessionHandler.GetAllSessionBookingList)
+		admin.POST("/list/session-bookings/:booking_id", sessionHandler.UpdateBookingList)
 
+	}
 	student := api.Group("/student").Use(authMiddleware(token))
 
 	{
 		student.POST("/session-booking", sessionHandler.CreateSessionBooking)
-
 		student.GET("/session-booking/:profile_id", sessionHandler.GetInstructorProfileDetails)
 		student.POST("/check-for-enrollment", enrollmentHandler.CheckStudentForEnrollment)
 		student.POST("/enroll", enrollmentHandler.Enroll)
@@ -98,6 +102,8 @@ func NewRouter(
 		instructor.POST("/availability", userHandler.InsertInstructorAvailability)
 		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
 		instructor.GET("/courses", courseHandler.GetAllCoursebyInstrucorID)
+		instructor.GET("/list/session-bookings", sessionHandler.GetTutorBookings)
+		instructor.POST("/list/session-bookings/:booking_id", sessionHandler.MarkSessionComplete)
 	}
 	rating := api.Group("/review-rating")
 	{
