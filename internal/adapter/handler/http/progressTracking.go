@@ -151,3 +151,27 @@ func (h *ProgressTrackingHandler) MarkLessonAsComplete(ctx *gin.Context) {
 	})
 
 }
+
+func (h *ProgressTrackingHandler) GetCourseStats(ctx *gin.Context) {
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+	userPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	stats, err := h.svc.StudentProfileStats(ctx, userPayload.UserId)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, stats)
+
+}

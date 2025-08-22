@@ -16,20 +16,22 @@ import (
 )
 
 type UserService struct {
-	repo         port.UserRepository
-	emailService port.EmailService
-	JobService   port.JobService
-	course       port.CourseRepository
-	awsService   port.AwsService
+	repo           port.UserRepository
+	emailService   port.EmailService
+	JobService     port.JobService
+	course         port.CourseRepository
+	awsService     port.AwsService
+	PaymentService port.PaymentService
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService) *UserService {
+func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService, paymentService port.PaymentService) *UserService {
 	return &UserService{
-		repo:         repo,
-		emailService: es,
-		JobService:   js,
-		course:       course,
-		awsService:   awsService,
+		repo:           repo,
+		emailService:   es,
+		JobService:     js,
+		course:         course,
+		awsService:     awsService,
+		PaymentService: paymentService,
 	}
 }
 
@@ -335,4 +337,20 @@ func (s *UserService) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*
 
 func (s *UserService) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return s.repo.DeleteUser(ctx, userID)
+}
+func (s *UserService) GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error) {
+
+	stats, err := s.repo.GetInstructorStats(ctx, instructorID)
+	if err != nil {
+
+		return nil, err
+	}
+	revenue, err := s.PaymentService.GetTotalRevenue(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	stats.Revenue = revenue
+
+	return stats, nil
+
 }

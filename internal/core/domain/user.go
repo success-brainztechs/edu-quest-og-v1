@@ -99,3 +99,10 @@ type InstructorAvailability struct {
 	Timezone     string               `json:"timezone"`
 	Availability []AvailabilityPerDay `json:"availability"`
 }
+type InstructorStats struct {
+	TotalEnrolled    int     `json:"total_enrolled"`
+	PublishedCourses int     `json:"published_courses"`
+	DraftCourses     int     `json:"draft_courses"`
+	InstructorRating float64 `json:"instructor_rating"`
+	Revenue          float64 `json:"revenue"`
+}

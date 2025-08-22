@@ -11,16 +11,18 @@ import (
 )
 
 type SessionService struct {
-	repo        port.SessionRepostory
-	userService port.UserService
-	AwsService  port.AwsService
+	repo           port.SessionRepostory
+	userService    port.UserService
+	AwsService     port.AwsService
+	PaymentService port.PaymentService
 }
 
-func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService) *SessionService {
+func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService, paymentService port.PaymentService) *SessionService {
 	return &SessionService{
-		repo:        repo,
-		userService: us,
-		AwsService:  aws,
+		repo:           repo,
+		userService:    us,
+		AwsService:     aws,
+		PaymentService: paymentService,
 	}
 }
 func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
@@ -85,7 +87,26 @@ func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *doma
 
 	booking.SessionPrice = TutorPrice * float64(lenBookTimes)
 
-	return s.repo.CreateSessionBooking(ctx, booking)
+	_, err = s.repo.CreateSessionBooking(ctx, booking)
+	if err != nil {
+		return nil, err
+	}
+
+	payment := domain.Payment{
+		UserID:        booking.TutorID,
+		PaymentType:   "Khalti",
+		ReferenceID:   booking.ID,
+		Amount:        booking.SessionPrice,
+		ReferenceType: "session_booking",
+		Status:        "completed",
+		PaymentMethod: "wallet",
+	}
+
+	_, err = s.PaymentService.CreatePaymentRecord(ctx, &payment)
+	if err != nil {
+		return nil, err
+	}
+	return booking, nil
 
 }
 func (s *SessionService) GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error) {
@@ -138,4 +159,30 @@ func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID
 }
 func (s *SessionService) AddMeetLink(ctx context.Context, booking *domain.Bookings) error {
 	return s.repo.UpdateSessionBookings(ctx, booking)
+}
+func (s *SessionService) GetTutorStats(ctx context.Context, tutorID uuid.UUID) (*domain.TutorStats, error) {
+
+	bookingCount, err := s.repo.GetNumberOfBookingsfromTutorID(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+	revenue, err := s.repo.GetRevenueFromTutorID(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+	upcomingBooking, err := s.repo.UpcomingBookingsfromTutorID(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+
+	stats := &domain.TutorStats{
+		UpcomingBookings: upcomingBooking,
+		Revenue:          revenue,
+		NumberOfBookings: bookingCount,
+	}
+	return stats, nil
+
+}
+func (s *SessionService) GetSessionSummary(ctx context.Context) (*domain.BookingStats, error) {
+	return s.repo.GetSessionSummary(ctx)
 }

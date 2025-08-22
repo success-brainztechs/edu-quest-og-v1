@@ -265,3 +265,60 @@ func (r *ProgressTrackingRepository) GetCompletedLessonsByCourseAndUser(ctx cont
 
 	return lessons, nil
 }
+
+func (r *ProgressTrackingRepository) GetCompletedLessonDurations(ctx context.Context, userID uuid.UUID) ([]*string, error) {
+	query, args, err := sq.
+		Select("L.LESSON_DURATION").
+		From("USER_LESSON_PROGRESS ULP").
+		Join("LESSONS L ON  L.ID=ULP.LESSON_ID").
+		Where(sq.Eq{
+			"ULP.USER_ID": userID,
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var lessondurations []*string
+	for rows.Next() {
+		var lessonduration string
+
+		if err := rows.Scan(&lessonduration); err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		lessondurations = append(lessondurations, &lessonduration)
+	}
+
+	return lessondurations, nil
+
+}
+func (r *ProgressTrackingRepository) GetCompletedCourseCountByUserId(ctx context.Context, userID uuid.UUID) (int, error) {
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("USER_COURSE_PROGRESS").
+		Where(sq.Eq{
+			"USER_ID":      userID,
+			"IS_COMPLETED": "true",
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to build SQL: %w", err)
+	}
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+
+}

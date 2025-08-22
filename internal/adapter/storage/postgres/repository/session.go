@@ -633,3 +633,89 @@ func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UU
 
 	return bookings, nil
 }
+func (r *SessionRepostory) GetNumberOfBookingsfromTutorID(ctx context.Context, tutorID uuid.UUID) (int, error) {
+	sql, arg, err := sq.
+		Select("count(*)").
+		From("SESSION_BOOKINGS ").
+		Where(sq.Eq{"TUTOR_ID": tutorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+	var count int
+
+	err = r.DB.QueryRow(ctx, sql, arg...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+func (r *SessionRepostory) GetRevenueFromTutorID(ctx context.Context, tutorID uuid.UUID) (float64, error) {
+	sql, arg, err := sq.
+		Select(" COALESCE(SUM(session_price), 0) AS revenue").
+		From("SESSION_BOOKINGS").
+		Where(sq.Eq{
+			"tutor_id": tutorID,
+			"status":   []string{"confirmed", "completed"},
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+	var revenue float64
+
+	err = r.DB.QueryRow(ctx, sql, arg...).Scan(&revenue)
+	if err != nil {
+		return 0, err
+	}
+	return revenue, nil
+}
+func (r *SessionRepostory) UpcomingBookingsfromTutorID(ctx context.Context, tutorID uuid.UUID) (int, error) {
+	sql, arg, err := sq.
+		Select("COUNT(*)").
+		From("SESSION_BOOKINGS").
+		Where(sq.Eq{"TUTOR_ID": tutorID}).
+		Where(sq.Eq{"status": "confirmed"}).
+		Where("booked_date > NOW()").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+	var count int
+
+	err = r.DB.QueryRow(ctx, sql, arg...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+func (r *SessionRepostory) GetSessionSummary(ctx context.Context) (*domain.BookingStats, error) {
+	query, args, err := sq.Select(
+		"COUNT(*) AS total_sessions",
+		"COUNT(*) FILTER (WHERE status = 'confirmed') AS confirmed_sessions",
+		"COUNT(*) FILTER (WHERE status = 'pending') AS pending_sessions",
+		"COUNT(*) FILTER (WHERE status = 'completed') AS completed_sessions",
+		"COALESCE(SUM(session_price) FILTER (WHERE status IN ('confirmed','completed')), 0) AS total_revenue",
+	).
+		From("session_bookings").
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var stats domain.BookingStats
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&stats.TotalSession,
+		&stats.ConfirmedBookings,
+		&stats.Pendingbookings,
+		&stats.CompletedSessions,
+		&stats.Revenue)
+	if err != nil {
+		return nil, err
+	}
+	return &stats, nil
+}

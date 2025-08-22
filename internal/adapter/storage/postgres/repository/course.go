@@ -1704,8 +1704,7 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 		SELECT
 			U.ID AS CREATED_BY,
 			P.FIRSTNAME AS INSTRUCTOR_FIRSTNAME,
-			P.LASTNAME AS INSTRUCTOR_LASTNAME,
-			P.DESIGNATION
+			P.LASTNAME AS INSTRUCTOR_LASTNAME
 		FROM
 			USERS U
 			JOIN PROFILE P ON P.USER_ID = U.ID
@@ -1835,7 +1834,6 @@ FROM
 			instructorID          uuid.NullUUID
 			firstname             string
 			lastname              string
-			designation           sql.NullString
 			courseID              uuid.UUID
 			courseTitle           string
 			courseLevel           string
@@ -1873,11 +1871,9 @@ FROM
 		)
 
 		if err := rows.Scan(
-
 			&instructorID,
 			&firstname,
 			&lastname,
-			&designation,
 			&lessonId,
 			&is_completed,
 			&last_viewed_lesson_id,
@@ -1900,7 +1896,6 @@ FROM
 			&lessonType,
 			&lessonOrder,
 			&lessonDuration,
-
 			&videoID,
 			&videoUrl,
 			&videoTitle,
@@ -1924,10 +1919,9 @@ FROM
 				ProgressPercent:       progressPercent.Float64,
 				ChapterCount:          count,
 				Profile: &domain.Profile{
-					FirstName:   firstname,
-					LastName:    lastname,
-					Designation: designation.String,
-					UserID:      instructorID.UUID,
+					FirstName: firstname,
+					LastName:  lastname,
+					UserID:    instructorID.UUID,
 				},
 				CourseAggegate: domain.CourseAggegate{
 					Courses: domain.Courses{
@@ -2127,6 +2121,32 @@ func (cr *CourseRepository) GetOneCourse(ctx context.Context, courseID uuid.UUID
 		return nil, err
 	}
 	return &CourseList, nil
+
+}
+
+func (cr *CourseRepository) GetCoursePrice(ctx context.Context, courseID uuid.UUID) (*float64, error) {
+	var price sql.NullFloat64
+
+	query, args, err := sq.
+		Select(`c.price`).
+		From("courses AS c").
+		Where(sq.Eq{"c.id": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return nil, errors.New("error creating the query")
+	}
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&price,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &price.Float64, nil
 
 }
 

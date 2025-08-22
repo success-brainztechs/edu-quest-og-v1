@@ -240,3 +240,35 @@ func (h *SessionHandler) AddMeetLink(ctx *gin.Context) {
 	handleSuccess(ctx, nil)
 
 }
+func (h *SessionHandler) GetTutorStats(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	stats, err := h.Service.GetTutorStats(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, stats)
+
+}
+
+func (h *SessionHandler) GetBookingsSummary(ctx *gin.Context) {
+
+	stats, err := h.Service.GetSessionSummary(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, stats)
+
+}

@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
+	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -180,4 +183,34 @@ func (lp *ProgressTrackingService) IsChapterCompleted(ctx context.Context, ev *d
 	}
 
 	return true, nil
+}
+func (lp *ProgressTrackingService) StudentProfileStats(ctx context.Context, userID uuid.UUID) (*domain.StudentStats, error) {
+
+	listOfDuration, err := lp.repo.GetCompletedLessonDurations(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var completedDuration time.Duration
+	for _, lesson := range listOfDuration {
+		ld, err := parseDurationString(*lesson)
+		if err != nil {
+			return nil, fmt.Errorf("invalid lesson duration format: %v", err)
+		}
+		completedDuration += ld
+	}
+	learningHours := math.Round(completedDuration.Hours())
+
+	CompletedcourseCount, err := lp.repo.GetCompletedCourseCountByUserId(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	studentStats := domain.StudentStats{
+		CourseCompleted:   CompletedcourseCount,
+		CertificateEarned: CompletedcourseCount,
+		LearningHours:     learningHours,
+	}
+	return &studentStats, nil
+
 }

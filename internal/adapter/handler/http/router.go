@@ -71,6 +71,8 @@ func NewRouter(
 	admin := api.Group("/admin").Use(authMiddleware(token), AdminMiddleware())
 	{
 		admin.GET("/list/session-bookings", sessionHandler.GetAllSessionBookingList)
+		admin.GET("/booking-stats", sessionHandler.GetBookingsSummary)
+
 		admin.POST("/list/session-bookings/:booking_id", sessionHandler.UpdateBookingList)
 
 	}
@@ -85,6 +87,7 @@ func NewRouter(
 		student.GET("/GetAllEnrolledCourseList", enrollmentHandler.GetAllCourseListofEnrolledStudent)
 		student.GET("/GetCountOfEnrolledCourse", enrollmentHandler.GetCourseCountOfEnrolledStudent)
 		student.POST("/Course/lesson/complete", progressHandler.MarkLessonAsComplete)
+		student.GET("/profile/stats", progressHandler.GetCourseStats)
 		student.GET("enrolledstudent/Course/:course_id", progressHandler.GetCourseProgressPercent)
 		student.PUT("enrolledstudent/Course/:course_id", progressHandler.UpdateLastAccessedTimeStamp)
 		student.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
@@ -105,6 +108,8 @@ func NewRouter(
 		instructor.GET("/list/session-bookings", sessionHandler.GetTutorBookings)
 		instructor.POST("/list/seesion-bookings/meet-link/:booking_id", sessionHandler.AddMeetLink)
 		instructor.POST("/list/session-bookings/:booking_id", sessionHandler.MarkSessionComplete)
+		instructor.GET("/tutor-stats", sessionHandler.GetTutorStats)
+
 	}
 	rating := api.Group("/review-rating")
 	{
@@ -116,6 +121,7 @@ func NewRouter(
 	{
 		user.POST("/role", roleHandler.CreateRole)
 		user.GET("/me", userHandler.GetProfile)
+		user.GET("/instructor-stats", userHandler.GetInstructorStats)
 		user.PUT("/updatepassword", userHandler.UpdatePassword)
 		user.POST("/delete-user", userHandler.DeleteUser)
 		user.PUT("/update", userHandler.UpdateProfile)

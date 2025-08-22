@@ -79,6 +79,7 @@ type UserRepository interface {
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
+	GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error)
 }
 
 type UserService interface {
@@ -123,4 +124,5 @@ type UserService interface {
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
 
 	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error)
+	GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error)
 }

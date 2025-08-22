@@ -42,6 +42,7 @@ type CourseRepository interface {
 	GetCourseDurationFromCourseID(ctx context.Context, courseID uuid.UUID) (string, error)
 	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
 	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
+	GetCoursePrice(ctx context.Context, courseID uuid.UUID) (*float64, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)

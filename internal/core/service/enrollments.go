@@ -20,9 +20,10 @@ type EnrollmentService struct {
 	LessonService        port.LessonRepository
 	EmailService         port.EmailService
 	ProgressTrackingRepo port.ProgressTrackingRepository
+	PaymentService       port.PaymentService
 }
 
-func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository) *EnrollmentService {
+func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository, ps port.PaymentService) *EnrollmentService {
 	return &EnrollmentService{
 		user:                 us,
 		courseRepo:           Course,
@@ -30,13 +31,34 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 		lessonRepo:           lrepo,
 		LessonService:        lsvc,
 		EmailService:         es,
-		ProgressTrackingRepo: psv}
+		ProgressTrackingRepo: psv,
+		PaymentService:       ps}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
 	e.ID = uuid.New()
 	cp.Id = uuid.New()
+
+	price, err := Ens.courseRepo.GetCoursePrice(ctx, e.CourseID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	payment := domain.Payment{
+		UserID:        e.UserID,
+		PaymentType:   "Khalti",
+		ReferenceID:   e.CourseID,
+		Amount:        *price,
+		ReferenceType: "course",
+		Status:        "completed",
+		PaymentMethod: "wallet",
+	}
+
+	_, err = Ens.PaymentService.CreatePaymentRecord(ctx, &payment)
+	if err != nil {
+		return nil, nil, err
+	}
 	ess, cps, err := Ens.repo.InsertEnrolledStudent(ctx, e, cp)
 
 	if err != nil {

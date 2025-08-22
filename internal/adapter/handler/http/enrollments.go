@@ -57,6 +57,8 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
+
+	//
 	resp := enrollCourseResponse(estudent, CourseTrack)
 	handleSuccess(ctx, resp)
 

@@ -90,3 +90,15 @@ type TutorSessionBooking struct {
 	Status         string    `json:"status"`
 	SpecialRequest string    `json:"special_request"`
 }
+type TutorStats struct {
+	NumberOfBookings int     `json:"no_of_bookings"`
+	UpcomingBookings int     `json:"upcoming_bookings"`
+	Revenue          float64 `json:"revenue"`
+}
+type BookingStats struct {
+	TotalSession      int     `json:"total_sessions"`
+	ConfirmedBookings int     `json:"confirmed_bookings"`
+	Pendingbookings   int     `json:"pending_bookings"`
+	CompletedSessions int     `json:"completed_sessions"`
+	Revenue           float64 `json:"revenue"`
+}

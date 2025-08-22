@@ -49,6 +49,11 @@ type Event struct {
 }
 
 type CompletedLesson struct {
-	LessonID       uuid.UUID `db:"lesson_id" json:"lesson_id"`
-	LessonDuration string    `db:"lesson_duration" json:"lesson_duration"`
+	LessonID       uuid.UUID `json:"lesson_id"`
+	LessonDuration string    `json:"lesson_duration"`
+}
+type StudentStats struct {
+	CourseCompleted   int     `json:"course_completed"`
+	CertificateEarned int     `json:"certificate_earned"`
+	LearningHours     float64 `json:"learning_hours"`
 }

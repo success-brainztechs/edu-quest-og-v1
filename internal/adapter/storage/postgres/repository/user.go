@@ -984,3 +984,37 @@ func (r *UserRepository) GetUnverifiedProfiles(ctx context.Context) ([]domain.Pr
 	}
 	return profiles, nil
 }
+func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error) {
+	query := sq.
+		Select(
+			"COALESCE(SUM(C.ENROLLED_STUDENT), 0) AS total_enrolled",
+			"COUNT(*) FILTER (WHERE C.STATUS = 'published') AS published_courses",
+			"COUNT(*) FILTER (WHERE C.STATUS = 'draft') AS draft_courses",
+			"COALESCE(IP.INSTRUCTOR_RATING, 0) AS instructor_rating",
+		).
+		From("COURSES C").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
+		Where(sq.Eq{"C.CREATED_BY": instructorID}).
+		GroupBy("IP.INSTRUCTOR_RATING").
+		PlaceholderFormat(sq.Dollar)
+
+	sqlStr, args, err := query.ToSql()
+	if err != nil {
+		return nil, err
+	}
+	fmt.Println(sqlStr, args)
+
+	var stats domain.InstructorStats
+	err = r.DB.QueryRow(ctx, sqlStr, args...).Scan(
+		&stats.TotalEnrolled,
+		&stats.PublishedCourses,
+		&stats.DraftCourses,
+		&stats.InstructorRating,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &stats, nil
+}

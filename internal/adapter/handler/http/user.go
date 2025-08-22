@@ -427,9 +427,32 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 	handleSuccess(ctx, rsp)
 }
 
+func (h *UserHandler) GetInstructorStats(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	stats, err := h.svc.GetInstructorStats(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, stats)
+}
+
 type updateUserRequest struct {
 	FirstName   string `json:"first_name" binding:"min=2"`
-	MiddleName  string `json:"middlename"`
+	MiddleName  string `json:"mid_name"`
 	LastName    string `json:"last_name" binding:"min=2"`
 	Phonenumber string `json:"phone" binding:"len=10,numeric"`
 	ProfilePic  string `json:"profile_pic"`
@@ -458,15 +481,12 @@ func (h *UserHandler) UpdateProfile(ctx *gin.Context) {
 		return
 	}
 
-	// Validate names (no spaces allowed)
 	if strings.Contains(req.FirstName, " ") ||
-		strings.Contains(req.LastName, " ") ||
-		strings.Contains(req.MiddleName, " ") {
-		validationError(ctx, domain.ErrBadPdfRequest)
+		strings.Contains(req.LastName, " ") {
+		validationError(ctx, domain.ErrInvalidName)
 		return
 	}
 
-	// Get auth payload
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -537,12 +557,10 @@ func (h *UserHandler) UpdatePassword(ctx *gin.Context) {
 	if err != nil {
 		handleError(ctx, err)
 		return
-
 	}
 	handleSuccess(ctx, nil)
 
 }
-
 func (h *UserHandler) DeleteUser(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
