@@ -22,6 +22,7 @@ type SessionRepostory struct {
 func NewSessionRepository(db *postgres.DB) *SessionRepostory {
 	return &SessionRepostory{DB: db}
 }
+
 func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
 	query, args, err := sq.
 		Select(
@@ -34,6 +35,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			"P.LASTNAME",
 			"P.BIO",
 			"P.COUNTRY",
+
 			"CASE WHEN COUNT(L.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT L.NAME), NULL), ',') END AS languages",
 			"CASE WHEN COUNT(CAT.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CAT.NAME), NULL), ',') END AS categories",
 			"PR.HOURLY_BASE_RATE",
@@ -84,10 +86,10 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			&instructor.YearsOfExperience,
 			&videoURL,
 			&instructor.ProfilePic,
-			&instructor.InstructorFirstName,
-			&instructor.InstructorLastName,
+			&instructor.FirstName,
+			&instructor.LastName,
 			&instructor.Bio,
-			&instructor.Location,
+			&instructor.Country,
 			&languagesStr,
 			&categoriesStr,
 			&hourlyRate,
@@ -96,7 +98,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 		if videoURL.Valid {
-			instructor.InstructorVideoUrl = videoURL.String
+			instructor.IntroductionVideo = videoURL.String
 		}
 
 		if rating.Valid {
@@ -128,176 +130,127 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 	return instructors, nil
 }
 
-func (r *SessionRepostory) GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error) {
+func (r *SessionRepostory) GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
 	query := `
-		SELECT 
-			IP.PROFILE_ID, 
-			IP.INSTRUCTOR_RATING, 
-			IP.YEARS_OF_EXPERIENCE, 
-			IP.INTRODUCTION_VIDEO_URL, 
-			P.PROFILE_PIC, 
-			P.FIRSTNAME, 
-			P.LASTNAME, 
-			P.BIO, 
-			P.COUNTRY, 
-			CASE 
-				WHEN COUNT(L.NAME) = 0 THEN '{}' 
-				ELSE ARRAY_TO_STRING( 
-					ARRAY_REMOVE(ARRAY_AGG(DISTINCT L.NAME), NULL), 
-					',' 
-				) 
-			END AS LANGUAGES, 
-			CASE 
-				WHEN COUNT(CAT.NAME) = 0 THEN '{}' 
-				ELSE ARRAY_TO_STRING( 
-					ARRAY_REMOVE(ARRAY_AGG(DISTINCT CAT.NAME), NULL), 
-					',' 
-				) 
-			END AS CATEGORIES, 
-			A.AVAILABILITY_DATA, 
-			CASE 
-				WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]' 
-				ELSE JSON_AGG( 
-					DISTINCT JSONB_BUILD_OBJECT( 
-						'certificate_name', 
-						C.CERTIFICATE_NAME, 
-						'from_year', 
-						C.FROM_YEAR, 
-						'to_year', 
-						C.TO_YEAR 
-					) 
-				) 
-			END AS CERTIFICATIONS, 
-			CASE 
-				WHEN COUNT(EDU.DEGREE) = 0 THEN '[]' 
-				ELSE JSON_AGG( 
-					DISTINCT JSONB_BUILD_OBJECT( 
-						'degree', 
-						EDU.DEGREE, 
-						'university', 
-						EDU.UNIVERSITY, 
-						'from_year', 
-						EDU.FROM_YEAR, 
-						'to_year', 
-						EDU.TO_YEAR 
-					) 
-				) 
-			END AS EDUCATION, 
-			PR.HOURLY_BASE_RATE 
-		FROM 
-			INSTRUCTOR_PROFILE IP 
-			LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID 
-			LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID 
-			LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID 
-			LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID 
-		WHERE 
-			IP.PROFILE_ID = $1 
-		GROUP BY 
-			IP.PROFILE_ID, 
-			IP.INSTRUCTOR_RATING, 
-			IP.YEARS_OF_EXPERIENCE, 
-			IP.INTRODUCTION_VIDEO_URL, 
-			P.PROFILE_PIC, 
-			P.FIRSTNAME, 
-			P.LASTNAME, 
-			P.BIO, 
-			P.COUNTRY, 
-			A.AVAILABILITY_DATA, 
-			PR.HOURLY_BASE_RATE`
+		SELECT
+	IP.PROFILE_ID,
+	IP.INSTRUCTOR_RATING,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.INTRODUCTION_VIDEO_URL,
+	P.PROFILE_PIC,
+	P.FIRSTNAME,
+	P.LASTNAME,
+	P.BIO,
+	P.COUNTRY,
+	PR.HOURLY_BASE_RATE,
+	ARRAY_AGG(DISTINCT L.NAME),
+	ARRAY_AGG(DISTINCT CAT.NAME),
+	CASE
+		WHEN COUNT(A.DAY) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'available_data',
+				A.AVAILABILITY_DATA,
+				'day',
+				A.DAY
+			)
+		)
+	END AS Availability,
+	CASE
+		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'certificate_name',
+				C.CERTIFICATE_NAME,
+				'from_year',
+				C.FROM_YEAR,
+				'to_year',
+				C.TO_YEAR
+			)
+		)
+	END AS CERTIFICATIONS,
+	CASE
+		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'degree',
+				EDU.DEGREE,
+				'university',
+				EDU.UNIVERSITY,
+				'from_year',
+				EDU.FROM_YEAR,
+				'to_year',
+				EDU.TO_YEAR
+			)
+		)
+	END AS EDUCATION
+FROM
+	INSTRUCTOR_PROFILE IP
+	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+WHERE
+	IP.PROFILE_ID = $1
+GROUP BY
+	IP.PROFILE_ID,
+	IP.INSTRUCTOR_RATING,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.INTRODUCTION_VIDEO_URL,
+	P.PROFILE_PIC,
+	P.FIRSTNAME,
+	P.LASTNAME,
+	P.BIO,
+	P.COUNTRY,
+	PR.HOURLY_BASE_RATE
+`
 
-	row := r.DB.QueryRow(ctx, query, profileID)
+	var resp domain.InstructorProfile
+	var langs, cats []string
+	var availabilityRaw, certsRaw, eduRaw []byte
+	var instructorRating sql.NullString
 
-	var profile domain.InstructorProfileDetails
-	var languagesStr, categoriesStr string
-	var certificationsJSON, educationJSON []byte
-	var availabilityRaw sql.NullString
-	var introVideoURL, profilePic, bio, country sql.NullString
-	var rating sql.NullFloat64
-	var hourlyRate sql.NullFloat64
-
-	err := row.Scan(
-		&profile.ProfileID,
-		&rating,
-		&profile.YearsOfExperience,
-		&introVideoURL,
-		&profilePic,
-		&profile.FirstName,
-		&profile.LastName,
-		&bio,
-		&country,
-		&languagesStr,
-		&categoriesStr,
+	err := r.DB.QueryRow(ctx, query, profileID).Scan(
+		&resp.ProfileID,
+		&instructorRating,
+		&resp.YearsOfExperience,
+		&resp.IntroductionVideo,
+		&resp.ProfilePic,
+		&resp.FirstName,
+		&resp.LastName,
+		&resp.Bio,
+		&resp.Country,
+		&resp.HourlyBaseRate,
+		&langs,
+		&cats,
 		&availabilityRaw,
-		&certificationsJSON,
-		&educationJSON,
-		&hourlyRate,
+		&certsRaw,
+		&eduRaw,
 	)
-
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("instructor profile not found for ID: %s", profileID)
-		}
-		return nil, fmt.Errorf("failed to scan instructor profile: %w", err)
+		return nil, err
 	}
 
-	if rating.Valid {
-		profile.InstructorRating = &rating.Float64
+	// unmarshal JSON fields
+	if err := json.Unmarshal(availabilityRaw, &resp.Availability); err != nil {
+		return nil, err
 	}
-	if introVideoURL.Valid {
-		profile.InstructorVideoUrl = &introVideoURL.String
+	if err := json.Unmarshal(certsRaw, &resp.Certifications); err != nil {
+		return nil, err
 	}
-	if profilePic.Valid {
-		profile.ProfilePicture = &profilePic.String
-	}
-	if bio.Valid {
-		profile.Bio = &bio.String
-	}
-	if country.Valid {
-		profile.Location = &country.String
-	}
-	if availabilityRaw.Valid && availabilityRaw.String != "" {
-		if err := json.Unmarshal([]byte(availabilityRaw.String), &profile.AvailabilityData); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal availability JSON: %w", err)
-		}
-	} else {
-		profile.AvailabilityData = []domain.AvailabilityPerDay{}
-	}
-	if hourlyRate.Valid {
-		profile.HourlyBaseRate = &hourlyRate.Float64
+	if err := json.Unmarshal(eduRaw, &resp.Education); err != nil {
+		return nil, err
 	}
 
-	// Parse languages
-	if languagesStr != "{}" && languagesStr != "" {
-		profile.Languages = strings.Split(languagesStr, ",")
-	}
+	resp.Languages = langs
+	resp.Categories = cats
 
-	// Parse categories
-	if categoriesStr != "{}" && categoriesStr != "" {
-		profile.Categories = strings.Split(categoriesStr, ",")
-	}
-
-	// Parse certifications JSON
-	if string(certificationsJSON) != "[]" && len(certificationsJSON) > 0 {
-		err = json.Unmarshal(certificationsJSON, &profile.Certifications)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse certifications JSON: %w", err)
-		}
-	}
-
-	// Parse education JSON
-	if string(educationJSON) != "[]" && len(educationJSON) > 0 {
-		err = json.Unmarshal(educationJSON, &profile.Education)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse education JSON: %w", err)
-		}
-	}
-
-	return &profile, nil
+	return &resp, nil
 }
 
 func (r *SessionRepostory) CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error) {

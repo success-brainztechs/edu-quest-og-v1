@@ -6,45 +6,63 @@ import (
 	"github.com/google/uuid"
 )
 
-type InstructorProfile struct {
-	ProfileID           uuid.UUID
-	InstructorRating    float64
-	YearsOfExperience   string
-	InstructorVideoUrl  string
-	ProfilePic          string
-	InstructorFirstName string
-	InstructorLastName  string
-	Bio                 string
-	Location            string
-	Languages           []string
-	Categories          []string
-	Availability        []AvailabilityPerDay
-	HourlyBaseRate      float64
+type DayAvailability struct {
+	Day            string          `json:"day"`
+	AvailableData  []AvailableTime `json:"available_data"`
+	AvailableSlots []string        `json:"available_slots"`
 }
+
+type Certification struct {
+	CertificateName string `json:"certificate_name"`
+	FromYear        int    `json:"from_year"`
+	ToYear          int    `json:"to_year"`
+}
+
+type Edu struct {
+	Degree     string `json:"degree"`
+	University string `json:"university"`
+	FromYear   int    `json:"from_year"`
+	ToYear     int    `json:"to_year"`
+}
+
+type InstructorProfile struct {
+	ProfileID         uuid.UUID         `json:"profile_id"`
+	InstructorRating  float64           `json:"instructor_rating"`
+	YearsOfExperience string            `json:"years_of_experience"`
+	IntroductionVideo string            `json:"introduction_video_url"`
+	ProfilePic        string            `json:"profile_pic"`
+	FirstName         string            `json:"firstname"`
+	LastName          string            `json:"lastname"`
+	Bio               string            `json:"bio"`
+	Country           string            `json:"country"`
+	HourlyBaseRate    float64           `json:"hourly_base_rate"`
+	Languages         []string          `json:"languages"`
+	Categories        []string          `json:"categories"`
+	Availability      []DayAvailability `json:"availability"`
+	Certifications    []Certification   `json:"certifications"`
+	Education         []Edu             `json:"education"`
+}
+
 type InstructorProfileDetails struct {
-	ProfileID          string               `json:"profile_id"`
-	InstructorRating   *float64             `json:"rating"`
-	YearsOfExperience  string               `json:"years_of_experience"`
-	InstructorVideoUrl *string              `json:"introduction_video_url"`
-	ProfilePicture     *string              `json:"profile_picture"`
-	FirstName          string               `json:"first_name"`
-	LastName           string               `json:"last_name"`
-	Bio                *string              `json:"bio"`
-	Location           *string              `json:"location"`
-	Languages          []string             `json:"languages"`
-	Categories         []string             `json:"course_categories"`
-	AvailabilityData   []AvailabilityPerDay `json:"availability_data"`
-	Certifications     []Certification      `json:"certifications"`
-	Education          []Education          `json:"education"`
-	HourlyBaseRate     *float64             `json:"hourly_base_rate"`
+	ProfileID          string                   `json:"profile_id"`
+	InstructorRating   *float64                 `json:"rating"`
+	YearsOfExperience  string                   `json:"years_of_experience"`
+	InstructorVideoUrl *string                  `json:"introduction_video_url"`
+	ProfilePicture     *string                  `json:"profile_picture"`
+	FirstName          string                   `json:"first_name"`
+	LastName           string                   `json:"last_name"`
+	Bio                *string                  `json:"bio"`
+	Location           *string                  `json:"location"`
+	Languages          []string                 `json:"languages"`
+	Categories         []string                 `json:"course_categories"`
+	AvailabilityData   []InstructorAvailability `json:"availability_data"`
+	Certifications     []Certification          `json:"certifications"`
+	Education          []Education              `json:"education"`
+	HourlyBaseRate     *float64                 `json:"hourly_base_rate"`
 }
 
 // Certification represents a certification record
-type Certification struct {
-	CertificateName string `json:"certificate_name"`
-	FromYear        *int   `json:"from_year"`
-	ToYear          *int   `json:"to_year"`
-}
+
 type Bookings struct {
 	ID             uuid.UUID  `json:"id"`
 	TutorID        uuid.UUID  `json:"tutor_id"`

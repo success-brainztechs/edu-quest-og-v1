@@ -50,9 +50,6 @@ type UserRepository interface {
 	//Inserts instructor's video_url
 	InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error)
 
-	//Inserts instructor's availability
-	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, profileId uuid.UUID) (*domain.InstructorAvailability, error)
-
 	//GetRoleIDByRoleType gets the RoleID according to the RoleType
 	GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error)
 
@@ -108,6 +105,13 @@ type UserRepository interface {
 	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
 	GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error)
+	GetAvailibilityFromProfileID(ctx context.Context, profileID uuid.UUID, day string) (*uuid.UUID, error)
+	IsAvailable(ctx context.Context, profileID uuid.UUID, day string) (bool, error)
+	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, profileId uuid.UUID) (*domain.InstructorAvailability, error)
+	UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
+	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
+	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
+	UpdateInsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
 }
 
 type UserService interface {
@@ -131,7 +135,6 @@ type UserService interface {
 	InsertInstructorVideoUrl(ctx context.Context, video_url string, user_id uuid.UUID) (*string, error)
 
 	//Inserts instructor availability data
-	InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, user_id uuid.UUID) (*domain.InstructorAvailability, error)
 
 	//Updates the profile
 	UpdateProfile(ctx context.Context, profile *domain.Profile) error
@@ -165,7 +168,10 @@ type UserService interface {
 	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
-
 	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error)
 	GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error)
+	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error)
+	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
+	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
+	UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
 }

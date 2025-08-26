@@ -1,10 +1,36 @@
 package http
 
 import (
+	"strings"
+
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/gin-gonic/gin"
 )
 
 func getAuthPayload(ctx *gin.Context, key string) *domain.TokenPayload {
 	return ctx.MustGet(key).(*domain.TokenPayload)
+}
+
+var validDays = map[string]struct{}{
+	"Monday":    {},
+	"Tuesday":   {},
+	"Wednesday": {},
+	"Thursday":  {},
+	"Friday":    {},
+	"Saturday":  {},
+	"Sunday":    {},
+}
+
+// normalizeDay capitalizes the first letter and lowercases the rest
+func normalizeDay(day string) string {
+	if day == "" {
+		return ""
+	}
+	return strings.Title(strings.ToLower(day))
+}
+
+// validateDay checks if the day string is valid
+func validateDay(day string) bool {
+	_, ok := validDays[day]
+	return ok
 }

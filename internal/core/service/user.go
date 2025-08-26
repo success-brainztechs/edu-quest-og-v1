@@ -214,19 +214,25 @@ func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url st
 	return &video_url, nil
 }
 
-func (s *UserService) InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, user_id uuid.UUID) (*domain.InstructorAvailability, error) {
-	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error) {
+
+	profileID, err := s.repo.GetInstructorProfileIdByUserId(ctx, userID)
 	if err != nil {
-		return nil, errors.New("could not get profile id from user id")
+		return nil, fmt.Errorf("could not get profile id from user id: %w", err)
 	}
 
-	_, err = s.repo.InsertInstructorAvailability(ctx, availability, *profile_id)
+	var inserted []domain.InstructorAvailability
 
-	if err != nil {
-		return nil, fmt.Errorf("failed to insert availabilty data: %w", err)
+	for _, dayAvailability := range availabilities {
+
+		record, err := s.repo.InsertInstructorAvailability(ctx, &dayAvailability, *profileID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to insert availability for day %s: %w", dayAvailability.Day, err)
+		}
+		inserted = append(inserted, *record)
 	}
 
-	return availability, nil
+	return inserted, nil
 }
 
 func (s *UserService) GetCompleteInstructorProfile(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
@@ -565,4 +571,42 @@ func (s *UserService) GetInstructorStats(ctx context.Context, instructorID uuid.
 
 	return stats, nil
 
+}
+
+func (s *UserService) UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error) {
+
+	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, availability.TutorID)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
+	availability.TutorID = *profile_id
+
+	exist, err := s.repo.IsAvailable(ctx, availability.TutorID, availability.Day)
+	if err != nil {
+
+		return nil, err
+	}
+
+	if !exist {
+		return s.repo.UpdateInsertInstructorAvailability(ctx, availability)
+	}
+	return s.repo.UpdateInstructorAvailability(ctx, availability)
+}
+func (s *UserService) GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error) {
+
+	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, tutorID)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
+	tutorID = *profile_id
+	result, err := s.repo.GetInstructorAvailability(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+	return result, err
+}
+func (s *UserService) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
+	return s.repo.DeleteInstructorAvailability(ctx, ID)
 }

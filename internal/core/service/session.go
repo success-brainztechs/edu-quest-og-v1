@@ -25,9 +25,6 @@ func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port
 		PaymentService: paymentService,
 	}
 }
-func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
-	return s.repo.GetInstructors(ctx)
-}
 
 type TimeRange struct {
 	Start string
@@ -35,44 +32,45 @@ type TimeRange struct {
 }
 
 func generateHourlyRanges(start, end time.Time) []string {
-	var ranges []string
+	var slots []string
 	current := start
-
-	for !current.After(end) {
-		ranges = append(ranges, current.Format("15:04"))
+	for current.Before(end) {
+		slots = append(slots, current.Format("15:04")) // 24-hour format: "06:00", "07:00"
 		current = current.Add(time.Hour)
 	}
-	return ranges
+	return slots
 }
-func (s *SessionService) GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error) {
-	profile, err := s.repo.GetInstructorProfile(ctx, profileID)
+
+func (s *SessionService) GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
+
+	profile, err := s.repo.GetInstructorProfileFromProfileID(ctx, profileID)
 	if err != nil {
 		return nil, err
 	}
 
-	for day, availability_time := range profile.AvailabilityData {
+	for i := range profile.Availability {
+		var expanded []string
 
-		for _, slot := range availability_time.AvailableTime {
+		for _, slot := range profile.Availability[i].AvailableData {
 			layout := "15:04"
-
-			from, err := time.Parse(layout, slot.From)
+			from, err := time.ParseInLocation(layout, slot.From, time.UTC)
+			if err != nil {
+				return nil, err
+			}
+			to, err := time.ParseInLocation(layout, slot.To, time.UTC)
 			if err != nil {
 				return nil, err
 			}
 
-			to, err := time.Parse(layout, slot.To)
-			if err != nil {
-				return nil, err
-			}
-			hourlyRanges := generateHourlyRanges(from, to)
-
-			profile.AvailabilityData[day].AvailableSlots = hourlyRanges
-
+			expanded = append(expanded, generateHourlyRanges(from, to)...)
 		}
+
+		profile.Availability[i].AvailableSlots = expanded
 
 	}
 	return profile, nil
 }
+
 func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error) {
 	TutorPrice, err := s.repo.GetInstructorPriceFromProfileID(ctx, booking.TutorID)
 	if err != nil {
@@ -185,4 +183,7 @@ func (s *SessionService) GetTutorStats(ctx context.Context, tutorID uuid.UUID) (
 }
 func (s *SessionService) GetSessionSummary(ctx context.Context) (*domain.BookingStats, error) {
 	return s.repo.GetSessionSummary(ctx)
+}
+func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
+	return s.repo.GetInstructors(ctx)
 }

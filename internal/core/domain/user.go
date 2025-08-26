@@ -82,22 +82,33 @@ type Pricing struct {
 	TrialClassRate       float64 `json:"trial_class_rate,omitempty"`
 	MultiSessionDiscount float64 `json:"multi_session_discount,omitempty"`
 }
-
 type AvailableTime struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
+type InstructorAvailability struct {
+	Id           uuid.UUID       `json:"id"`
+	Timezone     string          `json:"timezone"`
+	Day          string          `json:"day"`
+	Availability []AvailableTime `json:"availability"`
+}
+type InstructorStats struct {
+	TotalEnrolled    int     `json:"total_enrolled"`
+	PublishedCourses int     `json:"published_courses"`
+	DraftCourses     int     `json:"draft_courses"`
+	InstructorRating float64 `json:"instructor_rating"`
+	Revenue          float64 `json:"revenue"`
+}
 type AvailabilityPerDay struct {
 	Type           string          `json:"type"`
 	AvailableTime  []AvailableTime `json:"available_time"`
 	AvailableSlots []string        `json:"available_slots,omitempty"`
 }
 
-type InstructorAvailability struct {
-	Id           string               `json:"id,omitempty"`
-	Timezone     string               `json:"timezone"`
-	Availability []AvailabilityPerDay `json:"availability"`
+type InstructorAvaiabilityWithProfileID struct {
+	InstructorAvailability
+	TutorID uuid.UUID
 }
 
 type InstructorBasicInfo struct {

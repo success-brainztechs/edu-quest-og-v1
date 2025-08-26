@@ -9,7 +9,7 @@ import (
 
 type SessionRepostory interface {
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)
-	GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
+	//GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
 	CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 	GetInstructorPriceFromProfileID(ctx context.Context, profileID uuid.UUID) (float64, error)
 	GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error)
@@ -20,10 +20,11 @@ type SessionRepostory interface {
 	UpcomingBookingsfromTutorID(ctx context.Context, tutorID uuid.UUID) (int, error)
 	GetRevenueFromTutorID(ctx context.Context, tutorID uuid.UUID) (float64, error)
 	GetSessionSummary(ctx context.Context) (*domain.BookingStats, error)
+	GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
 }
 type SessionService interface {
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)
-	GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
+	//GetInstructorProfile(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileDetails, error)
 	CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 	GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error)
 	UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error
@@ -32,4 +33,5 @@ type SessionService interface {
 	AddMeetLink(ctx context.Context, booking *domain.Bookings) error
 	GetTutorStats(ctx context.Context, tutorID uuid.UUID) (*domain.TutorStats, error)
 	GetSessionSummary(ctx context.Context) (*domain.BookingStats, error)
+	GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
 }

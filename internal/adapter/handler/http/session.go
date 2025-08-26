@@ -37,7 +37,7 @@ func (h *SessionHandler) GetInstructorProfileDetails(ctx *gin.Context) {
 	id := ctx.Param("profile_id")
 	parsedProfileID := uuid.MustParse(id)
 
-	c, err := h.Service.GetInstructorProfile(ctx, parsedProfileID)
+	c, err := h.Service.GetInstructorProfileFromProfileID(ctx, parsedProfileID)
 	if err != nil {
 		handleError(ctx, err)
 		return

@@ -9,7 +9,9 @@ import (
 	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/brainztechs/edu-quest/internal/core/util"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 type UserHandler struct {
@@ -367,17 +369,30 @@ func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
 	handleSuccess(ctx, video_url)
 }
 
+type AvailableTime struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+type DayAvailability struct {
+	Day           string          `json:"type"`
+	AvailableTime []AvailableTime `json:"available_time"`
+}
+
+type InsertAvailabilityRequest struct {
+	Timezone     string            `json:"timezone"`
+	Availability []DayAvailability `json:"availability"`
+}
+
 func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
-	var req domain.InstructorAvailability
-	// Bind and validate the request
+	var req InsertAvailabilityRequest
+
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		errors := ValidationErrorResponse(err)
-
 		if len(errors) > 0 {
 			validationError(ctx, err)
 			return
 		}
-
 		validationError(ctx, err)
 		return
 	}
@@ -393,13 +408,142 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
 		return
 	}
-	_, err := h.svc.InsertInstructorAvailability(ctx, &req, userPayload.UserId)
+
+	var result []domain.InstructorAvailability
+
+	for _, dayAvail := range req.Availability {
+
+		day := normalizeDay(dayAvail.Day)
+
+		if !validateDay(day) {
+			validationError(ctx, domain.ErrDayRequest)
+			return
+		}
+
+		var times []domain.AvailableTime
+		for _, t := range dayAvail.AvailableTime {
+			times = append(times, domain.AvailableTime{
+				From: t.From,
+				To:   t.To,
+			})
+		}
+
+		avail := domain.InstructorAvailability{
+			Timezone:     req.Timezone,
+			Day:          dayAvail.Day,
+			Availability: times,
+		}
+
+		result = append(result, avail)
+	}
+
+	data, err := h.svc.InsertInstructorAvailability(ctx, result, userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
 
-	handleSuccess(ctx, req)
+	handleSuccess(ctx, data)
+}
+func (h *UserHandler) GetInstructorAvailability(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+	avail, err := h.svc.GetInstructorAvailability(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	// Convert each service model to response model
+	var responseData []InstructorAvailabilityDetails
+	for _, s := range avail {
+		resp := util.Convert[domain.InstructorAvaiabilityWithProfileID, InstructorAvailabilityDetails](s)
+		responseData = append(responseData, *resp)
+	}
+
+	// Send final structured response
+	handleSuccess(ctx, responseData)
+}
+
+func (h *UserHandler) UpdateInstructorAvailability(ctx *gin.Context) {
+	var req InsertAvailabilityRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	for _, dayAvail := range req.Availability {
+		var times []domain.AvailableTime
+		for _, t := range dayAvail.AvailableTime {
+			times = append(times, domain.AvailableTime{
+				From: t.From,
+				To:   t.To,
+			})
+		}
+
+		avail := domain.InstructorAvailability{
+			Timezone:     req.Timezone,
+			Day:          dayAvail.Day,
+			Availability: times,
+		}
+		AvailWithProfileID := domain.InstructorAvaiabilityWithProfileID{
+			InstructorAvailability: avail,
+			TutorID:                userPayload.UserId,
+		}
+		availability, err := h.svc.UpdateInstructorAvailability(ctx, &AvailWithProfileID)
+		if err != nil {
+			handleError(ctx, err)
+			return
+		}
+		handleSuccess(ctx, availability)
+
+	}
+
+}
+
+func (h *UserHandler) DeleteInstructorAvailability(ctx *gin.Context) {
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	err = h.svc.DeleteInstructorAvailability(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+
+	}
+	handleSuccess(ctx, nil)
+
 }
 
 func (h *UserHandler) GetCompleteInstructorProfile(ctx *gin.Context) {

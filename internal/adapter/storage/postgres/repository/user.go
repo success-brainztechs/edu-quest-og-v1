@@ -720,17 +720,146 @@ func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url
 	return &video_url, nil
 }
 
+func (r *UserRepository) IsAvailable(ctx context.Context, profileID uuid.UUID, day string) (bool, error) {
+	query, _, err := sq.
+		Select("EXISTS (SELECT 1 FROM availability WHERE instructor_profile_id = ? AND day = ?)").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, err
+	}
+
+	var exists bool
+	err = r.DB.QueryRow(ctx, query, profileID, day).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+func (r *UserRepository) GetAvailibilityFromProfileID(ctx context.Context, profileID uuid.UUID, day string) (*uuid.UUID, error) {
+	query, args, err := sq.
+		Select("id").
+		From("availability").
+		Where(sq.Eq{"instructor_profile_id": profileID}).
+		Where(sq.Eq{"day": day}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	var availableId uuid.UUID
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&availableId,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &availableId, nil
+
+}
 func (r *UserRepository) InsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvailability, profileId uuid.UUID) (*domain.InstructorAvailability, error) {
+	availabilityJSON, err := json.Marshal(availability.Availability)
+	if err != nil {
+
+		return nil, err
+	}
+
+	query, args, err := sq.
+		Insert("availability").
+		Columns("timezone", "day", "availability_data", "instructor_profile_id").
+		Values(availability.Timezone, availability.Day, availabilityJSON, profileId).
+		Suffix("RETURNING  timezone, day, availability_data, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var availabilityRaw []byte
+	var inserted domain.InstructorAvailability
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&inserted.Timezone,
+		&inserted.Day,
+		&availabilityRaw,
+		&profileId,
+	)
+	if err != nil {
+
+		return nil, err
+	}
+
+	if err := json.Unmarshal(availabilityRaw, &inserted.Availability); err != nil {
+
+		return nil, err
+	}
+
+	return &inserted, nil
+}
+func (r *UserRepository) UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error) {
 	availabilityJSON, err := json.Marshal(availability.Availability)
 	if err != nil {
 		return nil, err
 	}
 
 	query, args, err := sq.
-		Insert("availability").
-		Columns("timezone", "availability_data", "instructor_profile_id").
-		Values(availability.Timezone, availabilityJSON, profileId).
-		Suffix("RETURNING id, timezone, availability_data, instructor_profile_id").
+		Update("availability").
+		Set("timezone", availability.Timezone).
+		Set("availability_data", availabilityJSON).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"instructor_profile_id": availability.TutorID}).
+		Where(sq.Eq{"day": availability.Day}).
+		Suffix("RETURNING  timezone, availability_data, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var availabilityRaw []byte
+	var inserted domain.InstructorAvaiabilityWithProfileID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&inserted.Timezone,
+		&availabilityRaw,
+		&inserted.TutorID,
+	)
+	if err != nil {
+
+		return nil, err
+	}
+
+	if err := json.Unmarshal(availabilityRaw, &inserted.Availability); err != nil {
+		return nil, err
+	}
+
+	return &inserted, nil
+}
+
+func (r *UserRepository) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
+	query, args, err := sq.Delete("AVAILABILITY").
+		Where(sq.Eq{"id": ID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+func (r *UserRepository) GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error) {
+
+	query, args, err := sq.
+		Select("id", "TIMEZONE", "AVAILABILITY_DATA", "DAY").
+		From("AVAILABILITY").
+		Where(sq.Eq{"INSTRUCTOR_PROFILE_ID": tutorID}).
+		Where("DELETED_AT IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -738,24 +867,74 @@ func (r *UserRepository) InsertInstructorAvailability(ctx context.Context, avail
 		return nil, err
 	}
 
-	var AvailabilityRaw []byte
+	var availabilityRaw []byte
 
-	err = r.DB.QueryRow(ctx, query, args...).Scan(
-		&availability.Id,
-		&availability.Timezone,
-		&AvailabilityRaw,
-		&profileId,
-	)
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
+	var results []*domain.InstructorAvaiabilityWithProfileID
+	for rows.Next() {
+		var result domain.InstructorAvaiabilityWithProfileID
+		if err := rows.Scan(
+			&result.Id,
+			&result.Timezone,
+			&availabilityRaw,
+			&result.Day,
+		); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(availabilityRaw, &result.Availability); err != nil {
+
+			return nil, err
+		}
+		results = append(results, &result)
+	}
+	return results, nil
+
+}
+
+func (r *UserRepository) UpdateInsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error) {
+
+	availabilityJSON, err := json.Marshal(availability.Availability)
+	if err != nil {
+
+		return nil, err
+	}
+
+	query, args, err := sq.
+		Insert("availability").
+		Columns("timezone", "day", "availability_data", "instructor_profile_id").
+		Values(availability.Timezone, availability.Day, availabilityJSON, availability.TutorID).
+		Suffix("RETURNING  timezone, day, availability_data, instructor_profile_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
 	if err != nil {
 		return nil, err
 	}
 
-	if err := json.Unmarshal(AvailabilityRaw, &availability.Availability); err != nil {
+	var availabilityRaw []byte
+	var inserted domain.InstructorAvaiabilityWithProfileID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&inserted.Timezone,
+		&inserted.Day,
+		&availabilityRaw,
+		&availability.TutorID,
+	)
+	if err != nil {
+
 		return nil, err
 	}
 
-	return availability, nil
+	if err := json.Unmarshal(availabilityRaw, &inserted.Availability); err != nil {
+
+		return nil, err
+	}
+
+	return &inserted, nil
 }
 
 func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {

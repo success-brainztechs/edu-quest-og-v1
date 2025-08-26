@@ -22,6 +22,7 @@ var (
 	ErrExisitingEmail     = errors.New("email already exists")
 	ErrBadVideoRequest    = errors.New("video_request is required for type 'video' and type video")
 	ErrBadPdfRequest      = errors.New("video_request is required for type 'pdf' and type pdf")
+	ErrDayRequest         = errors.New("Day should be valid")
 	ErrInvalidName        = errors.New("invalid name format")
 	ErrCannotMarkComplete = errors.New("you cannot mark complete before completing the session")
 	ErrStudentNotEnrolled = errors.New("student is Not Enrolled")
