@@ -937,6 +937,7 @@ func (r *UserRepository) UpdateInsertInstructorAvailability(ctx context.Context,
 	return &inserted, nil
 }
 
+// TODO --> NEEDS TO BE DONE AGAIN FOR NEW HANDLING AVAILABILITY_DATA -->BITHTHAL
 func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	query := `
 		SELECT
@@ -1244,7 +1245,8 @@ func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Contex
 			return nil, fmt.Errorf("failed to unmarshal availability JSON: %w", err)
 		}
 	} else {
-		profile.Availability.Availability = []domain.AvailabilityPerDay{}
+
+		profile.Availability.Availability = []domain.AvailableTime{}
 	}
 
 	return &profile, nil
