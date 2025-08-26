@@ -229,6 +229,14 @@ func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabi
 	return availability, nil
 }
 
+func (s *UserService) GetCompleteInstructorProfile(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
+	profile, err := s.repo.GetCompleteInstructorProfileByUserId(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+	return profile, nil
+}
+
 func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPass string, us uuid.UUID) error {
 
 	user, err := s.repo.GetUserById(ctx, us)
@@ -282,18 +290,218 @@ func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile
 	return s.repo.UpdateProfile(ctx, profile)
 
 }
+
+func (s *UserService) UpdateBasicInstructorInfo(ctx context.Context, userId uuid.UUID, basicInfo *domain.InstructorBasicInfo) error {
+	profileId, err := s.repo.GetProfileIdByUserId(ctx, userId)
+	if err != nil {
+		return err
+	}
+
+	return s.repo.UpdateBasicInstructorInfo(ctx, *profileId, basicInfo)
+}
+
+func (s *UserService) UpdateInstructorAboutsAndSkills(ctx context.Context, userId uuid.UUID, abouts *domain.InstructorAboutUpdate) error {
+	//First get the instructor profile id.
+	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, userId)
+	if err != nil {
+		return fmt.Errorf("could not get profile id from user id %w", err)
+	}
+
+	// Update the instructor abouts that are in 'profile' table
+	err = s.repo.UpdateInstructorAbouts(ctx, userId, abouts)
+	if err != nil {
+		return fmt.Errorf("could not update bio and linkedin %w", err)
+	}
+
+	// Update the instructor skills that are in 'instructor_profile' table
+	err = s.repo.UpdateInstructorSkills(ctx, *instructorProfileId, abouts)
+	if err != nil {
+		return fmt.Errorf("could not update instructor skills %w", err)
+	}
+
+	// Insert new languages of instructor
+	for _, languageId := range abouts.NewLanguages {
+		parsedLanguageId, err := uuid.Parse(languageId)
+		if err != nil {
+			return fmt.Errorf("could not parse language id %w", err)
+		}
+		exists := s.repo.CheckIfLanguageExists(ctx, parsedLanguageId)
+		if !exists {
+			return fmt.Errorf("language doesn't exist %w", err)
+		}
+
+		err = s.repo.InsertInstructorLangauge(ctx, *instructorProfileId, parsedLanguageId)
+		if err != nil {
+			return err
+		}
+	}
+
+	//insert new course categories of instructor
+	for _, categoryId := range abouts.NewCategories {
+		parsedCategoryId, err := uuid.Parse(categoryId)
+		if err != nil {
+			return fmt.Errorf("could not parse course category id %w", err)
+		}
+		exists := s.repo.CheckIfCategoryExists(ctx, parsedCategoryId)
+		if !exists {
+			return fmt.Errorf("course category doesn't exist %w", err)
+		}
+
+		err = s.repo.InsertInstructorCourseCategory(ctx, *instructorProfileId, parsedCategoryId)
+		if err != nil {
+			return fmt.Errorf("could not insert instructor course category %w", err)
+		}
+	}
+
+	// Delete languages of instructor
+	for _, languageId := range abouts.DeletedLanguages {
+		parsedLanguageId, err := uuid.Parse(languageId)
+		if err != nil {
+			return fmt.Errorf("could not parse language id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorLanguage(ctx, *instructorProfileId, parsedLanguageId)
+		if err != nil {
+			return err
+		}
+	}
+
+	//Delete course categories of instructor
+	for _, categoryId := range abouts.DeletedCategories {
+		parsedCategoryId, err := uuid.Parse(categoryId)
+		if err != nil {
+			return fmt.Errorf("could not parse course category id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorCourseCategories(ctx, *instructorProfileId, parsedCategoryId)
+		if err != nil {
+			return fmt.Errorf("could not delete instructor course category %w", err)
+		}
+	}
+
+	return nil
+}
+
+func (s *UserService) UpdateInstructorCertificate(ctx context.Context, userId uuid.UUID, certificaitonData *domain.InstructorCertificationUpdate) error {
+	//First get the instructor profile id.
+	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, userId)
+	if err != nil {
+		return fmt.Errorf("could not get profile id from user id %w", err)
+	}
+
+	// seperate new and old certificates
+	var newCertificates []domain.Certificate
+	var oldCertificates []domain.Certificate
+
+	for _, cert := range certificaitonData.Certifications {
+		if cert.Id == "" {
+			newCertificates = append(newCertificates, cert)
+		} else {
+			oldCertificates = append(oldCertificates, cert)
+		}
+	}
+
+	// Insert new certificates
+	for i := range newCertificates {
+		_, err := s.repo.InsertInstructorCertification(ctx, &newCertificates[i], *instructorProfileId)
+
+		if err != nil {
+			return fmt.Errorf("failed to insert new certification: %w", err)
+		}
+	}
+
+	// Update old certificates
+	for i := range oldCertificates {
+		err := s.repo.UpdateInstructorCertificate(ctx, *instructorProfileId, &oldCertificates[i])
+		if err != nil {
+			return fmt.Errorf("failed to update old certificate: %w", err)
+		}
+	}
+
+	// Delete certificates
+	for _, certId := range certificaitonData.DeletedCertificateIds {
+		parsedCertId, err := uuid.Parse(certId)
+		if err != nil {
+			return fmt.Errorf("could not parse certificate id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorCertificate(ctx, *instructorProfileId, parsedCertId)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *UserService) UpdateInstructorEducation(ctx context.Context, userId uuid.UUID, educationData *domain.InstructorEducationUpdate) error {
+	//First get the instructor profile id.
+	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, userId)
+	if err != nil {
+		return fmt.Errorf("could not get profile id from user id %w", err)
+	}
+
+	// seperate new and old certificates
+	var newEducations []domain.Education
+	var oldEducations []domain.Education
+
+	for _, edu := range educationData.Educations {
+		if edu.Id == "" {
+			newEducations = append(newEducations, edu)
+		} else {
+			oldEducations = append(oldEducations, edu)
+		}
+	}
+
+	// Insert new education
+	for i := range newEducations {
+		_, err := s.repo.InsertInstructorEducation(ctx, &newEducations[i], *instructorProfileId)
+
+		if err != nil {
+			return fmt.Errorf("failed to insert new education: %w", err)
+		}
+	}
+
+	// Update old education
+	for i := range oldEducations {
+		err := s.repo.UpdateInstructorEducation(ctx, *instructorProfileId, &oldEducations[i])
+		if err != nil {
+			return fmt.Errorf("failed to update old education: %w", err)
+		}
+	}
+
+	// Delete education
+	for _, eduId := range educationData.DeletedEducationIds {
+		parsedEduId, err := uuid.Parse(eduId)
+		if err != nil {
+			return fmt.Errorf("could not parse education id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorEducation(ctx, *instructorProfileId, parsedEduId)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (s *UserService) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
 	return s.repo.GetEmailFromUserID(ctx, id)
 }
+
 func (s *UserService) GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error) {
 	return s.repo.GetOTP(ctx, otpCode)
 }
+
 func (s *UserService) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
 	return s.repo.CreateOTP(ctx, otp)
 }
+
 func (s *UserService) UseOTP(ctx context.Context, token string) error {
 	return s.repo.UseOTP(ctx, token)
 }
+
 func (s *UserService) VerifyProfileByToken(ctx context.Context, token string) error {
 
 	ok, err := s.repo.IsOTPTokenValid(ctx, token)
@@ -316,12 +524,15 @@ func (s *UserService) VerifyProfileByToken(ctx context.Context, token string) er
 	return nil
 
 }
+
 func (s *UserService) GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error) {
 	return s.repo.GetUnverifiedProfiles(ctx)
 }
+
 func (s *UserService) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	return s.repo.GetOtpFromProfileID(ctx, id)
 }
+
 func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error {
 
 	profile, err := s.course.GetInstructorDetailByCourseID(ctx, CourseID)
@@ -331,6 +542,7 @@ func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.
 	return s.repo.UpdateInstructorRating(ctx, profile.UserID)
 
 }
+
 func (s *UserService) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	return s.repo.GetUserIdByProfileId(ctx, id)
 }

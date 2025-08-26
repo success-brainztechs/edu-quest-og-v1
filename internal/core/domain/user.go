@@ -91,7 +91,7 @@ type AvailableTime struct {
 type AvailabilityPerDay struct {
 	Type           string          `json:"type"`
 	AvailableTime  []AvailableTime `json:"available_time"`
-	AvailableSlots []string        `json:"available_slots"`
+	AvailableSlots []string        `json:"available_slots,omitempty"`
 }
 
 type InstructorAvailability struct {
@@ -99,6 +99,69 @@ type InstructorAvailability struct {
 	Timezone     string               `json:"timezone"`
 	Availability []AvailabilityPerDay `json:"availability"`
 }
+
+type InstructorBasicInfo struct {
+	Id          string `json:"profile_id,omitempty"`
+	ProfilePic  string `json:"profile_pic,omitempty"`
+	FirstName   string `json:"firstname"`
+	MiddleName  string `json:"middlename,omitempty"`
+	LastName    string `json:"lastname"`
+	Email       string `json:"email"`
+	PhoneNumber string `json:"phonenumber"`
+	DateOfBirth string `json:"date_of_birth"`
+	Address     string `json:"address"`
+	Country     string `json:"country"`
+}
+
+type GeneralCategory struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type InstructorAboutSkills struct {
+	Bio                    string            `json:"bio"`
+	Languages              []GeneralCategory `json:"languages"`
+	Categories             []GeneralCategory `json:"categories"`
+	YearsOfExperience      string            `json:"years_of_experience"`
+	EmploymentStatus       string            `json:"employment_status"`
+	TeachingMethod         []string          `json:"teaching_method"`
+	PreferredAudienceLevel []string          `json:"preferred_audience_level"`
+	Linkedin               string            `json:"linkedin"`
+	IntroductionVideoUrl   string            `json:"introduction_video_url"`
+}
+
+type InstructorProfileAggregate struct {
+	BasicInfo      InstructorBasicInfo    `json:"basic_info"`
+	AboutAndSkills InstructorAboutSkills  `json:"about_and_skills"`
+	Certifications []Certificate          `json:"certifications"`
+	Educations     []Education            `json:"educations"`
+	Availability   InstructorAvailability `json:"availability"`
+	Pricing        Pricing                `json:"pricing"`
+}
+
+type InstructorAboutUpdate struct {
+	Bio                string   `json:"bio"`
+	NewLanguages       []string `json:"new_languages"`
+	DeletedLanguages   []string `json:"deleted_languages"`
+	NewCategories      []string `json:"new_categories"`
+	DeletedCategories  []string `json:"deleted_categories"`
+	TeachingExperience string   `json:"teaching_experience"`
+	EmploymentStatus   string   `json:"employment_status"`
+	AudienceLevels     []string `json:"audience_levels"`
+	TeachingMethods    []string `json:"teaching_methods"`
+	Linkedin           string   `json:"linkedin"`
+}
+
+type InstructorCertificationUpdate struct {
+	Certifications        []Certificate `json:"certifications"`
+	DeletedCertificateIds []string      `json:"deleted_certificate_ids"`
+}
+
+type InstructorEducationUpdate struct {
+	Educations          []Education `json:"educations"`
+	DeletedEducationIds []string    `json:"deleted_education_ids"`
+}
+
 type InstructorStats struct {
 	TotalEnrolled    int     `json:"total_enrolled"`
 	PublishedCourses int     `json:"published_courses"`

@@ -402,6 +402,177 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 	handleSuccess(ctx, req)
 }
 
+func (h *UserHandler) GetCompleteInstructorProfile(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	complete_profile, err := h.svc.GetCompleteInstructorProfile(ctx, userPayload.UserId)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, complete_profile)
+}
+
+func (h *UserHandler) UpdateBasicInstructorInfo(ctx *gin.Context) {
+	var req domain.InstructorBasicInfo
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	err := h.svc.UpdateBasicInstructorInfo(ctx, userPayload.UserId, &req)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+func (h *UserHandler) UpdateInstructorAboutsAndSkills(ctx *gin.Context) {
+	var req domain.InstructorAboutUpdate
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	err := h.svc.UpdateInstructorAboutsAndSkills(ctx, userPayload.UserId, &req)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+func (h *UserHandler) UpdateInstructorCertificates(ctx *gin.Context) {
+	var req domain.InstructorCertificationUpdate
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	err := h.svc.UpdateInstructorCertificate(ctx, userPayload.UserId, &req)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+func (h *UserHandler) UpdateInstructorEducations(ctx *gin.Context) {
+	var req domain.InstructorEducationUpdate
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	err := h.svc.UpdateInstructorEducation(ctx, userPayload.UserId, &req)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)

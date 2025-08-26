@@ -62,8 +62,36 @@ type UserRepository interface {
 	//Creates profile after user is created
 	CreateProfile(ctx context.Context, user *domain.UserAggregate) (*domain.UserAggregate, error)
 
+	//To get complete instructor profile (for editing, form filling, progress tracking etc)
+	GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error)
+
 	UpdateProfile(ctx context.Context, profile *domain.Profile) error
 	UpdatePassword(ctx context.Context, Newpass string, courseID uuid.UUID) error
+	UpdateBasicInstructorInfo(ctx context.Context, profileId uuid.UUID, basicInfo *domain.InstructorBasicInfo) error
+
+	// Updates the Instructor abouts (bio and linked in)
+	UpdateInstructorAbouts(ctx context.Context, userId uuid.UUID, abouts *domain.InstructorAboutUpdate) error
+
+	// Updates the Instructor skills
+	UpdateInstructorSkills(ctx context.Context, instructorProfileId uuid.UUID, abouts *domain.InstructorAboutUpdate) error
+
+	//This delete the instructor languages
+	DeleteInstructorLanguage(ctx context.Context, instructorProfileId uuid.UUID, languageId uuid.UUID) error
+
+	//This deletes the instructor course category
+	DeleteInstructorCourseCategories(ctx context.Context, instructorProfileId uuid.UUID, categoryId uuid.UUID) error
+
+	// This updates the instructor certificate
+	UpdateInstructorCertificate(ctx context.Context, instructorProfileId uuid.UUID, certificate *domain.Certificate) error
+
+	// This deletes the instructor certificate
+	DeleteInstructorCertificate(ctx context.Context, instructorProfileId uuid.UUID, certificateId uuid.UUID) error
+
+	// This updates the instructor education
+	UpdateInstructorEducation(ctx context.Context, instructorProfileId uuid.UUID, education *domain.Education) error
+
+	// This deletes the instructor education
+	DeleteInstructorEducation(ctx context.Context, instructorProfileId uuid.UUID, educationId uuid.UUID) error
 
 	GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error)
 
@@ -108,7 +136,22 @@ type UserService interface {
 	//Updates the profile
 	UpdateProfile(ctx context.Context, profile *domain.Profile) error
 
+	// Updates the basic instructor profile (first step in editing)
+	UpdateBasicInstructorInfo(ctx context.Context, userId uuid.UUID, basicInfo *domain.InstructorBasicInfo) error
+
+	// Fetches the complete instructor profile for populating edit fields, progress tracking etc.
+	GetCompleteInstructorProfile(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error)
+
 	UpdatePassword(ctx context.Context, oldpass string, newPass string, us uuid.UUID) error
+
+	//To update instructor's about and skills
+	UpdateInstructorAboutsAndSkills(ctx context.Context, userId uuid.UUID, abouts *domain.InstructorAboutUpdate) error
+
+	// To update the instructor's certification
+	UpdateInstructorCertificate(ctx context.Context, userId uuid.UUID, certificaitonData *domain.InstructorCertificationUpdate) error
+
+	// To update the instructor's education
+	UpdateInstructorEducation(ctx context.Context, userId uuid.UUID, educationData *domain.InstructorEducationUpdate) error
 
 	//GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
 	GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error)

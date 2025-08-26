@@ -50,6 +50,7 @@ func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*doma
 	return otp, nil
 
 }
+
 func (ur *UserRepository) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.
 		Select("token").
@@ -333,6 +334,7 @@ func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID)
 
 	return profileId, err
 }
+
 func (r *UserRepository) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	query, args, err := sq.Select("p.user_id").
 		From("profile AS p").
@@ -356,6 +358,7 @@ func (r *UserRepository) GetUserIdByProfileId(ctx context.Context, id uuid.UUID)
 
 	return userID, err
 }
+
 func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
 	query, args, err := sq.Select("EMAIL").
 		From("PROFILE AS P").
@@ -669,6 +672,7 @@ func (r *UserRepository) InsertInstructorPricing(ctx context.Context, pricing *d
 
 	return pricing, nil
 }
+
 func (r *UserRepository) UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error {
 	query := `
 		UPDATE instructor_profile ip
@@ -754,6 +758,319 @@ func (r *UserRepository) InsertInstructorAvailability(ctx context.Context, avail
 	return availability, nil
 }
 
+func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
+	query := `
+		SELECT
+		IP.PROFILE_ID,
+		P.PROFILE_PIC,
+		P.FIRSTNAME,
+		P.MIDDLENAME,
+		P.LASTNAME,
+		P.EMAIL,
+		P.PHONENUMBER,
+		P.DATE_OF_BIRTH,
+		P.ADDRESS,
+		P.COUNTRY,
+		P.BIO,
+		IP.INTRODUCTION_VIDEO_URL,
+		IP.YEARS_OF_EXPERIENCE,
+		IP.EMPLOYMENT_STATUS,
+		IP.PREFERRED_AUDIENCE_LEVEL,
+		IP.TEACHING_METHOD,
+		P.LINKEDIN,
+		PR.HOURLY_BASE_RATE,
+		PR.TRIAL_CLASS_RATE,
+		PR.MULTI_SESSION_DISCOUNT,
+		CASE
+			WHEN COUNT(L.NAME) = 0 THEN '[]'
+			ELSE JSON_AGG(
+				DISTINCT JSONB_BUILD_OBJECT(
+					'id',
+					L.ID,
+					'name',
+					L.NAME
+				)
+			)
+		END AS LANGUAGES,
+		CASE
+			WHEN COUNT(CAT.NAME) = 0 THEN '[]'
+			ELSE JSON_AGG(
+				DISTINCT JSONB_BUILD_OBJECT(
+					'id',
+					CAT.ID,
+					'name',
+					CAT.NAME
+				)
+			)
+		END AS CATEGORIES,
+		A.TIMEZONE,
+		A.AVAILABILITY_DATA,
+		CASE
+			WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+			ELSE JSON_AGG(
+				DISTINCT JSONB_BUILD_OBJECT(
+					'id',
+					C.ID,
+					'subject',
+					C.SUBJECT_NAME,
+					'certificate_name',
+					C.CERTIFICATE_NAME,
+					'description',
+					C.DESCRIPTION,
+					'issued_by',
+					C.ISSUED_BY,
+					'from_year',
+					C.FROM_YEAR,
+					'to_year',
+					C.TO_YEAR,
+					'certificate_file_url',
+					C.PDF_URL
+				)
+			)
+		END AS CERTIFICATIONS,
+		CASE
+			WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+			ELSE JSON_AGG(
+				DISTINCT JSONB_BUILD_OBJECT(
+					'id',
+					EDU.ID,
+					'university',
+					EDU.UNIVERSITY,
+					'degree',
+					EDU.DEGREE,
+					'specialization',
+					EDU.SPECIALIZATION,
+					'from_year',
+					EDU.FROM_YEAR,
+					'to_year',
+					EDU.TO_YEAR,
+					'degree_certificate_url',
+					EDU.PDF_URL
+				)
+			)
+		END AS EDUCATION
+	FROM
+		INSTRUCTOR_PROFILE IP
+		LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+		LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+		LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+		LEFT JOIN USERS U ON U.ID = P.USER_ID
+	WHERE
+		U.ID = $1
+		AND P.DELETED_AT IS NULL
+		AND IL.DELETED_AT IS NULL
+		AND ICC.DELETED_AT IS NULL
+		AND C.DELETED_AT IS NULL
+		AND EDU.DELETED_AT IS NULL
+	GROUP BY
+		IP.PROFILE_ID,
+		IP.INTRODUCTION_VIDEO_URL,
+		IP.YEARS_OF_EXPERIENCE,
+		IP.EMPLOYMENT_STATUS,
+		IP.PREFERRED_AUDIENCE_LEVEL,
+		IP.TEACHING_METHOD,
+		P.PROFILE_PIC,
+		P.FIRSTNAME,
+		P.MIDDLENAME,
+		P.LASTNAME,
+		P.DATE_OF_BIRTH,
+		P.EMAIL,
+		P.PHONENUMBER,
+		P.BIO,
+		P.ADDRESS,
+		P.COUNTRY,
+		P.LINKEDIN,
+		PR.HOURLY_BASE_RATE,
+		PR.TRIAL_CLASS_RATE,
+		PR.MULTI_SESSION_DISCOUNT,
+		A.AVAILABILITY_DATA,
+		A.TIMEZONE`
+
+	row := r.DB.QueryRow(ctx, query, userId)
+
+	var profile domain.InstructorProfileAggregate
+	var middlename sql.NullString
+	var dateOfBirth sql.NullString
+	var preferredAudienceLevelRaw sql.NullString
+	var teachingMethodsRaw sql.NullString
+	var timezone sql.NullString
+	var linkedinUrl sql.NullString
+	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
+	var availabilityRaw sql.NullString
+	var introVideoURL, profilePIC, bio, country, address sql.NullString
+	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
+	var yearsOfExperience, employmentStatus sql.NullString
+
+	err := row.Scan(
+		&profile.BasicInfo.Id,
+		&profilePIC,
+		&profile.BasicInfo.FirstName,
+		&middlename,
+		&profile.BasicInfo.LastName,
+		&profile.BasicInfo.Email,
+		&profile.BasicInfo.PhoneNumber,
+		&dateOfBirth,
+		&address,
+		&country,
+		&bio,
+		&introVideoURL,
+		&yearsOfExperience,
+		&employmentStatus,
+		&preferredAudienceLevelRaw,
+		&teachingMethodsRaw,
+		&linkedinUrl,
+		&hourlyRate,
+		&trialClassRate,
+		&multiSessionDiscount,
+		&languagesJSON,
+		&categoriesJSON,
+		&timezone,
+		&availabilityRaw,
+		&certificateJSON,
+		&educationJSON,
+	)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("data not found for userID: %s", userId)
+		}
+		return nil, fmt.Errorf("failed to scan complete instructor profile %w", err)
+	}
+
+	//null case handling for profile PIC
+	if profilePIC.Valid {
+		profile.BasicInfo.ProfilePic = profilePIC.String
+	}
+
+	// null case handling for middle name
+	if middlename.Valid {
+		profile.BasicInfo.MiddleName = middlename.String
+	}
+
+	// null case handling for date of birth
+	if dateOfBirth.Valid {
+		profile.BasicInfo.DateOfBirth = dateOfBirth.String
+	}
+
+	// null case handling for address
+	if address.Valid {
+		profile.BasicInfo.Address = address.String
+	}
+
+	// null case handling for country
+	if country.Valid {
+		profile.BasicInfo.Country = country.String
+	}
+
+	// null case handling for country
+	if bio.Valid {
+		profile.AboutAndSkills.Bio = bio.String
+	}
+
+	// null case handling for introduction video URL
+	if introVideoURL.Valid {
+		profile.AboutAndSkills.IntroductionVideoUrl = introVideoURL.String
+	}
+
+	// null case handling for years of experience
+	if yearsOfExperience.Valid {
+		profile.AboutAndSkills.YearsOfExperience = yearsOfExperience.String
+	}
+
+	// null case handling for employment status
+	if employmentStatus.Valid {
+		profile.AboutAndSkills.EmploymentStatus = employmentStatus.String
+	}
+
+	// handling the jsonb type of preferred audience level
+	if preferredAudienceLevelRaw.Valid && preferredAudienceLevelRaw.String != "" {
+		if err := json.Unmarshal([]byte(preferredAudienceLevelRaw.String), &profile.AboutAndSkills.PreferredAudienceLevel); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal preferred audience level json: %w", err)
+		}
+	}
+
+	// handling the jsonb type of teaching methods
+	if teachingMethodsRaw.Valid && teachingMethodsRaw.String != "" {
+		if err := json.Unmarshal([]byte(teachingMethodsRaw.String), &profile.AboutAndSkills.TeachingMethod); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal teaching methods json: %w", err)
+		}
+	}
+
+	// handling null string case of linked in url
+	if linkedinUrl.Valid {
+		profile.AboutAndSkills.Linkedin = linkedinUrl.String
+	}
+
+	// handling null float case of hourly rate
+	if hourlyRate.Valid {
+		profile.Pricing.HourlyBaseRate = hourlyRate.Float64
+	}
+
+	// handilng the null float case of trial class rate
+	if trialClassRate.Valid {
+		profile.Pricing.TrialClassRate = trialClassRate.Float64
+	}
+
+	// multisession discount
+	if multiSessionDiscount.Valid {
+		profile.Pricing.MultiSessionDiscount = multiSessionDiscount.Float64
+	}
+
+	// Parse languages JSON
+	if string(languagesJSON) != "[]" && len(languagesJSON) > 0 {
+		err = json.Unmarshal(languagesJSON, &profile.AboutAndSkills.Languages)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse languages JSON: %w", err)
+		}
+	}
+
+	// Parse categories JSON
+	if string(categoriesJSON) != "[]" && len(categoriesJSON) > 0 {
+		err = json.Unmarshal(categoriesJSON, &profile.AboutAndSkills.Categories)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse categories JSON: %w", err)
+		}
+	}
+
+	// Parse certifications JSON
+	if string(certificateJSON) != "[]" && len(certificateJSON) > 0 {
+		err = json.Unmarshal(certificateJSON, &profile.Certifications)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse certifications JSON: %w", err)
+		}
+	}
+
+	// Parse education JSON
+	if string(educationJSON) != "[]" && len(educationJSON) > 0 {
+		err = json.Unmarshal(educationJSON, &profile.Educations)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse education JSON: %w", err)
+		}
+	}
+
+	// null case handling for timezone
+	if timezone.Valid {
+		profile.Availability.Timezone = timezone.String
+	}
+
+	//handling availability
+	if availabilityRaw.Valid && availabilityRaw.String != "" {
+		if err := json.Unmarshal([]byte(availabilityRaw.String), &profile.Availability.Availability); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal availability JSON: %w", err)
+		}
+	} else {
+		profile.Availability.Availability = []domain.AvailabilityPerDay{}
+	}
+
+	return &profile, nil
+}
+
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {
 	query, args, err := sq.
 		Select("id").
@@ -796,6 +1113,198 @@ func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*do
 
 }
 
+func (r *UserRepository) UpdateInstructorAbouts(ctx context.Context, userId uuid.UUID, abouts *domain.InstructorAboutUpdate) error {
+	Bio := nullString(abouts.Bio)
+	Linkedin := nullString(abouts.Linkedin)
+
+	query, args, err := sq.Update("profile p").
+		Set("bio", sq.Expr("COALESCE(?, bio)", Bio)).
+		Set("linkedin", sq.Expr("COALESCE(?, linkedin)", Linkedin)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"p.user_id": userId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for instructor abouts: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for instructor abouts: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdateInstructorSkills(ctx context.Context, instructorProfileId uuid.UUID, abouts *domain.InstructorAboutUpdate) error {
+	audienceLevelsJSON, err := json.Marshal(abouts.AudienceLevels)
+	if err != nil {
+		return err
+	}
+
+	teachingMethodsJSON, err := json.Marshal(abouts.TeachingMethods)
+	if err != nil {
+		return err
+	}
+
+	TeachingExperience := nullString(abouts.TeachingExperience)
+	EmploymentStatus := nullString(abouts.EmploymentStatus)
+
+	query, args, err := sq.Update("instructor_profile ip").
+		Set("years_of_experience", sq.Expr("COALESCE(?, years_of_experience)", TeachingExperience)).
+		Set("employment_status", sq.Expr("COALESCE(?, employment_status)", EmploymentStatus)).
+		Set("teaching_method", sq.Expr("COALESCE(?, teaching_method)", teachingMethodsJSON)).
+		Set("preferred_audience_level", sq.Expr("COALESCE(?, preferred_audience_level)", audienceLevelsJSON)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"ip.id": instructorProfileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for instructor skills: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for instructor skills: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdateInstructorCertificate(ctx context.Context, instructorProfileId uuid.UUID, certificate *domain.Certificate) error {
+	SubjectName := nullString(certificate.Subject)
+	CertificateName := nullString(certificate.CertificateName)
+	Description := nullString(certificate.Description)
+	IssuedBy := nullString(certificate.IssuedBy)
+	PdfUrl := nullString(certificate.CertificateFileUrl)
+
+	query, args, err := sq.Update("certification c").
+		Set("subject_name", sq.Expr("COALESCE(?, subject_name)", SubjectName)).
+		Set("certificate_name", sq.Expr("COALESCE(?, certificate_name)", CertificateName)).
+		Set("description", sq.Expr("COALESCE(?, description)", Description)).
+		Set("issued_by", sq.Expr("COALESCE(?, issued_by)", IssuedBy)).
+		Set("from_year", sq.Expr("COALESCE(?, from_year)", certificate.FromYear)).
+		Set("to_year", sq.Expr("COALESCE(?, to_year)", certificate.ToYear)).
+		Set("pdf_url", sq.Expr("COALESCE(?, pdf_url)", PdfUrl)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"c.id": certificate.Id}).
+		Where(sq.Eq{"c.instructor_profile_id": instructorProfileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for updating certifications: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for updating certifications: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) DeleteInstructorCertificate(ctx context.Context, instructorProfileId uuid.UUID, certificateId uuid.UUID) error {
+	query, args, err := sq.Update("certification c").
+		Set("deleted_at", sq.Expr("NOW()")).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"c.id": certificateId}).
+		Where(sq.Eq{"c.instructor_profile_id": instructorProfileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for delete instructor Certificate: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for delete instructor Certificate: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdateInstructorEducation(ctx context.Context, instructorProfileId uuid.UUID, education *domain.Education) error {
+	University := nullString(education.University)
+	Degree := nullString(education.Degree)
+	Specialization := nullString(education.Specialization)
+	DegreeCertificateUrl := nullString(education.DegreeCertificateUrl)
+
+	query, args, err := sq.Update("education e").
+		Set("university", sq.Expr("COALESCE(?, university)", University)).
+		Set("degree", sq.Expr("COALESCE(?, degree)", Degree)).
+		Set("specialization", sq.Expr("COALESCE(?, specialization)", Specialization)).
+		Set("from_year", sq.Expr("COALESCE(?, from_year)", education.FromYear)).
+		Set("to_year", sq.Expr("COALESCE(?, to_year)", education.ToYear)).
+		Set("pdf_url", sq.Expr("COALESCE(?, pdf_url)", DegreeCertificateUrl)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"e.id": education.Id}).
+		Where(sq.Eq{"e.instructor_profile_id": instructorProfileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for updating educations: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for updating educations: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) DeleteInstructorEducation(ctx context.Context, instructorProfileId uuid.UUID, educationId uuid.UUID) error {
+	query, args, err := sq.Update("education e").
+		Set("deleted_at", sq.Expr("NOW()")).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"e.id": educationId}).
+		Where(sq.Eq{"e.instructor_profile_id": instructorProfileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for delete instructor Education: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for delete instructor Education: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) DeleteInstructorLanguage(ctx context.Context, instructorProfileId uuid.UUID, languageId uuid.UUID) error {
+	query, args, err := sq.Update("instructor_languages il").
+		Set("deleted_at", sq.Expr("NOW()")).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"il.instructor_profile_id": instructorProfileId}).
+		Where(sq.Eq{"il.language_id": languageId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for delete instructor language: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for delete instructor language: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) DeleteInstructorCourseCategories(ctx context.Context, instructorProfileId uuid.UUID, categoryId uuid.UUID) error {
+	query, args, err := sq.Update("instructor_course_categories icc").
+		Set("deleted_at", sq.Expr("NOW()")).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"icc.instructor_profile_id": instructorProfileId}).
+		Where(sq.Eq{"icc.course_category_id": categoryId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query for delete instructor course category: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query for delete instructor course category: %w", err)
+	}
+	return nil
+}
+
 func (r *UserRepository) UpdatePassword(ctx context.Context, newPassword string, userID uuid.UUID) error {
 
 	query, args, err := sq.
@@ -818,6 +1327,7 @@ func (r *UserRepository) UpdatePassword(ctx context.Context, newPassword string,
 
 	return nil
 }
+
 func (r *UserRepository) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	tx, err := r.DB.Begin(ctx)
 	if err != nil {
@@ -891,6 +1401,40 @@ func (r *UserRepository) UpdateProfile(ctx context.Context, profile *domain.Prof
 		Set("country", sq.Expr("COALESCE(?, country)", country)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"p.user_id": profile.UserID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute query: %w", err)
+	}
+	return nil
+}
+
+func (r *UserRepository) UpdateBasicInstructorInfo(ctx context.Context, profileId uuid.UUID, basicInfo *domain.InstructorBasicInfo) error {
+	profilePic := nullString(basicInfo.ProfilePic)
+	firstName := nullString(basicInfo.FirstName)
+	middleName := nullString(basicInfo.MiddleName)
+	lastName := nullString(basicInfo.LastName)
+	phoneNumber := nullString(basicInfo.PhoneNumber)
+	dateOfBirth := nullString(basicInfo.DateOfBirth)
+	address := nullString(basicInfo.Address)
+	country := nullString(basicInfo.Country)
+
+	query, args, err := sq.Update("profile p").
+		Set("profile_pic", sq.Expr("COALESCE(?, profile_pic)", profilePic)).
+		Set("firstname", sq.Expr("COALESCE(?, firstname)", firstName)).
+		Set("middlename", sq.Expr("COALESCE(?, middlename)", middleName)).
+		Set("lastname", sq.Expr("COALESCE(?, lastname)", lastName)).
+		Set("phonenumber", sq.Expr("COALESCE(?, phonenumber)", phoneNumber)).
+		Set("date_of_birth", sq.Expr("COALESCE(?, date_of_birth)", dateOfBirth)).
+		Set("address", sq.Expr("COALESCE(?, address)", address)).
+		Set("country", sq.Expr("COALESCE(?, country)", country)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"p.id": profileId}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
