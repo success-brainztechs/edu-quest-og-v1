@@ -300,12 +300,12 @@ func (s *UserService) GetInstructorProfileProgress(ctx context.Context, userId u
 }
 
 func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error) {
-	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("could not get profile id from user id: %w", err)
 	}
 
-	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, userID)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
