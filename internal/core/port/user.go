@@ -156,6 +156,9 @@ type UserService interface {
 	// To update the instructor's education
 	UpdateInstructorEducation(ctx context.Context, userId uuid.UUID, educationData *domain.InstructorEducationUpdate) error
 
+	//To access the profile progress of the instructor
+	GetInstructorProfileProgress(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileProgress, error)
+
 	//GetInstructorNameOfPublishedCourse(ctx context.Context) ([]string, error)
 	GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error)
 	CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error)

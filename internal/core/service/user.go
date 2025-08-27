@@ -16,22 +16,24 @@ import (
 )
 
 type UserService struct {
-	repo           port.UserRepository
-	emailService   port.EmailService
-	JobService     port.JobService
-	course         port.CourseRepository
-	awsService     port.AwsService
-	PaymentService port.PaymentService
+	repo                           port.UserRepository
+	emailService                   port.EmailService
+	JobService                     port.JobService
+	course                         port.CourseRepository
+	awsService                     port.AwsService
+	PaymentService                 port.PaymentService
+	ProfileProgressTrackingService port.ProfileProgressTrackingService
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService, paymentService port.PaymentService) *UserService {
+func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService, paymentService port.PaymentService, profileProgressTrackingService port.ProfileProgressTrackingService) *UserService {
 	return &UserService{
-		repo:           repo,
-		emailService:   es,
-		JobService:     js,
-		course:         course,
-		awsService:     awsService,
-		PaymentService: paymentService,
+		repo:                           repo,
+		emailService:                   es,
+		JobService:                     js,
+		course:                         course,
+		awsService:                     awsService,
+		PaymentService:                 paymentService,
+		ProfileProgressTrackingService: profileProgressTrackingService,
 	}
 }
 
@@ -143,57 +145,112 @@ func (s *UserService) InsertInstructorBio(ctx context.Context, instructor *domai
 		}
 	}
 
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "about_you"
+	profileProgressData.Step = 1
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
+	}
 	return instructor, nil
 
 }
 
 func (s *UserService) InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID) ([]domain.Certificate, error) {
+
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
 	//First get the instructor_profile id.
-	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
 	for i := range certifications {
-		_, err := s.repo.InsertInstructorCertification(ctx, &certifications[i], *profile_id)
+		_, err := s.repo.InsertInstructorCertification(ctx, &certifications[i], *instructor_profile_id)
 
 		if err != nil {
 			return nil, fmt.Errorf("failed to insert certification: %w", err)
 		}
 	}
 
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "certifications"
+	profileProgressData.Step = 2
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
+	}
+
 	return certifications, nil
 }
 
 func (s *UserService) InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID) ([]domain.Education, error) {
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
 	//First get the instructor_profile id.
-	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
 	for i := range educations {
-		_, err := s.repo.InsertInstructorEducation(ctx, &educations[i], *profile_id)
+		_, err := s.repo.InsertInstructorEducation(ctx, &educations[i], *instructor_profile_id)
 
 		if err != nil {
 			return nil, fmt.Errorf("failed to insert education: %w", err)
 		}
 	}
 
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "educations"
+	profileProgressData.Step = 3
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
+	}
+
 	return educations, nil
 }
 
 func (s *UserService) InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, user_id uuid.UUID) (*domain.Pricing, error) {
-	//First get the instructor_profile id.
-	profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
-	_, err = s.repo.InsertInstructorPricing(ctx, pricing, *profile_id)
+	//First get the instructor_profile id.
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
+	_, err = s.repo.InsertInstructorPricing(ctx, pricing, *instructor_profile_id)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert pricing: %w", err)
+	}
+
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "pricing"
+	profileProgressData.Step = 6
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
 	}
 
 	return pricing, nil
@@ -211,26 +268,68 @@ func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url st
 		return nil, fmt.Errorf("failed to insert video url: %w", err)
 	}
 
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "video_url"
+	profileProgressData.Step = 4
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
+	}
+
 	return &video_url, nil
 }
 
-func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error) {
 
-	profileID, err := s.repo.GetInstructorProfileIdByUserId(ctx, userID)
+func (s *UserService) GetInstructorProfileProgress(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileProgress, error) {
+	//Get the profile id from the user id
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, userId)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
+	//Fetch the profile progress
+	profileProgress, err := s.ProfileProgressTrackingService.GetInstructorProfileProgress(ctx, *profile_id)
+
+	if err != nil {
+		return nil, errors.New("could not get profile progress")
+	}
+
+	return profileProgress, nil
+}
+
+func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error) {
+	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, fmt.Errorf("could not get profile id from user id: %w", err)
+	}
+
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
 	}
 
 	var inserted []domain.InstructorAvailability
 
 	for _, dayAvailability := range availabilities {
-
-		record, err := s.repo.InsertInstructorAvailability(ctx, &dayAvailability, *profileID)
+		record, err := s.repo.InsertInstructorAvailability(ctx, &dayAvailability, *instructor_profile_id)
 		if err != nil {
 			return nil, fmt.Errorf("failed to insert availability for day %s: %w", dayAvailability.Day, err)
 		}
 		inserted = append(inserted, *record)
 	}
+
+	var profileProgressData domain.InstructorProfileProgress
+	profileProgressData.Feature = "availability"
+	profileProgressData.Step = 5
+	profileProgressData.ProfileId = *profile_id
+
+	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+	if err != nil {
+		return nil, errors.New("could not insert profile progress")
+	}
+
 
 	return inserted, nil
 }

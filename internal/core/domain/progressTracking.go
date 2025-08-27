@@ -57,3 +57,12 @@ type StudentStats struct {
 	CertificateEarned int     `json:"certificate_earned"`
 	LearningHours     float64 `json:"learning_hours"`
 }
+
+type InstructorProfileProgress struct {
+	Id        uuid.UUID
+	Feature   string
+	Step      int
+	ProfileId uuid.UUID
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}

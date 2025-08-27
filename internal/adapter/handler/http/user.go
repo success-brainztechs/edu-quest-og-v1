@@ -717,6 +717,45 @@ func (h *UserHandler) UpdateInstructorEducations(ctx *gin.Context) {
 	handleSuccess(ctx, nil)
 }
 
+type ProfileProgressResponse struct {
+	Id      uuid.UUID `json:"id"`
+	Feature string    `json:"feature"`
+	Step    int       `json:"step"`
+}
+
+func (h *UserHandler) GetInstructorProfileProgress(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	profileProgress, err := h.svc.GetInstructorProfileProgress(ctx, userPayload.UserId)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	if profileProgress == nil {
+		handleSuccess(ctx, false)
+		return
+	}
+
+	var resp ProfileProgressResponse
+
+	resp.Id = profileProgress.Id
+	resp.Feature = profileProgress.Feature
+	resp.Step = profileProgress.Step
+
+	handleSuccess(ctx, resp)
+}
+
 func (h *UserHandler) GetProfile(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)

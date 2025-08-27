@@ -79,8 +79,9 @@ func main() {
 	emailService := service.NewEmailService()
 	paymentRepo := repository.NewPaymentRepository(db)
 	paymentService := service.NewPaymentService(paymentRepo)
-
-	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService)
+	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
+	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository)
+	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService)
 	authService := service.NewAuthService(userRepo, token)
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 
