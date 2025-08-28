@@ -717,6 +717,58 @@ func (h *UserHandler) UpdateInstructorEducations(ctx *gin.Context) {
 	handleSuccess(ctx, nil)
 }
 
+type SaveAllProfileRequest struct {
+	BasicInfo      domain.InstructorBasicInfo           `json:"basic_info"`
+	Abouts         domain.InstructorAboutUpdate         `json:"abouts"`
+	Certifications domain.InstructorCertificationUpdate `json:"certifications"`
+	Educations     domain.InstructorEducationUpdate     `json:"educations"`
+}
+
+func (h *UserHandler) UpdateCompleteInstructorProfile(ctx *gin.Context) {
+	var req SaveAllProfileRequest
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	//Map to domain
+	CompleteProfileData := &domain.CompleteInstructorProfileUpdate{
+		BasicInfo:      req.BasicInfo,
+		Abouts:         req.Abouts,
+		Certifications: req.Certifications,
+		Educations:     req.Educations,
+	}
+
+	err := h.svc.UpdateCompleteInstructorProfile(ctx, userPayload.UserId, CompleteProfileData)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
 type ProfileProgressResponse struct {
 	Id      uuid.UUID `json:"id"`
 	Feature string    `json:"feature"`

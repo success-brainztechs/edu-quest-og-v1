@@ -172,3 +172,10 @@ type InstructorEducationUpdate struct {
 	Educations          []Education `json:"educations"`
 	DeletedEducationIds []string    `json:"deleted_education_ids"`
 }
+
+type CompleteInstructorProfileUpdate struct {
+	BasicInfo      InstructorBasicInfo           `json:"basic_info"`
+	Abouts         InstructorAboutUpdate         `json:"abouts"`
+	Certifications InstructorCertificationUpdate `json:"certifications"`
+	Educations     InstructorEducationUpdate     `json:"educations"`
+}

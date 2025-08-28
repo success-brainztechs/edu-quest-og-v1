@@ -113,6 +113,7 @@ func NewRouter(
 		instructor.PUT("/update-about-skills", userHandler.UpdateInstructorAboutsAndSkills)
 		instructor.PUT("/update-certifications", userHandler.UpdateInstructorCertificates)
 		instructor.PUT("/update-educations", userHandler.UpdateInstructorEducations)
+		instructor.PUT("/save-complete-profile", userHandler.UpdateCompleteInstructorProfile)
 		instructor.GET("/get-profile-progress", userHandler.GetInstructorProfileProgress)
 		instructor.GET("/list/session-bookings", sessionHandler.GetTutorBookings)
 		instructor.POST("/list/seesion-bookings/meet-link/:booking_id", sessionHandler.AddMeetLink)

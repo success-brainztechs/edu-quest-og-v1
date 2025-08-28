@@ -156,6 +156,9 @@ type UserService interface {
 	// To update the instructor's education
 	UpdateInstructorEducation(ctx context.Context, userId uuid.UUID, educationData *domain.InstructorEducationUpdate) error
 
+	//To update the complete instructor profile (save all feature)
+	UpdateCompleteInstructorProfile(ctx context.Context, userId uuid.UUID, completeProfileData *domain.CompleteInstructorProfileUpdate) error
+
 	//To access the profile progress of the instructor
 	GetInstructorProfileProgress(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileProgress, error)
 

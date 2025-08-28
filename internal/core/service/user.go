@@ -281,7 +281,6 @@ func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url st
 	return &video_url, nil
 }
 
-
 func (s *UserService) GetInstructorProfileProgress(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileProgress, error) {
 	//Get the profile id from the user id
 	profile_id, err := s.repo.GetProfileIdByUserId(ctx, userId)
@@ -329,7 +328,6 @@ func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabi
 	if err != nil {
 		return nil, errors.New("could not insert profile progress")
 	}
-
 
 	return inserted, nil
 }
@@ -586,6 +584,30 @@ func (s *UserService) UpdateInstructorEducation(ctx context.Context, userId uuid
 		if err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+func (s *UserService) UpdateCompleteInstructorProfile(ctx context.Context, userId uuid.UUID, completeProfileData *domain.CompleteInstructorProfileUpdate) error {
+	err := s.UpdateBasicInstructorInfo(ctx, userId, &completeProfileData.BasicInfo)
+	if err != nil {
+		return fmt.Errorf("basic info updation failed %w", err)
+	}
+
+	err = s.UpdateInstructorAboutsAndSkills(ctx, userId, &completeProfileData.Abouts)
+	if err != nil {
+		return fmt.Errorf("about and skills updation failed %w", err)
+	}
+
+	err = s.UpdateInstructorCertificate(ctx, userId, &completeProfileData.Certifications)
+	if err != nil {
+		return fmt.Errorf("certifications updation failed %w", err)
+	}
+
+	err = s.UpdateInstructorEducation(ctx, userId, &completeProfileData.Educations)
+	if err != nil {
+		return fmt.Errorf("educations updation failed %w", err)
 	}
 
 	return nil
