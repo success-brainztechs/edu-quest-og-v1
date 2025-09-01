@@ -506,7 +506,6 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 		Set("admin_remarks", sq.Expr("COALESCE(?, admin_remarks)", booking.AdminRemarks)).
 		Set("upload_file", sq.Expr("COALESCE(?, upload_file)", booking.UploadFile)).
 		Set("updated_by", sq.Expr("COALESCE(?, updated_by)", booking.UpdatedBy)).
-		Set("meet_link", sq.Expr("COALESCE(?, meet_link)", booking.MeetLink)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": booking.ID})
 
