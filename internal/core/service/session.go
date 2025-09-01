@@ -156,7 +156,7 @@ func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID
 	return s.repo.GetTutorBookings(ctx, tutorID)
 }
 func (s *SessionService) AddMeetLink(ctx context.Context, booking *domain.Bookings) error {
-	return s.repo.UpdateSessionBookings(ctx, booking)
+	return s.repo.AddMeetLink(ctx, booking)
 }
 func (s *SessionService) GetTutorStats(ctx context.Context, tutorID uuid.UUID) (*domain.TutorStats, error) {
 

@@ -11,6 +11,10 @@ type DayAvailability struct {
 	AvailableData  []AvailableTime `json:"available_data"`
 	AvailableSlots []string        `json:"available_slots"`
 }
+type DayAndAvailablityData struct {
+	Day           string          `json:"day"`
+	AvailableData []AvailableTime `json:"available_time"`
+}
 
 type Certification struct {
 	CertificateName string `json:"certificate_name"`
@@ -98,6 +102,7 @@ type SessionList struct {
 	CreatedAt           time.Time `json:"created_at"`
 }
 type TutorSessionBooking struct {
+	MeetLink       string    `json:"meeting_link"`
 	BookingID      uuid.UUID `json:"booking_id"`
 	SessionPrice   float64   `json:"session_price"`
 	BookedDate     time.Time `json:"booked_date"`
@@ -119,4 +124,10 @@ type BookingStats struct {
 	Pendingbookings   int     `json:"pending_bookings"`
 	CompletedSessions int     `json:"completed_sessions"`
 	Revenue           float64 `json:"revenue"`
+}
+type AdminStats struct {
+	TotalUsers    int `json:"total_users"`
+	AdminStaff    int `json:"admin_users"`
+	PlatformUsers int `json:"platform_users"`
+	ActiveUsers   int `json:"active_users"`
 }

@@ -21,6 +21,7 @@ type SessionRepostory interface {
 	GetRevenueFromTutorID(ctx context.Context, tutorID uuid.UUID) (float64, error)
 	GetSessionSummary(ctx context.Context) (*domain.BookingStats, error)
 	GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
+	AddMeetLink(ctx context.Context, booking *domain.Bookings) error
 }
 type SessionService interface {
 	GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error)

@@ -3,10 +3,12 @@ package repository
 import (
 	"context"
 	"encoding/csv"
+	"fmt"
 	"io"
 	"os"
 
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
+	"github.com/google/uuid"
 )
 
 type SeedRepository struct {
@@ -58,6 +60,10 @@ func (sr *SeedRepository) IsRoleTableEmpty(ctx context.Context) (bool, error) {
 
 	var count int
 	err = sr.db.QueryRow(ctx, sqlStr, args...).Scan(&count)
+	if err != nil {
+		return false, nil
+	}
+
 	return count == 0, err
 }
 func (sr *SeedRepository) SeedRoleTableFromCSV(ctx context.Context, filePath string) error {
@@ -87,13 +93,14 @@ func (sr *SeedRepository) SeedRoleTableFromCSV(ctx context.Context, filePath str
 			Insert("role").
 			Columns("id", "role_type").
 			Values(
-				record[0], //id of type uuid
-				record[1], //role_name....
+				uuid.New(), //id of type uuid
+				record[0],  //role_name....
 			)
 		sqlStr, args, err := insertQuery.ToSql()
 		if err != nil {
 			return err
 		}
+		fmt.Println("sql", sqlStr)
 
 		_, err = sr.db.Exec(ctx, sqlStr, args...)
 		if err != nil {

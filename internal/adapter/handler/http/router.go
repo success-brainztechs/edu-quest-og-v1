@@ -72,8 +72,13 @@ func NewRouter(
 	{
 		admin.GET("/list/session-bookings", sessionHandler.GetAllSessionBookingList)
 		admin.GET("/booking-stats", sessionHandler.GetBookingsSummary)
-
 		admin.POST("/list/session-bookings/:booking_id", sessionHandler.UpdateBookingList)
+		admin.GET("list/users", userHandler.GetAllUsers)
+		admin.GET("list/users/:id", userHandler.GetAllUsersFromID)
+		admin.GET("admin-stats", userHandler.GetUserStatsForAdmin)
+		admin.GET("/list/instructors", userHandler.GetInstructorListForAdmin)
+		admin.GET("/list/instructors/:id", userHandler.GetInstructorDetailsForAdmin)
+		admin.PUT("/list/instructors/:id", userHandler.VerifyInstructor)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))

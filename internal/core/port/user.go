@@ -96,7 +96,7 @@ type UserRepository interface {
 	CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error)
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
-	VerifyProfileByToken(ctx context.Context, token string) error
+	VerifyEmailByToken(ctx context.Context, token string) error
 	IsOTPTokenValid(ctx context.Context, token string) (bool, error)
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -112,6 +112,13 @@ type UserRepository interface {
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
 	UpdateInsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
+	GetAllUsers(ctx context.Context) ([]*domain.UserList, error)
+	GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error)
+	GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error)
+	GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error)
+	UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error
+	GetInstructorDetailsByInstructorProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error)
+	GetVerificationFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.Verification, error)
 }
 
 type UserService interface {
@@ -167,7 +174,7 @@ type UserService interface {
 	CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error)
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
-	VerifyProfileByToken(ctx context.Context, token string) error
+	VerifyEmailByToken(ctx context.Context, token string) error
 
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -179,5 +186,11 @@ type UserService interface {
 	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error)
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
+	GetAllUsers(ctx context.Context) ([]*domain.UserList, error)
+	GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error)
+	GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error)
+	GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error)
+	UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error
+	GetInstructorDetailsByAdminFromProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error)
 	UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
 }

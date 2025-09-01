@@ -55,14 +55,17 @@ func (s SeedService) SeedRoleTableFromCSV(ctx context.Context, filePath string) 
 
 	isEmpty, err := s.repo.IsRoleTableEmpty(ctx)
 
-	if err != nil || !isEmpty {
-		return err
-	}
-
-	err = s.repo.SeedRoleTableFromCSV(ctx, filePath)
 	if err != nil {
 		return err
 	}
+
+	if isEmpty {
+		err = s.repo.SeedRoleTableFromCSV(ctx, filePath)
+		if err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 func (s SeedService) SeedCategoryFromCSV(ctx context.Context, filePath string) error {

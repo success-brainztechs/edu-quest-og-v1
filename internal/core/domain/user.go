@@ -90,8 +90,8 @@ type AvailableTime struct {
 type InstructorAvailability struct {
 	Id           uuid.UUID       `json:"id"`
 	Timezone     string          `json:"timezone"`
-	Day          string          `json:"day"`
-	Availability []AvailableTime `json:"availability"`
+	Day          string          `json:"type"`
+	Availability []AvailableTime `json:"available_time"`
 }
 type InstructorStats struct {
 	TotalEnrolled    int     `json:"total_enrolled"`
@@ -112,16 +112,19 @@ type InstructorAvaiabilityWithProfileID struct {
 }
 
 type InstructorBasicInfo struct {
-	Id          string `json:"profile_id,omitempty"`
-	ProfilePic  string `json:"profile_pic,omitempty"`
-	FirstName   string `json:"firstname"`
-	MiddleName  string `json:"middlename,omitempty"`
-	LastName    string `json:"lastname"`
-	Email       string `json:"email"`
-	PhoneNumber string `json:"phonenumber"`
-	DateOfBirth string `json:"date_of_birth"`
-	Address     string `json:"address"`
-	Country     string `json:"country"`
+	Id            string    `json:"profile_id,omitempty"`
+	ProfilePic    string    `json:"profile_pic,omitempty"`
+	FirstName     string    `json:"firstname"`
+	MiddleName    string    `json:"middlename,omitempty"`
+	LastName      string    `json:"lastname"`
+	Email         string    `json:"email"`
+	PhoneNumber   string    `json:"phonenumber"`
+	DateOfBirth   string    `json:"date_of_birth"`
+	Address       string    `json:"address"`
+	Country       string    `json:"country"`
+	EmailVerified bool      `json:"is_email_verified"`
+	PhoneVerified bool      `json:"is_phone_verified"`
+	Created_At    time.Time `json:"joined_at"`
 }
 
 type GeneralCategory struct {
@@ -142,12 +145,12 @@ type InstructorAboutSkills struct {
 }
 
 type InstructorProfileAggregate struct {
-	BasicInfo      InstructorBasicInfo    `json:"basic_info"`
-	AboutAndSkills InstructorAboutSkills  `json:"about_and_skills"`
-	Certifications []Certificate          `json:"certifications"`
-	Educations     []Education            `json:"educations"`
-	Availability   InstructorAvailability `json:"availability"`
-	Pricing        Pricing                `json:"pricing"`
+	BasicInfo      InstructorBasicInfo     `json:"basic_info"`
+	AboutAndSkills InstructorAboutSkills   `json:"about_and_skills"`
+	Certifications []Certificate           `json:"certifications"`
+	Educations     []Education             `json:"educations"`
+	Availability   []DayAndAvailablityData `json:"availability"`
+	Pricing        Pricing                 `json:"pricing"`
 }
 
 type InstructorAboutUpdate struct {
@@ -171,6 +174,29 @@ type InstructorCertificationUpdate struct {
 type InstructorEducationUpdate struct {
 	Educations          []Education `json:"educations"`
 	DeletedEducationIds []string    `json:"deleted_education_ids"`
+}
+
+type UserList struct {
+	ID        uuid.UUID `json:"id"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"`
+	Status    string    `json:"status"`
+	Joined    time.Time `json:"joined_at"`
+}
+type AdminInstructorList struct {
+	ID               uuid.UUID `json:"id"`
+	FirstName        string    `json:"first_name"`
+	LastName         string    `json:"last_name"`
+	Email            string    `json:"email"`
+	CourseCategories []string  `json:"course_categories"`
+	Submitted        time.Time `json:"submitted"`
+	IsVerifed        bool      `json:"is_verified"`
+}
+type Verification struct {
+	PhoneNumberVerified bool `json:"phone_verified"`
+	EmailVerified       bool `json:"email_verified"`
 }
 
 type CompleteInstructorProfileUpdate struct {

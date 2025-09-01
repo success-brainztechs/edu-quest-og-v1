@@ -513,7 +513,8 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 	if booking.ApprovedBy != uuid.Nil {
 		ub = ub.Set("approved_by", booking.ApprovedBy)
 	}
-	query, args, err := ub.ToSql()
+
+	query, args, err := ub.PlaceholderFormat(sq.Dollar).ToSql()
 	if err != nil {
 		return err
 
@@ -526,11 +527,32 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 
 	return nil
 }
+func (r *SessionRepostory) AddMeetLink(ctx context.Context, booking *domain.Bookings) error {
+
+	query, args, err := sq.
+		Update("session_bookings").
+		Set("meet_link", sq.Expr("COALESCE(?, meet_link)", booking.MeetLink)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": booking.ID}).PlaceholderFormat(sq.Dollar).ToSql()
+	if err != nil {
+		return err
+
+	}
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+
+	}
+
+	return nil
+}
+
 func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
 	queryBuilder := sq.
 		Select(
 			"S.ID AS booking_id",
 			"S.SESSION_PRICE",
+			"S.MEET_LINK",
 			"S.BOOKED_DATE",
 			"P.FIRSTNAME AS student_first_name",
 			"P.LASTNAME AS student_last_name",
@@ -566,6 +588,7 @@ func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UU
 		err := rows.Scan(
 			&booking.BookingID,
 			&booking.SessionPrice,
+			&booking.MeetLink,
 			&booking.BookedDate,
 			&booking.StudentFirst,
 			&booking.StudentLast,

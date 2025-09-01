@@ -629,7 +629,7 @@ func (s *UserService) UseOTP(ctx context.Context, token string) error {
 	return s.repo.UseOTP(ctx, token)
 }
 
-func (s *UserService) VerifyProfileByToken(ctx context.Context, token string) error {
+func (s *UserService) VerifyEmailByToken(ctx context.Context, token string) error {
 
 	ok, err := s.repo.IsOTPTokenValid(ctx, token)
 	if err != nil {
@@ -639,7 +639,7 @@ func (s *UserService) VerifyProfileByToken(ctx context.Context, token string) er
 		return domain.ErrExpiredToken
 
 	}
-	err = s.repo.VerifyProfileByToken(ctx, token)
+	err = s.repo.VerifyEmailByToken(ctx, token)
 	if err != nil {
 		return err
 	}
@@ -730,4 +730,31 @@ func (s *UserService) GetInstructorAvailability(ctx context.Context, tutorID uui
 }
 func (s *UserService) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
 	return s.repo.DeleteInstructorAvailability(ctx, ID)
+}
+func (s *UserService) GetAllUsers(ctx context.Context) ([]*domain.UserList, error) {
+	return s.repo.GetAllUsers(ctx)
+}
+func (s *UserService) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {
+	return s.repo.GetUsersDetailsFromID(ctx, id)
+}
+func (s *UserService) GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error) {
+	return s.repo.GetUserStatsForAdmin(ctx)
+}
+func (s *UserService) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
+	return s.repo.GetInstructorListForAdmin(ctx)
+}
+func (s *UserService) GetInstructorDetailsByAdminFromProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
+	return s.repo.GetInstructorDetailsByInstructorProfileId(ctx, profileID)
+}
+func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error {
+	verification, err := s.repo.GetVerificationFromProfileID(ctx, profileID)
+	if err != nil {
+		return err
+	}
+
+	if !verification.EmailVerified && !verification.PhoneNumberVerified {
+		return domain.ErrEmailPhoneNotVerified
+	}
+
+	return s.repo.UpdateInstructorStatus(ctx, profileID)
 }

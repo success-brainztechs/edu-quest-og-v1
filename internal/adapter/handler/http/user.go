@@ -35,7 +35,7 @@ type RegisterRequest struct {
 	PhoneNumber string `json:"phone_number"`
 	Email       string `json:"email" binding:"required,email"`
 	Password    string `json:"password" binding:"required,min=8"`
-	RoleType    string `json:"roletype" binding:"required,oneof=ROLE_STUDENT ROLE_ADMIN ROLE_INSTRUCTOR"`
+	RoleType    string `json:"roletype" binding:"required"`
 }
 
 func (h *UserHandler) RegisterUser(ctx *gin.Context) {
@@ -101,7 +101,7 @@ func (h *UserHandler) VerifyProfile(ctx *gin.Context) {
 		validationError(ctx, domain.ErrEmptyToken)
 		return
 	}
-	err := h.svc.VerifyProfileByToken(ctx, token)
+	err := h.svc.VerifyEmailByToken(ctx, token)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -517,6 +517,7 @@ func (h *UserHandler) UpdateInstructorAvailability(ctx *gin.Context) {
 			InstructorAvailability: avail,
 			TutorID:                userPayload.UserId,
 		}
+
 		availability, err := h.svc.UpdateInstructorAvailability(ctx, &AvailWithProfileID)
 		if err != nil {
 			handleError(ctx, err)
@@ -989,4 +990,88 @@ func (h *UserHandler) DeleteUser(ctx *gin.Context) {
 	}
 	handleSuccess(ctx, nil)
 
+}
+func (h *UserHandler) GetAllUsers(ctx *gin.Context) {
+
+	users, err := h.svc.GetAllUsers(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, users)
+}
+func (h *UserHandler) GetAllUsersFromID(ctx *gin.Context) {
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	users, err := h.svc.GetUsersDetailsFromID(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, users)
+}
+func (h *UserHandler) GetUserStatsForAdmin(ctx *gin.Context) {
+
+	stats, err := h.svc.GetUserStatsForAdmin(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, stats)
+}
+func (h *UserHandler) GetInstructorListForAdmin(ctx *gin.Context) {
+
+	list, err := h.svc.GetInstructorListForAdmin(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, list)
+}
+func (h *UserHandler) GetInstructorDetailsForAdmin(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	complete_profile, err := h.svc.GetInstructorDetailsByAdminFromProfileId(ctx, parsedID)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, complete_profile)
+}
+
+func (h *UserHandler) VerifyInstructor(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	err = h.svc.UpdateInstructorStatus(ctx, parsedID)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
 }

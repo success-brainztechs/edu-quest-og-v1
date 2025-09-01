@@ -810,7 +810,7 @@ func (r *UserRepository) UpdateInstructorAvailability(ctx context.Context, avail
 		Set("updated_at", time.Now()).
 		Where(sq.Eq{"instructor_profile_id": availability.TutorID}).
 		Where(sq.Eq{"day": availability.Day}).
-		Suffix("RETURNING  timezone, availability_data, instructor_profile_id").
+		Suffix("RETURNING  day,timezone, availability_data, instructor_profile_id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -821,6 +821,7 @@ func (r *UserRepository) UpdateInstructorAvailability(ctx context.Context, avail
 	var inserted domain.InstructorAvaiabilityWithProfileID
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&inserted.Day,
 		&inserted.Timezone,
 		&availabilityRaw,
 		&inserted.TutorID,
@@ -937,152 +938,150 @@ func (r *UserRepository) UpdateInsertInstructorAvailability(ctx context.Context,
 	return &inserted, nil
 }
 
-// TODO --> NEEDS TO BE DONE AGAIN FOR NEW HANDLING AVAILABILITY_DATA -->BITHTHAL
 func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	query := `
 		SELECT
-		IP.PROFILE_ID,
-		P.PROFILE_PIC,
-		P.FIRSTNAME,
-		P.MIDDLENAME,
-		P.LASTNAME,
-		P.EMAIL,
-		P.PHONENUMBER,
-		P.DATE_OF_BIRTH,
-		P.ADDRESS,
-		P.COUNTRY,
-		P.BIO,
-		IP.INTRODUCTION_VIDEO_URL,
-		IP.YEARS_OF_EXPERIENCE,
-		IP.EMPLOYMENT_STATUS,
-		IP.PREFERRED_AUDIENCE_LEVEL,
-		IP.TEACHING_METHOD,
-		P.LINKEDIN,
-		PR.HOURLY_BASE_RATE,
-		PR.TRIAL_CLASS_RATE,
-		PR.MULTI_SESSION_DISCOUNT,
-		CASE
-			WHEN COUNT(L.NAME) = 0 THEN '[]'
-			ELSE JSON_AGG(
-				DISTINCT JSONB_BUILD_OBJECT(
-					'id',
-					L.ID,
-					'name',
-					L.NAME
-				)
+	IP.PROFILE_ID,
+	P.PROFILE_PIC,
+	P.FIRSTNAME,
+	P.MIDDLENAME,
+	P.LASTNAME,
+	P.EMAIL,
+	P.PHONENUMBER,
+	P.DATE_OF_BIRTH,
+	P.ADDRESS,
+	P.COUNTRY,
+	P.BIO,
+	IP.INTRODUCTION_VIDEO_URL,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.EMPLOYMENT_STATUS,
+	IP.PREFERRED_AUDIENCE_LEVEL,
+	IP.TEACHING_METHOD,
+	P.LINKEDIN,
+	PR.HOURLY_BASE_RATE,
+	PR.TRIAL_CLASS_RATE,
+	PR.MULTI_SESSION_DISCOUNT,
+	CASE
+		WHEN COUNT(L.NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT('id', L.ID, 'name', L.NAME)
+		)
+	END AS LANGUAGES,
+	CASE
+		WHEN COUNT(CAT.NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT('id', CAT.ID, 'name', CAT.NAME)
+		)
+	END AS CATEGORIES,
+	CASE
+		WHEN COUNT(A.INSTRUCTOR_PROFILE_ID) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'day',
+				A.DAY,
+				'available_time',
+				COALESCE(A.AVAILABILITY_DATA, '[]'::JSONB)
 			)
-		END AS LANGUAGES,
-		CASE
-			WHEN COUNT(CAT.NAME) = 0 THEN '[]'
-			ELSE JSON_AGG(
-				DISTINCT JSONB_BUILD_OBJECT(
-					'id',
-					CAT.ID,
-					'name',
-					CAT.NAME
-				)
+		)
+	END AS AVAILABILITY,
+	CASE
+		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'id',
+				C.ID,
+				'subject',
+				C.SUBJECT_NAME,
+				'certificate_name',
+				C.CERTIFICATE_NAME,
+				'description',
+				C.DESCRIPTION,
+				'issued_by',
+				C.ISSUED_BY,
+				'from_year',
+				C.FROM_YEAR,
+				'to_year',
+				C.TO_YEAR,
+				'certificate_file_url',
+				C.PDF_URL
 			)
-		END AS CATEGORIES,
-		A.TIMEZONE,
-		A.AVAILABILITY_DATA,
-		CASE
-			WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
-			ELSE JSON_AGG(
-				DISTINCT JSONB_BUILD_OBJECT(
-					'id',
-					C.ID,
-					'subject',
-					C.SUBJECT_NAME,
-					'certificate_name',
-					C.CERTIFICATE_NAME,
-					'description',
-					C.DESCRIPTION,
-					'issued_by',
-					C.ISSUED_BY,
-					'from_year',
-					C.FROM_YEAR,
-					'to_year',
-					C.TO_YEAR,
-					'certificate_file_url',
-					C.PDF_URL
-				)
+		)
+	END AS CERTIFICATIONS,
+	CASE
+		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'id',
+				EDU.ID,
+				'university',
+				EDU.UNIVERSITY,
+				'degree',
+				EDU.DEGREE,
+				'specialization',
+				EDU.SPECIALIZATION,
+				'from_year',
+				EDU.FROM_YEAR,
+				'to_year',
+				EDU.TO_YEAR,
+				'degree_certificate_url',
+				EDU.PDF_URL
 			)
-		END AS CERTIFICATIONS,
-		CASE
-			WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
-			ELSE JSON_AGG(
-				DISTINCT JSONB_BUILD_OBJECT(
-					'id',
-					EDU.ID,
-					'university',
-					EDU.UNIVERSITY,
-					'degree',
-					EDU.DEGREE,
-					'specialization',
-					EDU.SPECIALIZATION,
-					'from_year',
-					EDU.FROM_YEAR,
-					'to_year',
-					EDU.TO_YEAR,
-					'degree_certificate_url',
-					EDU.PDF_URL
-				)
-			)
-		END AS EDUCATION
-	FROM
-		INSTRUCTOR_PROFILE IP
-		LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
-		LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
-		LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
-		LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
-		LEFT JOIN USERS U ON U.ID = P.USER_ID
-	WHERE
-		U.ID = $1
-		AND P.DELETED_AT IS NULL
-		AND IL.DELETED_AT IS NULL
-		AND ICC.DELETED_AT IS NULL
-		AND C.DELETED_AT IS NULL
-		AND EDU.DELETED_AT IS NULL
-	GROUP BY
-		IP.PROFILE_ID,
-		IP.INTRODUCTION_VIDEO_URL,
-		IP.YEARS_OF_EXPERIENCE,
-		IP.EMPLOYMENT_STATUS,
-		IP.PREFERRED_AUDIENCE_LEVEL,
-		IP.TEACHING_METHOD,
-		P.PROFILE_PIC,
-		P.FIRSTNAME,
-		P.MIDDLENAME,
-		P.LASTNAME,
-		P.DATE_OF_BIRTH,
-		P.EMAIL,
-		P.PHONENUMBER,
-		P.BIO,
-		P.ADDRESS,
-		P.COUNTRY,
-		P.LINKEDIN,
-		PR.HOURLY_BASE_RATE,
-		PR.TRIAL_CLASS_RATE,
-		PR.MULTI_SESSION_DISCOUNT,
-		A.AVAILABILITY_DATA,
-		A.TIMEZONE`
+		)
+	END AS EDUCATION
+FROM
+	INSTRUCTOR_PROFILE IP
+	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+	LEFT JOIN USERS U ON U.ID = P.USER_ID
+WHERE
+	U.ID = $1
+	AND P.DELETED_AT IS NULL
+	AND IL.DELETED_AT IS NULL
+	AND ICC.DELETED_AT IS NULL
+	AND C.DELETED_AT IS NULL
+	AND EDU.DELETED_AT IS NULL
+GROUP BY
+	IP.PROFILE_ID,
+	IP.INTRODUCTION_VIDEO_URL,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.EMPLOYMENT_STATUS,
+	IP.PREFERRED_AUDIENCE_LEVEL,
+	IP.TEACHING_METHOD,
+	P.PROFILE_PIC,
+	P.FIRSTNAME,
+	P.MIDDLENAME,
+	P.LASTNAME,
+	P.DATE_OF_BIRTH,
+	P.EMAIL,
+	P.PHONENUMBER,
+	P.BIO,
+	P.ADDRESS,
+	P.COUNTRY,
+	P.LINKEDIN,
+	PR.HOURLY_BASE_RATE,
+	PR.TRIAL_CLASS_RATE,
+	PR.MULTI_SESSION_DISCOUNT
 
+`
+	fmt.Println(query)
+	fmt.Println(userId)
 	row := r.DB.QueryRow(ctx, query, userId)
-
+	var availabilityRaw []byte
 	var profile domain.InstructorProfileAggregate
 	var middlename sql.NullString
 	var dateOfBirth sql.NullString
 	var preferredAudienceLevelRaw sql.NullString
 	var teachingMethodsRaw sql.NullString
-	var timezone sql.NullString
 	var linkedinUrl sql.NullString
 	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
-	var availabilityRaw sql.NullString
+	//var availabilityRaw sql.NullString
 	var introVideoURL, profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
@@ -1110,7 +1109,6 @@ func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Contex
 		&multiSessionDiscount,
 		&languagesJSON,
 		&categoriesJSON,
-		&timezone,
 		&availabilityRaw,
 		&certificateJSON,
 		&educationJSON,
@@ -1234,24 +1232,346 @@ func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Contex
 		}
 	}
 
-	// null case handling for timezone
-	if timezone.Valid {
-		profile.Availability.Timezone = timezone.String
+	//handling availability
+	if err := json.Unmarshal(availabilityRaw, &profile.Availability); err != nil {
+		return nil, err
+	}
+
+	return &profile, nil
+}
+func (r *UserRepository) GetInstructorDetailsByInstructorProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
+	query := ` SELECT
+	IP.PROFILE_ID,
+	P.PROFILE_PIC,
+	P.EMAIL_VERIFIED,
+	P.PHONE_NUMBER_VERIFIED,
+	P.FIRSTNAME,
+	P.MIDDLENAME,
+	P.LASTNAME,
+	P.EMAIL,
+	P.PHONENUMBER,
+	P.DATE_OF_BIRTH,
+	P.ADDRESS,
+	P.COUNTRY,
+	P.BIO,
+	IP.CREATED_AT,
+	IP.INTRODUCTION_VIDEO_URL,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.EMPLOYMENT_STATUS,
+	IP.PREFERRED_AUDIENCE_LEVEL,
+	IP.TEACHING_METHOD,
+	P.LINKEDIN,
+	PR.HOURLY_BASE_RATE,
+	PR.TRIAL_CLASS_RATE,
+	PR.MULTI_SESSION_DISCOUNT,
+	CASE
+		WHEN COUNT(L.NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT('id', L.ID, 'name', L.NAME)
+		)
+	END AS LANGUAGES,
+	CASE
+		WHEN COUNT(CAT.NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT('id', CAT.ID, 'name', CAT.NAME)
+		)
+	END AS CATEGORIES,
+	CASE
+		WHEN COUNT(A.INSTRUCTOR_PROFILE_ID) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'day',
+				A.DAY,
+				'available_time',
+				COALESCE(A.AVAILABILITY_DATA, '[]'::JSONB)
+			)
+		)
+	END AS AVAILABILITY,
+	CASE
+		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'id',
+				C.ID,
+				'subject',
+				C.SUBJECT_NAME,
+				'certificate_name',
+				C.CERTIFICATE_NAME,
+				'description',
+				C.DESCRIPTION,
+				'issued_by',
+				C.ISSUED_BY,
+				'from_year',
+				C.FROM_YEAR,
+				'to_year',
+				C.TO_YEAR,
+				'certificate_file_url',
+				C.PDF_URL
+			)
+		)
+	END AS CERTIFICATIONS,
+	CASE
+		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+		ELSE JSON_AGG(
+			DISTINCT JSONB_BUILD_OBJECT(
+				'id',
+				EDU.ID,
+				'university',
+				EDU.UNIVERSITY,
+				'degree',
+				EDU.DEGREE,
+				'specialization',
+				EDU.SPECIALIZATION,
+				'from_year',
+				EDU.FROM_YEAR,
+				'to_year',
+				EDU.TO_YEAR,
+				'degree_certificate_url',
+				EDU.PDF_URL
+			)
+		)
+	END AS EDUCATION
+FROM
+	INSTRUCTOR_PROFILE IP
+	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+	LEFT JOIN USERS U ON U.ID = P.USER_ID
+WHERE
+	IP.ID = $1
+	AND P.DELETED_AT IS NULL
+	AND IL.DELETED_AT IS NULL
+	AND ICC.DELETED_AT IS NULL
+	AND C.DELETED_AT IS NULL
+	AND EDU.DELETED_AT IS NULL
+GROUP BY
+	IP.PROFILE_ID,
+	IP.INTRODUCTION_VIDEO_URL,
+	IP.YEARS_OF_EXPERIENCE,
+	IP.EMPLOYMENT_STATUS,
+	IP.PREFERRED_AUDIENCE_LEVEL,
+	IP.TEACHING_METHOD,
+	P.PROFILE_PIC,
+	P.FIRSTNAME,
+	P.MIDDLENAME,
+	P.LASTNAME,
+	P.DATE_OF_BIRTH,
+	P.EMAIL,
+	P.PHONENUMBER,
+	P.BIO,
+	P.ADDRESS,
+	P.COUNTRY,
+	P.LINKEDIN,
+	PR.HOURLY_BASE_RATE,
+	P.EMAIL_VERIFIED,
+	P.PHONE_NUMBER_VERIFIED,
+	PR.TRIAL_CLASS_RATE,
+	PR.MULTI_SESSION_DISCOUNT,
+	IP.CREATED_AT
+`
+	var emailVerfied, phoneVerified sql.NullBool
+	var availabilityRaw []byte
+	var profile domain.InstructorProfileAggregate
+	var middlename sql.NullString
+	var dateOfBirth sql.NullString
+	var preferredAudienceLevelRaw sql.NullString
+	var teachingMethodsRaw sql.NullString
+	var linkedinUrl sql.NullString
+	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
+	//var availabilityRaw sql.NullString
+	var introVideoURL, profilePIC, bio, country, address sql.NullString
+	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
+	var yearsOfExperience, employmentStatus sql.NullString
+	row := r.DB.QueryRow(ctx, query, profileID)
+	err := row.Scan(
+		&profile.BasicInfo.Id,
+		&profilePIC,
+		&emailVerfied,
+		&phoneVerified,
+		&profile.BasicInfo.FirstName,
+		&middlename,
+		&profile.BasicInfo.LastName,
+		&profile.BasicInfo.Email,
+		&profile.BasicInfo.PhoneNumber,
+		&dateOfBirth,
+		&address,
+		&country,
+		&bio,
+		&profile.BasicInfo.Created_At,
+		&introVideoURL,
+		&yearsOfExperience,
+		&employmentStatus,
+		&preferredAudienceLevelRaw,
+		&teachingMethodsRaw,
+		&linkedinUrl,
+		&hourlyRate,
+		&trialClassRate,
+		&multiSessionDiscount,
+		&languagesJSON,
+		&categoriesJSON,
+		&availabilityRaw,
+		&certificateJSON,
+		&educationJSON,
+	)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("data not found for userID: %s", profileID)
+		}
+		return nil, fmt.Errorf("failed to scan complete instructor profile %w", err)
+	}
+
+	//null case handling for profile PIC
+	if profilePIC.Valid {
+		profile.BasicInfo.ProfilePic = profilePIC.String
+	}
+
+	if emailVerfied.Valid {
+		profile.BasicInfo.EmailVerified = emailVerfied.Bool
+	}
+	if phoneVerified.Valid {
+		profile.BasicInfo.PhoneVerified = phoneVerified.Bool
+	}
+
+	// null case handling for middle name
+	if middlename.Valid {
+		profile.BasicInfo.MiddleName = middlename.String
+	}
+
+	// null case handling for date of birth
+	if dateOfBirth.Valid {
+		profile.BasicInfo.DateOfBirth = dateOfBirth.String
+	}
+
+	// null case handling for address
+	if address.Valid {
+		profile.BasicInfo.Address = address.String
+	}
+
+	// null case handling for country
+	if country.Valid {
+		profile.BasicInfo.Country = country.String
+	}
+
+	// null case handling for country
+	if bio.Valid {
+		profile.AboutAndSkills.Bio = bio.String
+	}
+
+	// null case handling for introduction video URL
+	if introVideoURL.Valid {
+		profile.AboutAndSkills.IntroductionVideoUrl = introVideoURL.String
+	}
+
+	// null case handling for years of experience
+	if yearsOfExperience.Valid {
+		profile.AboutAndSkills.YearsOfExperience = yearsOfExperience.String
+	}
+
+	// null case handling for employment status
+	if employmentStatus.Valid {
+		profile.AboutAndSkills.EmploymentStatus = employmentStatus.String
+	}
+
+	// handling the jsonb type of preferred audience level
+	if preferredAudienceLevelRaw.Valid && preferredAudienceLevelRaw.String != "" {
+		if err := json.Unmarshal([]byte(preferredAudienceLevelRaw.String), &profile.AboutAndSkills.PreferredAudienceLevel); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal preferred audience level json: %w", err)
+		}
+	}
+
+	// handling the jsonb type of teaching methods
+	if teachingMethodsRaw.Valid && teachingMethodsRaw.String != "" {
+		if err := json.Unmarshal([]byte(teachingMethodsRaw.String), &profile.AboutAndSkills.TeachingMethod); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal teaching methods json: %w", err)
+		}
+	}
+
+	// handling null string case of linked in url
+	if linkedinUrl.Valid {
+		profile.AboutAndSkills.Linkedin = linkedinUrl.String
+	}
+
+	// handling null float case of hourly rate
+	if hourlyRate.Valid {
+		profile.Pricing.HourlyBaseRate = hourlyRate.Float64
+	}
+
+	// handilng the null float case of trial class rate
+	if trialClassRate.Valid {
+		profile.Pricing.TrialClassRate = trialClassRate.Float64
+	}
+
+	// multisession discount
+	if multiSessionDiscount.Valid {
+		profile.Pricing.MultiSessionDiscount = multiSessionDiscount.Float64
+	}
+
+	// Parse languages JSON
+	if string(languagesJSON) != "[]" && len(languagesJSON) > 0 {
+		err = json.Unmarshal(languagesJSON, &profile.AboutAndSkills.Languages)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse languages JSON: %w", err)
+		}
+	}
+
+	// Parse categories JSON
+	if string(categoriesJSON) != "[]" && len(categoriesJSON) > 0 {
+		err = json.Unmarshal(categoriesJSON, &profile.AboutAndSkills.Categories)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse categories JSON: %w", err)
+		}
+	}
+
+	// Parse certifications JSON
+	if string(certificateJSON) != "[]" && len(certificateJSON) > 0 {
+		err = json.Unmarshal(certificateJSON, &profile.Certifications)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse certifications JSON: %w", err)
+		}
+	}
+
+	// Parse education JSON
+	if string(educationJSON) != "[]" && len(educationJSON) > 0 {
+		err = json.Unmarshal(educationJSON, &profile.Educations)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse education JSON: %w", err)
+		}
 	}
 
 	//handling availability
-	if availabilityRaw.Valid && availabilityRaw.String != "" {
-		if err := json.Unmarshal([]byte(availabilityRaw.String), &profile.Availability.Availability); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal availability JSON: %w", err)
-		}
-	} else {
-
-		profile.Availability.Availability = []domain.AvailableTime{}
+	if err := json.Unmarshal(availabilityRaw, &profile.Availability); err != nil {
+		return nil, err
 	}
 
 	return &profile, nil
 }
 
+func (r *UserRepository) UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error {
+	query, args, err := sq.Update("instructor_profile ip").
+		Set("is_verified", "true").
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"ip.profile_id": profileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
 func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error) {
 	query, args, err := sq.
 		Select("id").
@@ -1266,6 +1586,35 @@ func (r *UserRepository) GetRoleIDByRoleType(ctx context.Context, roleType strin
 	var roleID uuid.UUID
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&roleID)
 	return roleID, err
+}
+
+func (r *UserRepository) GetVerificationFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.Verification, error) {
+	var emailVerified, phoneVerified sql.NullBool
+
+	query, args, err := sq.
+		Select("email_verified", "phone_number_verified").
+		From("profile").
+		Where(sq.Eq{"id": profileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&emailVerified, &phoneVerified)
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan verification for profile %s: %w", profileID, err)
+	}
+
+	verification := domain.Verification{}
+	if emailVerified.Valid {
+		verification.EmailVerified = emailVerified.Bool
+	}
+	if phoneVerified.Valid {
+		verification.PhoneNumberVerified = phoneVerified.Bool
+	}
+
+	return &verification, nil
 }
 
 func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error) {
@@ -1629,10 +1978,10 @@ func (r *UserRepository) UpdateBasicInstructorInfo(ctx context.Context, profileI
 	return nil
 }
 
-func (r *UserRepository) VerifyProfileByToken(ctx context.Context, token string) error {
+func (r *UserRepository) VerifyEmailByToken(ctx context.Context, token string) error {
 	query, args, err := sq.
 		Update("profile").
-		Set("is_verified", true).
+		Set("email_verified", true).
 		From("otp").
 		Where(sq.And{
 			sq.Expr("profile.id = otp.customer_profile_id"),
@@ -1710,6 +2059,9 @@ func (r *UserRepository) GetUnverifiedProfiles(ctx context.Context) ([]domain.Pr
 	return profiles, nil
 }
 func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error) {
+
+	var estudent, published, draft sql.NullInt64
+	var rating sql.NullFloat64
 	query := sq.
 		Select(
 			"COALESCE(SUM(C.ENROLLED_STUDENT), 0) AS total_enrolled",
@@ -1717,29 +2069,223 @@ func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uu
 			"COUNT(*) FILTER (WHERE C.STATUS = 'draft') AS draft_courses",
 			"COALESCE(IP.INSTRUCTOR_RATING, 0) AS instructor_rating",
 		).
-		From("COURSES C").
-		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		From("PROFILE P").
+		LeftJoin("COURSES C ON C.CREATED_BY = P.USER_ID").
 		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
 		Where(sq.Eq{"C.CREATED_BY": instructorID}).
 		GroupBy("IP.INSTRUCTOR_RATING").
 		PlaceholderFormat(sq.Dollar)
 
+	var stats domain.InstructorStats
 	sqlStr, args, err := query.ToSql()
+
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+
+			fmt.Println("No rows found, inserting a default...")
+			stats.TotalEnrolled = 0
+			stats.PublishedCourses = 0
+			stats.DraftCourses = 0
+			rating.Float64 = 0
+
+			return &stats, nil
+		}
+		return nil, err
+
+	}
+
+	err = r.DB.QueryRow(ctx, sqlStr, args...).Scan(
+		&estudent,
+		&published,
+		&draft,
+		&rating,
+	)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+
+			return &domain.InstructorStats{
+				TotalEnrolled:    0,
+				PublishedCourses: 0,
+				DraftCourses:     0,
+				InstructorRating: 0,
+			}, nil
+		}
 		return nil, err
 	}
-	fmt.Println(sqlStr, args)
 
-	var stats domain.InstructorStats
-	err = r.DB.QueryRow(ctx, sqlStr, args...).Scan(
-		&stats.TotalEnrolled,
-		&stats.PublishedCourses,
-		&stats.DraftCourses,
-		&stats.InstructorRating,
-	)
-	if err != nil {
-		return nil, err
+	if estudent.Valid {
+		stats.TotalEnrolled = int(estudent.Int64)
+	}
+	if published.Valid {
+		stats.PublishedCourses = int(published.Int64)
+	}
+	if draft.Valid {
+		stats.DraftCourses = int(draft.Int64)
+	}
+	if rating.Valid {
+		stats.InstructorRating = rating.Float64
 	}
 
 	return &stats, nil
+}
+func (r *UserRepository) GetAllUsers(ctx context.Context) ([]*domain.UserList, error) {
+
+	sqlStr, args, err := sq.
+		Select(
+			"P.ID",
+			"FIRSTNAME",
+			"LASTNAME",
+			"EMAIL",
+			"R.ROLE_TYPE",
+			"P.STATUS",
+			"P.CREATED_AT").
+		From("PROFILE P").
+		LeftJoin("USERS U ON U.ID = P.USER_ID").
+		LeftJoin("ROLE R ON R.ID = U.ROLE_ID").
+		Where("P.DELETED_AT IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(sqlStr)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.DB.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var profiles []*domain.UserList
+	for rows.Next() {
+		var p domain.UserList
+		err := rows.Scan(&p.ID,
+			&p.FirstName,
+			&p.LastName,
+			&p.Email,
+			&p.Role,
+			&p.Status,
+			&p.Joined)
+		if err != nil {
+			return nil, err
+		}
+
+		profiles = append(profiles, &p)
+	}
+	return profiles, err
+
+}
+func (r *UserRepository) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {
+
+	sqlStr, args, err := sq.
+		Select(
+			"P.ID",
+			"FIRSTNAME",
+			"LASTNAME",
+			"EMAIL",
+			"R.ROLE_TYPE",
+			"P.STATUS",
+			"P.CREATED_AT").
+		From("PROFILE P").
+		LeftJoin("USERS U ON U.ID = P.USER_ID").
+		LeftJoin("ROLE R ON R.ID = U.ROLE_ID").
+		Where("P.DELETED_AT IS NULL").
+		Where(sq.Eq{"p.id": id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var p domain.UserList
+	err = r.DB.QueryRow(ctx, sqlStr, args...).Scan(&p.ID,
+		&p.FirstName,
+		&p.LastName,
+		&p.Email,
+		&p.Role,
+		&p.Status,
+		&p.Joined)
+	if err != nil {
+		return nil, err
+	}
+
+	return &p, err
+
+}
+func (r *UserRepository) GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error) {
+	query, args, err := sq.Select(
+		"COUNT(*) AS TOTAL_USERS",
+		"COUNT(*) FILTER (WHERE R.ROLE_TYPE IN ('ROLE_SUPPORT', 'ROLE_CUSTOMERCARE', 'ROLE_ADMIN')) AS ADMIN_STAFF",
+		"COUNT(*) FILTER (WHERE R.ROLE_TYPE IN ('ROLE_STUDENT', 'ROLE_INSTRUCTOR')) AS PLATFORM_USERS",
+		"COUNT(*) FILTER (WHERE P.STATUS = 'active') AS ACTIVE_PROFILES",
+	).
+		From("	USERS U").
+		LeftJoin("ROLE R ON R.ID = U.ROLE_ID").
+		LeftJoin("PROFILE P ON P.USER_ID = U.ID").
+		Where("U.DELETED_AT IS NULL;").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var stats domain.AdminStats
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&stats.TotalUsers,
+		&stats.AdminStaff,
+		&stats.PlatformUsers,
+		&stats.ActiveUsers)
+	if err != nil {
+		return nil, err
+	}
+	return &stats, nil
+}
+func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
+
+	sqlStr, args, err := sq.
+		Select(
+			"IP.ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+			"ARRAY_AGG(DISTINCT CC.NAME)",
+			"IP.CREATED_AT",
+			"IP.IS_VERIFIED").
+		From("INSTRUCTOR_PROFILE IP").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID AND P.DELETED_AT IS NULL").
+		LeftJoin("INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID").
+		LeftJoin("COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID").
+		GroupBy("IP.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,IP.CREATED_AT,IP.IS_VERIFIED").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(sqlStr)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.DB.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var profiles []*domain.AdminInstructorList
+	for rows.Next() {
+
+		var p domain.AdminInstructorList
+		err = rows.Scan(&p.ID,
+			&p.FirstName,
+			&p.LastName,
+			&p.Email,
+			&p.CourseCategories,
+			&p.Submitted,
+			&p.IsVerifed)
+		profiles = append(profiles, &p)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return profiles, err
+
 }

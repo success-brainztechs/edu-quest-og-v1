@@ -458,8 +458,8 @@ func instructorProfileDetailsResponse(p *domain.InstructorProfile) InstructorPro
 type InstructorAvailabilityDetails struct {
 	ID           uuid.UUID       `json:"id"`
 	Timezone     string          `json:"timezone"`
-	Day          string          `json:"day"`
-	Availability []AvailableTime `json:"availability"`
+	Day          string          `json:"type"`
+	Availability []AvailableTime `json:"available_time"`
 }
 
 type CategoryResponse struct {
@@ -576,6 +576,7 @@ var errorStatusMap = map[error]int{
 	domain.ErrWrongCurrentPassword:       http.StatusBadRequest,
 	domain.ErrSamePassword:               http.StatusBadRequest,
 	domain.ErrCannotMarkComplete:         http.StatusBadRequest,
+	domain.ErrEmailPhoneNotVerified:      http.StatusBadRequest,
 }
 
 func handleError(ctx *gin.Context, err error) {
