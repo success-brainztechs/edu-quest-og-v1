@@ -547,6 +547,7 @@ func (r *SessionRepostory) AddMeetLink(ctx context.Context, booking *domain.Book
 }
 
 func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
+	var meetLink sql.NullString
 	queryBuilder := sq.
 		Select(
 			"S.ID AS booking_id",
@@ -587,7 +588,7 @@ func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UU
 		err := rows.Scan(
 			&booking.BookingID,
 			&booking.SessionPrice,
-			&booking.MeetLink,
+			&meetLink,
 			&booking.BookedDate,
 			&booking.StudentFirst,
 			&booking.StudentLast,
@@ -598,6 +599,9 @@ func (r *SessionRepostory) GetTutorBookings(ctx context.Context, tutorID uuid.UU
 		)
 		if err != nil {
 			return nil, err
+		}
+		if meetLink.Valid {
+			booking.MeetLink = meetLink.String
 		}
 		bookings = append(bookings, &booking)
 	}
