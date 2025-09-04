@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -9,13 +10,54 @@ import (
 )
 
 type QuizService struct {
-	Repo port.QuizRepository
+	Repo       port.QuizRepository
+	LessonRepo port.LessonRepository
 }
 
-func NewQuizService(repo port.QuizRepository) *QuizService {
+func NewQuizService(repo port.QuizRepository, lessonRepo port.LessonRepository) *QuizService {
 	return &QuizService{
-		Repo: repo,
+		Repo:       repo,
+		LessonRepo: lessonRepo,
 	}
+}
+
+func (qs *QuizService) CreateQuiz(ctx context.Context, quiz *domain.QuizAggregate, chapterId uuid.UUID) (*domain.QuizAggregate, error) {
+	_, err := qs.LessonRepo.GetChapterIDByURI(ctx, chapterId)
+
+	if err != nil {
+		return nil, errors.New("chapterID error")
+	}
+
+	exists, err := qs.LessonRepo.IsLessonTitleExist(ctx, quiz.Quiz.Title, chapterId)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, domain.ErrSameLesson
+	}
+
+	quiz, err = qs.Repo.CreateQuiz(ctx, quiz, chapterId)
+	if err != nil {
+		return nil, err
+	}
+
+	count, err := qs.LessonRepo.GetLessonCountByChapterId(ctx, chapterId)
+
+	if err != nil {
+		return nil, err
+
+	}
+
+	if count > 0 {
+		err := qs.LessonRepo.UpdateChapterStatusToPublish(ctx, chapterId)
+
+		if err != nil {
+			return nil, err
+		}
+
+	}
+
+	return quiz, nil
 }
 
 func (qs *QuizService) CreateQuestion(ctx context.Context, ques *domain.QuestionAggregate) (*domain.QuestionAggregate, error) {

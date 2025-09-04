@@ -124,11 +124,13 @@ func (h *CourseHandler) GetCourse(ctx *gin.Context) {
 }
 
 type UpdateCourseRequest struct {
-	Title       string `json:"title"`
-	Category    string `json:"category"`
-	Level       string `json:"level"`
-	Description string `json:"description"`
-	ImageUrl    string `json:"image_url"`
+	Title           string   `json:"title"`
+	Category        string   `json:"category"`
+	Level           string   `json:"level"`
+	Description     string   `json:"description"`
+	ImageUrl        string   `json:"image_url"`
+	AboutTheCourse  []string `json:"about_the_course"`
+	AddPrerequisite []string `json:"course_prerequisites"`
 }
 
 func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
@@ -161,12 +163,14 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 	}
 
 	Course := domain.Courses{
-		ID:          parsedID,
-		CourseTitle: req.Title,
-		//	CourseDescription: req.Description,
-		CourseLevel: strings.ToLower(req.Level),
-		CoverImage:  req.ImageUrl,
-		CreatedBy:   userPayload.UserId,
+		ID:                parsedID,
+		CourseTitle:       req.Title,
+		CourseDescription: req.Description,
+		AboutTheCourse:    req.AboutTheCourse,
+		Prerequisites:     req.AddPrerequisite,
+		CourseLevel:       strings.ToLower(req.Level),
+		CoverImage:        req.ImageUrl,
+		CreatedBy:         userPayload.UserId,
 	}
 
 	courseUpdated, err := h.svc.UpdateCourse(ctx, &Course, req.Category)

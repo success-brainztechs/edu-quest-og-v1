@@ -115,8 +115,8 @@ func main() {
 	chapterHandler := http.NewChapterHandler(chapterService)
 
 	QuizRepo := repository.NewQuizRepository(db)
-	QuizService := service.NewQuizService(QuizRepo)
-	QuizHandler := http.NewQuizHandler(QuizService)
+	QuizService := service.NewQuizService(QuizRepo, LessonRepo)
+	QuizHandler := http.NewQuizHandler(QuizService, courseService)
 	seesionRepo := repository.NewSessionRepository(db)
 	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService)
 	sessionHandler := http.NewSessionHandler(sessionService)

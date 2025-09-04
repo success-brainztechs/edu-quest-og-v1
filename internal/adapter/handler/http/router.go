@@ -157,6 +157,7 @@ func NewRouter(
 		course.PUT("/:id/chapters/reorder", chapterHandler.ReorderChapter)
 		course.DELETE("/:id/chapters/:chapter_id", chapterHandler.DeleteChapter)
 		course.POST("/:id/chapters/:chapter_id/lessons", lessonHandler.CreateLesson)
+		course.POST("/:id/chapters/:chapter_id/quiz", quizHandler.CreateQuiz)
 		course.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.UpdateLesson)
 		course.PUT("/:id/chapters/:chapter_id/lessons/:lesson_id/preview", lessonHandler.UpdateLessonPreview)
 		course.PUT("/:id/chapters/:chapter_id/lessons/reorder", lessonHandler.ReorderLesson)

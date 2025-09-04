@@ -72,7 +72,6 @@ func (qr *QuizRepository) CreateQuestion(ctx context.Context, question *domain.Q
 		currentAnswer := &question.Answers[i]
 
 		currentAnswer.QuestionId = question.Id
-		fmt.Println("ANSWER TO INSERT")
 
 		columns := []string{
 			"answer", "is_correct", "question_id",
@@ -574,4 +573,102 @@ func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, 
 	fmt.Println("EVAL-RESULTS", evaluation)
 
 	return &evaluation, nil
+}
+
+func (qr *QuizRepository) CreateQuiz(ctx context.Context, quiz *domain.QuizAggregate, chapterId uuid.UUID) (*domain.QuizAggregate, error) {
+	if quiz == nil {
+		return nil, fmt.Errorf("quiz aggregate is null")
+	}
+
+	tx, err := qr.DB.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback(ctx)
+		} else {
+			tx.Commit(ctx)
+		}
+	}()
+
+	columns := []string{
+		"chapter_id", "lesson_type", "lesson_duration", "lesson_order",
+	}
+	values := []any{
+		chapterId,
+		"quiz",
+		quiz.Quiz.TimeLimit,
+		quiz.Order,
+	}
+
+	query, args, err := sq.
+		Insert("lessons").
+		Columns(columns...).
+		Values(values...).
+		Suffix("Returning id, lesson_duration, lesson_order").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	err = qr.DB.QueryRow(ctx, query, args...).Scan(
+		&quiz.Quiz.LessonID,
+		&quiz.Quiz.TimeLimit,
+		&quiz.Order,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	quizQuery, quizArgs, err := sq.
+		Insert("quiz").
+		Columns("description", "time_limit", "passing_score", "title", "lesson_id").
+		Values(
+			quiz.Quiz.Description,
+			quiz.Quiz.TimeLimit,
+			quiz.Quiz.PassingScore,
+			quiz.Quiz.Title,
+			quiz.Quiz.LessonID,
+		).Suffix("Returning id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	err = qr.DB.QueryRow(ctx, quizQuery, quizArgs...).Scan(
+		&quiz.Quiz.Id,
+	)
+
+	if err != nil {
+		fmt.Println("Error Save Lesson:", err)
+		return nil, err
+	}
+
+	uquery, uArgs, err := sq.Update("Lessons").
+		Set("quiz_id", quiz.Quiz.Id).
+		Where(sq.Eq{"id": quiz.Quiz.LessonID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := tx.Exec(ctx, uquery, uArgs...); err != nil {
+		return nil, err
+	}
+
+	for i := range quiz.Questions {
+		quiz.Questions[i].QuizId = quiz.Quiz.Id
+		createdQuestion, err := qr.CreateQuestion(ctx, &quiz.Questions[i])
+		if err != nil {
+			return nil, err
+		}
+		quiz.Questions[i] = *createdQuestion
+	}
+
+	return quiz, nil
 }

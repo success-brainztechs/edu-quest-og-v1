@@ -289,7 +289,6 @@ func createQuestionResponseFromDomain(q *domain.QuestionAggregate) CreateQuestio
 	return CreateQuestionResponse{
 		QuestionID: q.Id,
 		Answers:    anses,
-		Message:    "Question Created Successfully",
 	}
 }
 

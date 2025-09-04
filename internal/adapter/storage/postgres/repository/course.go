@@ -228,23 +228,38 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 }
 
 func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Courses) (*domain.Courses, error) {
-
+	// Handle nullable values using helper functions
 	title := nullString(course.CourseTitle)
-	//description := nullString(course.CourseDescription)
-	category_id := nullUUID(course.Category)
+	description := nullString(course.CourseDescription)
+	categoryID := nullUUID(course.Category)
 	level := nullString(course.CourseLevel)
-	cover_image := nullString(course.CoverImage)
+	coverImage := nullString(course.CoverImage)
 	price := nullFloat64(course.Price)
 
 	query, args, err := sq.Update("courses").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
-		//Set("description", sq.Expr("COALESCE(?, description)", description)).
-		Set("category_id", sq.Expr("COALESCE(?, category_id)", category_id)).
+		Set("description", sq.Expr("COALESCE(?, description)", description)).
+		Set("category_id", sq.Expr("COALESCE(?, category_id)", categoryID)).
 		Set("level", sq.Expr("COALESCE(?, level)", level)).
-		Set("cover_image", sq.Expr("COALESCE(?, cover_image)", cover_image)).
+		Set("cover_image", sq.Expr("COALESCE(?, cover_image)", coverImage)).
+		Set("price", sq.Expr("COALESCE(?, price)", price)).
 		Set("updated_at", sq.Expr("NOW()")).
+		Set("about_the_course", sq.Expr("COALESCE(?, about_the_course)", pq.Array(course.AboutTheCourse))).
+		Set("prerequisites", sq.Expr("COALESCE(?, prerequisites)", pq.Array(course.Prerequisites))).
 		Where(sq.Eq{"id": course.ID}).
-		Suffix("RETURNING id, title, description, category_id, level, cover_image,price").
+		Suffix(`
+			RETURNING 
+				id, 
+				title, 
+				description, 
+				category_id, 
+				level, 
+				cover_image,
+				price,
+				about_the_course,
+				prerequisites,
+				updated_at
+		`).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -252,19 +267,37 @@ func (cr *CourseRepository) UpdateCourse(ctx context.Context, course *domain.Cou
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
 	}
 
+	// Variables to hold nullable results
+	var (
+		descriptionResult sql.NullString
+		priceResult       sql.NullFloat64
+	)
+
 	row := cr.DB.QueryRow(ctx, query, args...)
 	if err := row.Scan(
 		&course.ID,
 		&course.CourseTitle,
+		&descriptionResult,
 		&course.Category,
 		&course.CourseLevel,
 		&course.CoverImage,
-		&price,
+		&priceResult,
+		&course.AboutTheCourse,
+		&course.Prerequisites,
+		&course.UpdatedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("course not found; update failed")
 		}
 		return nil, fmt.Errorf("database execution error: %w", err)
+	}
+
+	// Set the nullable values back into the course struct
+	course.CourseDescription = descriptionResult.String
+	if priceResult.Valid {
+		course.Price = priceResult.Float64
+	} else {
+		course.Price = 0
 	}
 
 	return course, nil

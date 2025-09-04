@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -11,11 +12,12 @@ import (
 )
 
 type QuizHandler struct {
-	svc port.QuizService
+	svc  port.QuizService
+	csvc port.CourseService
 }
 
-func NewQuizHandler(service port.QuizService) *QuizHandler {
-	return &QuizHandler{svc: service}
+func NewQuizHandler(service port.QuizService, courseService port.CourseService) *QuizHandler {
+	return &QuizHandler{svc: service, csvc: courseService}
 }
 
 type AnswerRequest struct {
@@ -36,9 +38,11 @@ type QuestionRequest struct {
 	Explanation string          `json:"explanation"`
 }
 type CreateQuestionResponse struct {
-	QuestionID uuid.UUID        `json:"question_id"`
-	Answers    []AnswerResponse `json:"answers"`
-	Message    string           `json:"message"`
+	QuestionID  uuid.UUID        `json:"question_id"`
+	Title       string           `json:"title"`
+	Type        string           `json:"type"`
+	Explanation string           `json:"explanation"`
+	Answers     []AnswerResponse `json:"answers"`
 }
 
 func (h *QuizHandler) CreateQuestion(ctx *gin.Context) {
@@ -89,6 +93,162 @@ func (h *QuizHandler) CreateQuestion(ctx *gin.Context) {
 
 	res := createQuestionResponseFromDomain(newQuestion)
 	handleSuccess(ctx, res)
+}
+
+type CreateQuizRequest struct {
+	Id           *string           `json:"ïd,omitempty"`
+	Title        string            `json:"title"`
+	Description  string            `json:"description"`
+	TimeLimit    string            `json:"time_limit"`
+	Order        int               `json:"order"`
+	PassingScore float64           `json:"passing_score"`
+	Questions    []QuestionRequest `json:"questions"`
+}
+
+type CreateQuizResponse struct {
+	Id           uuid.UUID                `json:"id,omitempty"`
+	LessonId     uuid.UUID                `json:"lesson_id,omitempty"`
+	Title        string                   `json:"title"`
+	Description  string                   `json:"description"`
+	TimeLimit    string                   `json:"time_limit"`
+	Order        int                      `json:"order"`
+	PassingScore float64                  `json:"passing_score"`
+	Questions    []CreateQuestionResponse `json:"questions"`
+}
+
+func (h *QuizHandler) CreateQuiz(ctx *gin.Context) {
+	var req CreateQuizRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+			validationError(ctx, err)
+			return
+		}
+
+		validationError(ctx, err)
+		return
+
+	}
+
+	cid := ctx.Param("chapter_id")
+	parsedID, err := uuid.Parse(cid)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	courseID := ctx.Param("id")
+	parsedCourseID, err := uuid.Parse(courseID)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	_, err = time.ParseDuration(req.TimeLimit)
+	if err != nil {
+		validationError(ctx, domain.ErrinDurationFormat)
+		return
+	}
+
+	quiz := &domain.Quiz{
+		Title:        req.Title,
+		Description:  req.Description,
+		TimeLimit:    req.TimeLimit,
+		PassingScore: req.PassingScore,
+	}
+
+	var questions []domain.QuestionAggregate
+
+	for _, ques := range req.Questions {
+		question := &domain.Question{
+			Title:       ques.Title,
+			Type:        ques.Type,
+			Explanation: ques.Explanation,
+		}
+
+		var answers []domain.Answer
+
+		for _, ans := range ques.Answers {
+			answer := &domain.Answer{
+				Answer:    ans.Answer,
+				IsCorrect: ans.IsCorrect,
+			}
+
+			answers = append(answers, *answer)
+		}
+
+		questions = append(questions, domain.QuestionAggregate{
+			Question: *question,
+			Answers:  answers,
+		})
+	}
+
+	quizAgg := &domain.QuizAggregate{
+		Quiz:      *quiz,
+		Order:     req.Order,
+		Questions: questions,
+	}
+
+	quizAgg, err = h.svc.CreateQuiz(ctx, quizAgg, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	courseDuration, err := h.csvc.CalculateCourseDuration(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = h.csvc.UpdateCourseDuration(ctx, courseDuration, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	//Creating the response
+	var quesResp []CreateQuestionResponse
+
+	for _, ques := range quizAgg.Questions {
+
+		var answers []AnswerResponse
+
+		for _, ans := range ques.Answers {
+			newAns := &AnswerResponse{
+				AnsId:     ans.Id,
+				Answer:    ans.Answer,
+				IsCorrect: ans.IsCorrect,
+			}
+
+			answers = append(answers, *newAns)
+		}
+
+		newQues := &CreateQuestionResponse{
+			QuestionID:  ques.Id,
+			Title:       ques.Title,
+			Explanation: ques.Explanation,
+			Type:        ques.Type,
+			Answers:     answers,
+		}
+
+		quesResp = append(quesResp, *newQues)
+	}
+
+	resp := &CreateQuizResponse{
+		Id:           quizAgg.Quiz.Id,
+		LessonId:     quizAgg.LessonID,
+		Title:        quizAgg.Quiz.Title,
+		Description:  quizAgg.Quiz.Description,
+		TimeLimit:    quizAgg.Quiz.TimeLimit,
+		Order:        quizAgg.Order,
+		PassingScore: quizAgg.Quiz.PassingScore,
+		Questions:    quesResp,
+	}
+
+	handleSuccess(ctx, resp)
+
 }
 
 type AnswerUpdateRequest struct {
