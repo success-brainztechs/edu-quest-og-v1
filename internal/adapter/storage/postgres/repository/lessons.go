@@ -544,18 +544,42 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 
 	return pdf, nil
 }
-func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.QuizAggregate) (*domain.QuizAggregate, error) {
+
+func (lr *LessonRepository) UpdateLessonDuration(ctx context.Context, duration string, lessonId uuid.UUID) error {
+	query, args, err := lr.DB.QueryBuilder.Update("lessons").
+		Set("lesson_duration", sq.Expr("COALESCE(?, lesson_duration)", duration)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": lessonId}).
+		Where("deleted_at IS NULL").
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	_, err = lr.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute SQL query: %w", err)
+	}
+
+	return nil
+}
+
+func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.UpdateQuizAggregate) (*domain.UpdateQuizAggregate, error) {
 
 	title := nullString(quiz.Title)
 	quiz_description := nullString(quiz.Description)
+	time_limit := nullString(quiz.TimeLimit)
+	passing_score := nullFloat64(quiz.PassingScore)
 
 	query, args, err := lr.DB.QueryBuilder.Update("quiz").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
 		Set("description", sq.Expr("COALESCE(?, description)", quiz_description)).
+		Set("time_limit", sq.Expr("COALESCE(?, time_limit)", time_limit)).
+		Set("passing_score", sq.Expr("COALESCE(?, passing_score)", passing_score)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": quiz.Id}).
 		Where("deleted_at IS NULL").
-		Suffix("RETURNING id,description,title, updated_at").
+		Suffix("RETURNING id,description,title,time_limit,passing_score").
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
@@ -567,7 +591,8 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.QuizAgg
 		&quiz.Id,
 		&quiz.Description,
 		&quiz.Title,
-		&quiz.UpdatedAt,
+		&quiz.TimeLimit,
+		&quiz.PassingScore,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("lesson not found; update failed")
@@ -581,6 +606,256 @@ func (lr *LessonRepository) UpdateQuiz(ctx context.Context, quiz *domain.QuizAgg
 	}
 
 	return quiz, nil
+}
+
+func (lr *LessonRepository) CreateQuestion(ctx context.Context, question *domain.UpdateQuestionAggregate, quizId uuid.UUID) (*domain.UpdateQuestionAggregate, error) {
+
+	if question == nil {
+		return nil, fmt.Errorf("quiz aggregate is nil")
+	}
+
+	columns := []string{
+		"title", "type", "explanation", "quiz_id",
+	}
+	values := []any{
+		question.Title,
+		question.Type,
+		question.Explanation,
+		quizId,
+	}
+
+	query, args, err := sq.
+		Insert("question").
+		Columns(columns...).
+		Values(values...).
+		Suffix("Returning id, title, type, explanation, quiz_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
+		&question.Id,
+		&question.Title,
+		&question.Type,
+		&question.Explanation,
+		&quizId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range question.Answers {
+		// Use the reference of the answer in the slice
+		currentAnswer := &question.Answers[i]
+
+		columns := []string{
+			"answer", "is_correct", "question_id",
+		}
+
+		values := []any{
+			currentAnswer.Answer,
+			currentAnswer.IsCorrect,
+			question.Id,
+		}
+
+		query, args, err := sq.
+			Insert("answer").
+			Columns(columns...).
+			Values(values...).
+			Suffix("Returning id, answer, is_correct, question_id").
+			PlaceholderFormat(sq.Dollar).
+			ToSql()
+
+		if err != nil {
+			fmt.Println("Error Save Answer:", err)
+			return nil, err
+		}
+
+		err = lr.DB.QueryRow(ctx, query, args...).Scan(
+			&currentAnswer.Id,
+			&currentAnswer.Answer,
+			&currentAnswer.IsCorrect,
+			&question.Id,
+		)
+
+		if err != nil {
+			fmt.Println("Error Save Answer:", err)
+			return nil, err
+		}
+	}
+
+	// fmt.Println(question)
+	return question, nil
+
+}
+
+func (lr *LessonRepository) UpdateQuestion(ctx context.Context, question *domain.UpdateQuestionAggregate, quizId uuid.UUID) (*domain.UpdateQuestionAggregate, error) {
+	if question == nil {
+		return nil, fmt.Errorf("question aggregate is nil")
+	}
+
+	query, args, err := sq.
+		Update("question").
+		Set("title", sq.Expr("COALESCE(?, title)", question.Title)).
+		Set("type", sq.Expr("COALESCE(?, type)", question.Type)).
+		Set("explanation", sq.Expr("COALESCE(?, explanation)", question.Explanation)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": question.Id}).
+		Where("deleted_at IS NULL").
+		Suffix("Returning id, title, type, explanation, quiz_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		fmt.Println("Error update Question Query building:", err)
+		return nil, err
+	}
+
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
+		&question.Id,
+		&question.Title,
+		&question.Type,
+		&question.Explanation,
+		&quizId,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range question.Answers {
+		// Use the reference of the answer in the slice
+		currentAnswer := &question.Answers[i]
+
+		//This means to check if we are updating or adding answer
+		if currentAnswer.Id == uuid.Nil {
+			columns := []string{
+				"answer", "is_correct", "question_id",
+			}
+
+			values := []any{
+				currentAnswer.Answer,
+				currentAnswer.IsCorrect,
+				question.Id,
+			}
+
+			query, args, err := sq.
+				Insert("answer").
+				Columns(columns...).
+				Values(values...).
+				Suffix("Returning id, answer, is_correct, question_id").
+				PlaceholderFormat(sq.Dollar).
+				ToSql()
+
+			if err != nil {
+				return nil, err
+			}
+
+			err = lr.DB.QueryRow(ctx, query, args...).Scan(
+				&currentAnswer.Id,
+				&currentAnswer.Answer,
+				&currentAnswer.IsCorrect,
+				&question.Id,
+			)
+
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			// Update the answer fields
+			query, args, err := sq.
+				Update("answer").
+				Set("answer", sq.Expr("COALESCE(?, answer)", currentAnswer.Answer)).
+				Set("is_correct", sq.Expr("COALESCE(?, is_correct)", currentAnswer.IsCorrect)).
+				Set("updated_at", sq.Expr("NOW()")).
+				Where(sq.Eq{"id": currentAnswer.Id}).
+				Where("deleted_at IS NULL").
+				Suffix("Returning id, answer, is_correct").
+				PlaceholderFormat(sq.Dollar).
+				ToSql()
+
+			if err != nil {
+				return nil, err
+			}
+
+			err = lr.DB.QueryRow(ctx, query, args...).Scan(
+				&currentAnswer.Id,
+				&currentAnswer.Answer,
+				&currentAnswer.IsCorrect,
+			)
+
+			if err != nil {
+				return nil, err
+			}
+		}
+
+	}
+
+	// fmt.Println(question)
+	return question, nil
+}
+
+func (lr *LessonRepository) DeleteAnswerByIds(ctx context.Context, ids []uuid.UUID) error {
+	query, args, err := sq.
+		Update("answer").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": ids}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	return err
+}
+
+func (lr *LessonRepository) DeleteAnswersByQuestionId(ctx context.Context, ques_ids []uuid.UUID) error {
+	query, args, err := sq.
+		Update("answer").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"question_id": ques_ids}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	return err
+}
+
+func (lr *LessonRepository) DeleteQuestionByIds(ctx context.Context, ids []uuid.UUID) error {
+	query, args, err := sq.
+		Update("question").
+		Set("deleted_at", time.Now()).
+		Where(sq.Eq{"id": ids}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = lr.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	err = lr.DeleteAnswersByQuestionId(ctx, ids)
+
+	if err != nil {
+		return err
+	}
+
+	return err
 }
 
 func (lr *LessonRepository) GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error) {

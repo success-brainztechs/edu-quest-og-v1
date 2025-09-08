@@ -36,3 +36,38 @@ type LessonAggregates struct {
 	Pdf    *Pdf            `json:"pdf"`
 	Quizes []QuizAggregate `json:"quizes"`
 }
+
+type UpdateAnswer struct {
+	Id        uuid.UUID `json:"answer_id,omitempty"`
+	Answer    string    `json:"answer"`
+	IsCorrect bool      `json:"is_correct"`
+}
+
+type UpdateQuestionAggregate struct {
+	Id               uuid.UUID      `json:"id,omitempty"`
+	Title            string         `json:"title"`
+	Type             string         `json:"type"`
+	Answers          []UpdateAnswer `json:"answers"`
+	DeletedAnswersId []uuid.UUID    `json:"deleted_answer_ids,omitempty"`
+	Explanation      string         `json:"explanation"`
+}
+
+type UpdateQuizAggregate struct {
+	Id               uuid.UUID                 `json:"id,omitempty"`
+	Title            string                    `json:"title"`
+	Description      string                    `json:"description"`
+	TimeLimit        string                    `json:"time_limit"`
+	PassingScore     float64                   `json:"passing_score"`
+	Questions        []UpdateQuestionAggregate `json:"questions"`
+	DeletedQuestions []uuid.UUID               `json:"deleted_questions"`
+}
+
+type UpdateLessonAggregate struct {
+	Id       uuid.UUID            `json:"id,omitempty"`
+	Type     string               `json:"type"`
+	Duration string               `json:"lesson_duration"`
+	Order    int                  `json:"order"`
+	Video    *Video               `json:"video"`
+	Pdf      *Pdf                 `json:"pdf"`
+	Quiz     *UpdateQuizAggregate `json:"quiz"`
+}

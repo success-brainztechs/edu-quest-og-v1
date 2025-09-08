@@ -2191,6 +2191,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 		LeftJoin("COURSES C ON C.ID = CH.COURSE_ID").
 		Where(sq.Eq{"c.id": courseID}).
 		Where("c.deleted_at is NULL").
+		Where("ch.deleted_at is NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 

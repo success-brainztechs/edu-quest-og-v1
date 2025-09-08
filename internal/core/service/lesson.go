@@ -88,16 +88,15 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 
 }
 
-func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
+func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate) (*domain.UpdateLessonAggregate, error) {
 
-	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.ID)
+	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.Id)
 	if err != nil {
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, err
 		}
 		return nil, err
 	}
-
 	switch lesson.LessonType {
 
 	case "pdf":
@@ -118,7 +117,12 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
 		if err != nil {
-			return nil, nil
+			return nil, err
+		}
+
+		err = ls.Repo.UpdateLessonDuration(ctx, lss.Duration, lesson.ID)
+		if err != nil {
+			return nil, err
 		}
 
 		lss.Pdf = updatedLessonPdf
@@ -135,11 +139,15 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 			return nil, err
 		}
 
+		err = ls.Repo.UpdateLessonDuration(ctx, lss.Duration, lesson.ID)
+		if err != nil {
+			return nil, err
+		}
+
 		lss.Video = updatedLessonVideo
 
 	case "quiz":
 		lesson_quiz, err := ls.Repo.GetQuizByLessonId(ctx, lesson.ID)
-
 		if err != nil {
 			if errors.Is(err, domain.ErrDataNotFound) {
 				return nil, err
@@ -153,20 +161,46 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.LessonAgg
 			return nil, err
 		}
 
-		sameData := lesson_quiz.Description == lss.Quiz.Description &&
-			lesson_quiz.Title == lss.Quiz.Title
-
-		if sameData {
-			return nil, nil
-		}
-
 		lss.Quiz.Id = lesson_quiz.Id
 		updatedLessonQuiz, err := ls.Repo.UpdateQuiz(ctx, lss.Quiz)
 		if err != nil {
 			return nil, err
 		}
 
-		lss.Quiz = updatedLessonQuiz
+		lss.Quiz.Id = updatedLessonQuiz.Id
+		for i := range lss.Quiz.Questions {
+			if lss.Quiz.Questions[i].Id == uuid.Nil {
+				_, err := ls.Repo.CreateQuestion(ctx, &lss.Quiz.Questions[i], lss.Quiz.Id)
+				if err != nil {
+					return nil, err
+				}
+
+			} else {
+				_, err := ls.Repo.UpdateQuestion(ctx, &lss.Quiz.Questions[i], lss.Quiz.Id)
+				if err != nil {
+					return nil, err
+				}
+
+				if len(lss.Quiz.Questions[i].DeletedAnswersId) > 0 {
+					err = ls.Repo.DeleteAnswerByIds(ctx, lss.Quiz.Questions[i].DeletedAnswersId)
+					if err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+
+		//Now delete questions left.
+		err = ls.Repo.DeleteQuestionByIds(ctx, lss.Quiz.DeletedQuestions)
+		if err != nil {
+			return nil, err
+		}
+
+		// Lastly update the lesson duration too.
+		err = ls.Repo.UpdateLessonDuration(ctx, lss.Duration, lesson.ID)
+		if err != nil {
+			return nil, err
+		}
 
 	default:
 		return nil, err

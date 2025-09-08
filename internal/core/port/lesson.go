@@ -16,7 +16,12 @@ type LessonRepository interface {
 	GetQuizByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Quiz, error)
 	UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error)
-	UpdateQuiz(ctx context.Context, quiz *domain.QuizAggregate) (*domain.QuizAggregate, error)
+	UpdateQuiz(ctx context.Context, quiz *domain.UpdateQuizAggregate) (*domain.UpdateQuizAggregate, error)
+	CreateQuestion(ctx context.Context, question *domain.UpdateQuestionAggregate, quizId uuid.UUID) (*domain.UpdateQuestionAggregate, error)
+	UpdateQuestion(ctx context.Context, question *domain.UpdateQuestionAggregate, quizId uuid.UUID) (*domain.UpdateQuestionAggregate, error)
+	DeleteAnswerByIds(ctx context.Context, ids []uuid.UUID) error
+	DeleteQuestionByIds(ctx context.Context, ids []uuid.UUID) error
+	DeleteAnswersByQuestionId(ctx context.Context, ques_ids []uuid.UUID) error
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	UpdateChapterStatusToPublish(ctx context.Context, chapter_id uuid.UUID) error
 	UpdateChapterStatusToDraft(ctx context.Context, chapter_id uuid.UUID) error
@@ -30,11 +35,12 @@ type LessonRepository interface {
 	UpdateLessonPreview(ctx context.Context, status bool, lessonID uuid.UUID) error
 	GetChapterIDFromLessonID(ctx context.Context, lesson_id uuid.UUID) (uuid.UUID, error)
 	UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error
+	UpdateLessonDuration(ctx context.Context, duration string, lessonId uuid.UUID) error
 }
 
 type LessonService interface {
 	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
-	UpdateLesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
+	UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate) (*domain.UpdateLessonAggregate, error)
 	DeleteLesson(ctx context.Context, lesson *domain.Lessons) error
 	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)

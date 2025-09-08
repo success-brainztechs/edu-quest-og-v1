@@ -147,13 +147,6 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		return
 	}
 
-	if newLesson.LessonType == "quiz" {
-		resp := createQuizLessonResponse(newLesson)
-		handleSuccess(ctx, resp)
-		return
-
-	}
-
 	courseDuration, err := h.csvc.CalculateCourseDuration(ctx, parsedCourseID)
 	if err != nil {
 		handleError(ctx, err)
@@ -166,16 +159,54 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		return
 	}
 
+	if newLesson.LessonType == "quiz" {
+		resp := createQuizLessonResponse(newLesson)
+		handleSuccess(ctx, resp)
+		return
+	}
+
 	resp := createLessonResponse(newLesson)
 	handleSuccess(ctx, resp)
 
 }
 
+type AnswerUpdate struct {
+	Id        string `json:"answer_id,omitempty"`
+	Answer    string `json:"answer"`
+	IsCorrect bool   `json:"is_correct"`
+}
+
+type QuestionUpdate struct {
+	Id               string         `json:"question_id,omitempty"`
+	Title            string         `json:"title"`
+	Type             string         `json:"type"`
+	Answers          []AnswerUpdate `json:"answers"`
+	DeletedAnswersId []string       `json:"deleted_answer_ids,omitempty"`
+	Explanation      string         `json:"explanation"`
+}
+
+type UpdateQuizRequest struct {
+	Id               *string          `json:"quiz_id,omitempty"`
+	Title            string           `json:"title"`
+	Description      string           `json:"description"`
+	TimeLimit        string           `json:"time_limit"`
+	PassingScore     float64          `json:"passing_score"`
+	Questions        []QuestionUpdate `json:"questions"`
+	DeletedQuestions []string         `json:"deleted_questions"`
+}
+
 type UpdateLessonRequest struct {
-	Type  string        `json:"type"`
-	Video *VideoRequest `json:"video"`
-	Pdf   *PdfRequest   `json:"pdf"`
-	Quiz  *QuizRequest  `json:"quiz"`
+	Type     string             `json:"type"`
+	Duration string             `json:"lesson_duration"`
+	Order    int                `json:"order"`
+	Video    *VideoRequest      `json:"video"`
+	Pdf      *PdfRequest        `json:"pdf"`
+	Quiz     *UpdateQuizRequest `json:"quiz"`
+}
+
+type UpdateLessonQuizResponse struct {
+	LessonId uuid.UUID          `json:"lesson_id"`
+	Quiz     CreateQuizResponse `json:"quiz"`
 }
 
 func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
@@ -186,58 +217,219 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 		return
 	}
 
+	courseID := ctx.Param("id")
+	parsedCourseID, err := uuid.Parse(courseID)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
 	lid := ctx.Param("lesson_id")
 	parsedLessonID, err := uuid.Parse(lid)
 	if err != nil {
 		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
-	lesson := domain.Lessons{
-		ID:         parsedLessonID,
-		LessonType: req.Type,
-	}
 
-	lessonAggregate := &domain.LessonAggregate{
-		Lessons: lesson,
+	//New
+	updateLessonAggregate := &domain.UpdateLessonAggregate{
+		Id:       parsedLessonID,
+		Type:     req.Type,
+		Duration: req.Duration,
+		Order:    req.Order,
 	}
+	//New
+
 	switch req.Type {
 	case "video":
 		if req.Video == nil {
 			validationError(ctx, domain.ErrBadVideoRequest)
 			return
 		}
-		lessonAggregate.Video = &domain.Video{
+
+		//New
+		updateLessonAggregate.Video = &domain.Video{
 			Title:    req.Video.Title,
 			VideoUrl: req.Video.VideoUrl,
 		}
+		//New
 
 	case "pdf":
 		if req.Pdf == nil {
 			validationError(ctx, domain.ErrBadPdfRequest)
 			return
 		}
-		lessonAggregate.Pdf = &domain.Pdf{
+
+		//New
+		updateLessonAggregate.Pdf = &domain.Pdf{
 			Title:  req.Pdf.Title,
 			PdfUrl: req.Pdf.PdfUrl,
 		}
+		//New
 	case "quiz":
 		if req.Quiz == nil {
 			validationError(ctx, domain.ErrBadQuizRequest)
 			return
 		}
-		update_quiz := domain.Quiz{
-			Title:       req.Quiz.Title,
-			Description: req.Quiz.Description,
+
+		//New
+		var updateQuestionAggregate []domain.UpdateQuestionAggregate
+
+		for _, quesReq := range req.Quiz.Questions {
+			var updateAnswer []domain.UpdateAnswer
+
+			for _, ansReq := range quesReq.Answers {
+
+				var parsedAnsId uuid.UUID
+				//Lets check if this is new answer or not.
+				if ansReq.Id == "" {
+					parsedAnsId = uuid.Nil
+				} else {
+					parsedAnsId, err = uuid.Parse(ansReq.Id)
+					if err != nil {
+						validationError(ctx, domain.ErrInvalidUUID)
+						return
+					}
+				}
+
+				ans := &domain.UpdateAnswer{
+					Id:        parsedAnsId,
+					Answer:    ansReq.Answer,
+					IsCorrect: ansReq.IsCorrect,
+				}
+
+				updateAnswer = append(updateAnswer, *ans)
+			}
+
+			var parsedQuesId uuid.UUID
+
+			//Lets check if this is new question or not.
+			if quesReq.Id == "" {
+				parsedQuesId = uuid.Nil
+			} else {
+				parsedQuesId, err = uuid.Parse(quesReq.Id)
+				if err != nil {
+					validationError(ctx, domain.ErrInvalidUUID)
+					return
+				}
+			}
+
+			var parsedDeletedAnsIds []uuid.UUID
+			for _, ansId := range quesReq.DeletedAnswersId {
+				parsedAnsId, err := uuid.Parse(ansId)
+				if err != nil {
+					validationError(ctx, domain.ErrInvalidUUID)
+					return
+				}
+				parsedDeletedAnsIds = append(parsedDeletedAnsIds, parsedAnsId)
+			}
+
+			question := &domain.UpdateQuestionAggregate{
+				Id:               parsedQuesId,
+				Title:            quesReq.Title,
+				Type:             quesReq.Type,
+				DeletedAnswersId: parsedDeletedAnsIds,
+				Explanation:      quesReq.Explanation,
+				Answers:          updateAnswer,
+			}
+
+			updateQuestionAggregate = append(updateQuestionAggregate, *question)
 		}
-		lessonAggregate.Quiz = &domain.QuizAggregate{
-			Quiz: update_quiz,
+
+		parsedQuizId, err := uuid.Parse(*req.Quiz.Id)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
 		}
+
+		var parsedDeletedQuesIds []uuid.UUID
+		for _, Ques := range req.Quiz.DeletedQuestions {
+			parsedQues, err := uuid.Parse(Ques)
+			if err != nil {
+				validationError(ctx, domain.ErrInvalidUUID)
+				return
+			}
+			parsedDeletedQuesIds = append(parsedDeletedQuesIds, parsedQues)
+		}
+
+		updateLessonAggregate.Quiz = &domain.UpdateQuizAggregate{
+			Id:               parsedQuizId,
+			Title:            req.Quiz.Title,
+			Description:      req.Quiz.Description,
+			TimeLimit:        req.Quiz.TimeLimit,
+			PassingScore:     req.Quiz.PassingScore,
+			DeletedQuestions: parsedDeletedQuesIds,
+			Questions:        updateQuestionAggregate,
+		}
+		//New
 
 	}
 
-	updatedLesson, err := lh.svc.UpdateLesson(ctx, lessonAggregate)
+	updatedLesson, err := lh.svc.UpdateLesson(ctx, updateLessonAggregate)
 	if err != nil {
 		handleError(ctx, err)
+		return
+	}
+
+	courseDuration, err := lh.csvc.CalculateCourseDuration(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = lh.csvc.UpdateCourseDuration(ctx, courseDuration, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	if updateLessonAggregate.Type == "quiz" {
+		//Creating the response for quiz
+		var quesResp []CreateQuestionResponse
+
+		for _, ques := range updateLessonAggregate.Quiz.Questions {
+
+			var answers []AnswerResponse
+
+			for _, ans := range ques.Answers {
+				newAns := &AnswerResponse{
+					AnsId:     ans.Id,
+					Answer:    ans.Answer,
+					IsCorrect: ans.IsCorrect,
+				}
+
+				answers = append(answers, *newAns)
+			}
+
+			newQues := &CreateQuestionResponse{
+				QuestionID:  ques.Id,
+				Title:       ques.Title,
+				Explanation: ques.Explanation,
+				Type:        ques.Type,
+				Answers:     answers,
+			}
+
+			quesResp = append(quesResp, *newQues)
+		}
+
+		QuizResp := &CreateQuizResponse{
+			Id:           updateLessonAggregate.Quiz.Id,
+			LessonId:     updateLessonAggregate.Id,
+			Title:        updateLessonAggregate.Quiz.Title,
+			Description:  updateLessonAggregate.Quiz.Description,
+			TimeLimit:    updateLessonAggregate.Quiz.TimeLimit,
+			Order:        updateLessonAggregate.Order,
+			PassingScore: updateLessonAggregate.Quiz.PassingScore,
+			Questions:    quesResp,
+		}
+
+		resp := UpdateLessonQuizResponse{
+			LessonId: updateLessonAggregate.Id,
+			Quiz:     *QuizResp,
+		}
+
+		handleSuccess(ctx, resp)
+
 		return
 	}
 

@@ -321,9 +321,9 @@ type UpdateLessonResponse struct {
 	Message  string    `json:"message"`
 }
 
-func updateLessonResponse(lesson *domain.LessonAggregate) UpdateLessonResponse {
+func updateLessonResponse(lesson *domain.UpdateLessonAggregate) UpdateLessonResponse {
 	return UpdateLessonResponse{
-		LessonID: lesson.ID,
+		LessonID: lesson.Id,
 		Message:  "Update Successfully",
 	}
 }
