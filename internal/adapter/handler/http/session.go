@@ -170,6 +170,28 @@ func (h *SessionHandler) GetTutorBookings(ctx *gin.Context) {
 	handleSuccess(ctx, c)
 
 }
+func (h *SessionHandler) GetStudentBookings(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	c, err := h.Service.GetStudentSessionBookings(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, c)
+
+}
 func (h *SessionHandler) MarkSessionComplete(ctx *gin.Context) {
 
 	id := ctx.Param("booking_id")

@@ -3,6 +3,7 @@ package util
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -48,4 +49,8 @@ func ConvertFromJson[T any](input []byte) T {
 		return output
 	}
 	return output
+}
+func SecondsToDurationFormat(seconds float64) string {
+	duration := time.Duration(seconds * float64(time.Second))
+	return duration.String()
 }

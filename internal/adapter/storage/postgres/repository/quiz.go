@@ -561,9 +561,6 @@ func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, 
 		return nil, err
 	}
 
-	fmt.Println("QUERY", query)
-	fmt.Println("ARGS", args)
-
 	var evaluation domain.QuizEvaluation
 	if len(resultJson) > 0 {
 		if err := json.Unmarshal(resultJson, &evaluation); err != nil {

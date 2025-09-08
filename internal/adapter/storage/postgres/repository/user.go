@@ -241,7 +241,7 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 
 func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error) {
 
-	var phonenumber, bio, profilePic, country, address sql.NullString
+	var phonenumber, middlename, bio, profilePic, country, address sql.NullString
 
 	query, args, err := sq.Select(
 		"p.id",
@@ -266,6 +266,7 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 		ToSql()
 
 	if err != nil {
+
 		return nil, err
 	}
 
@@ -274,7 +275,7 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
 		&profile.ID,
 		&profile.FirstName,
-		&profile.MiddleName,
+		&middlename,
 		&profile.LastName,
 		&profilePic,
 		&phonenumber,
@@ -290,7 +291,9 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-
+	if middlename.Valid {
+		profile.MiddleName = middlename.String
+	}
 	if phonenumber.Valid {
 		profile.PhoneNumber = phonenumber.String
 	}
@@ -1070,8 +1073,7 @@ GROUP BY
 	PR.MULTI_SESSION_DISCOUNT
 
 `
-	fmt.Println(query)
-	fmt.Println(userId)
+
 	row := r.DB.QueryRow(ctx, query, userId)
 	var availabilityRaw []byte
 	var profile domain.InstructorProfileAggregate
@@ -1260,6 +1262,7 @@ func (r *UserRepository) GetInstructorDetailsByInstructorProfileId(ctx context.C
 	IP.EMPLOYMENT_STATUS,
 	IP.PREFERRED_AUDIENCE_LEVEL,
 	IP.TEACHING_METHOD,
+	IP.IS_VERIFIED,
 	P.LINKEDIN,
 	PR.HOURLY_BASE_RATE,
 	PR.TRIAL_CLASS_RATE,
@@ -1357,6 +1360,7 @@ GROUP BY
 	IP.EMPLOYMENT_STATUS,
 	IP.PREFERRED_AUDIENCE_LEVEL,
 	IP.TEACHING_METHOD,
+	IP.IS_VERIFIED,
 	P.PROFILE_PIC,
 	P.FIRSTNAME,
 	P.MIDDLENAME,
@@ -1388,6 +1392,7 @@ GROUP BY
 	var introVideoURL, profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
+	var isVerfied sql.NullBool
 	row := r.DB.QueryRow(ctx, query, profileID)
 	err := row.Scan(
 		&profile.BasicInfo.Id,
@@ -1409,6 +1414,7 @@ GROUP BY
 		&employmentStatus,
 		&preferredAudienceLevelRaw,
 		&teachingMethodsRaw,
+		&isVerfied,
 		&linkedinUrl,
 		&hourlyRate,
 		&trialClassRate,
@@ -1467,6 +1473,9 @@ GROUP BY
 	// null case handling for introduction video URL
 	if introVideoURL.Valid {
 		profile.AboutAndSkills.IntroductionVideoUrl = introVideoURL.String
+	}
+	if isVerfied.Valid {
+		profile.BasicInfo.IsVerified = isVerfied.Bool
 	}
 
 	// null case handling for years of experience
@@ -2078,18 +2087,7 @@ func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uu
 
 	var stats domain.InstructorStats
 	sqlStr, args, err := query.ToSql()
-
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-
-			fmt.Println("No rows found, inserting a default...")
-			stats.TotalEnrolled = 0
-			stats.PublishedCourses = 0
-			stats.DraftCourses = 0
-			rating.Float64 = 0
-
-			return &stats, nil
-		}
 		return nil, err
 
 	}
@@ -2146,7 +2144,7 @@ func (r *UserRepository) GetAllUsers(ctx context.Context) ([]*domain.UserList, e
 		Where("P.DELETED_AT IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	fmt.Println(sqlStr)
+
 	if err != nil {
 		return nil, err
 	}
@@ -2260,7 +2258,7 @@ func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*doma
 		GroupBy("IP.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,IP.CREATED_AT,IP.IS_VERIFIED").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	fmt.Println(sqlStr)
+
 	if err != nil {
 		return nil, err
 	}

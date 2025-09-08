@@ -104,7 +104,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 		if lessons.Video != nil {
 			videoQuery, videoArgs, err := sq.
 				Insert("videos").
-				Columns("id", "video_url", "created_at", "updated_at", "title", "lesson_id").
+				Columns("id", "video_url", "created_at", "updated_at", "title", "lesson_id", "upload_id").
 				Values(
 					lessons.Video.Id,
 					lessons.Video.VideoUrl,
@@ -112,6 +112,7 @@ func (lr *LessonRepository) CreateLesson(ctx context.Context, lessons *domain.Le
 					lessons.UpdatedAt,
 					lessons.Video.Title,
 					lessons.ID,
+					lessons.Video.UploadID,
 				).
 				PlaceholderFormat(sq.Dollar).
 				ToSql()
@@ -512,6 +513,57 @@ func (lr *LessonRepository) UpdateVideo(ctx context.Context, video *domain.Video
 	}
 
 	return video, nil
+}
+func (lr *LessonRepository) UpdateMuxData(ctx context.Context, video *domain.Video) (*domain.Video, error) {
+
+	query, args, err := lr.DB.QueryBuilder.Update("videos").
+		Set("asset_id", sq.Expr("COALESCE(?, asset_id)", video.AssetID)).
+		Set("playback_id", video.PlaybackID).
+		Set("duration", video.Duration).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"upload_id": video.UploadID}).
+		Where("deleted_at IS NULL").
+		Suffix("RETURNING lesson_id,asset_id,playback_id,duration").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(
+		&video.LessonID,
+		&video.AssetID,
+		&video.PlaybackID,
+		&video.Duration,
+	)
+
+	if err != nil {
+
+		return nil, err
+	}
+
+	return video, nil
+}
+func (lr *LessonRepository) GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("c.course_id").
+		From("chapters c").
+		LeftJoin("lessons l on l.chapter_id= c.id").
+		Where(sq.Eq{"l.id": LessonId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	var courseID uuid.UUID
+	err = lr.DB.QueryRow(ctx, query, args...).Scan(&courseID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return courseID, nil
 }
 
 func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error) {
@@ -1148,3 +1200,20 @@ func (lr *LessonRepository) UpdateLessonOrder(ctx context.Context, lessonIDs []u
 	}
 	return nil
 }
+
+// func (lr *LessonRepository) UpdateLessonDuration(ctx context.Context, duration string, lessonId uuid.UUID) error {
+// 	query, args, err := sq.
+// 		Update("lessons").
+// 		Set("lesson_duration", duration).
+// 		Where(sq.Eq{"id": lessonId}).
+// 		PlaceholderFormat(sq.Dollar).
+// 		ToSql()
+// 	if err != nil {
+// 		return err
+// 	}
+// 	_, err = lr.DB.Exec(ctx, query, args...)
+// 	if err != nil {
+// 		return err
+// 	}
+// 	return nil
+// }

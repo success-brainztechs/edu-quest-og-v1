@@ -30,6 +30,23 @@ type CourseListAggregate struct {
 	Courses
 	Count int `json:"count"`
 }
+type CourseCategoryResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+type CourseListForAdmin struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Category  string    `json:"category_name"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
 
 type CourseAggegate struct {
 	Courses
@@ -48,6 +65,12 @@ type CourseDetailsForStudent struct {
 	ChapterCount          int                `json:"chapter_count"`
 	Last_viewed_lesson_id uuid.UUID          `json:"last_viewed_lesson_id"`
 	ProgressPercent       float64            `json:"progress_percent"`
+}
+type CourseDetailsForAdmin struct {
+	CourseAggegate
+	Chapters []ChapterAggregate `json:"chapters"`
+	User     *User              `json:"user"`
+	Profile  *Profile           `json:"profile"`
 }
 
 type CourseList struct {

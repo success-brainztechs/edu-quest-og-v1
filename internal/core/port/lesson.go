@@ -35,7 +35,9 @@ type LessonRepository interface {
 	UpdateLessonPreview(ctx context.Context, status bool, lessonID uuid.UUID) error
 	GetChapterIDFromLessonID(ctx context.Context, lesson_id uuid.UUID) (uuid.UUID, error)
 	UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error
-	UpdateLessonDuration(ctx context.Context, duration string, lessonId uuid.UUID) error
+	UpdateMuxData(ctx context.Context, video *domain.Video) (*domain.Video, error)
+	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
+	UpdateLessonDuration(ctx context.Context, duration string, lessonID uuid.UUID) error
 }
 
 type LessonService interface {
@@ -47,4 +49,7 @@ type LessonService interface {
 	GetChapterIDFromLessonID(ctx context.Context, lessonId uuid.UUID) (uuid.UUID, error)
 	UpdateLessonPreview(ctx context.Context, status bool, lessonID uuid.UUID) error
 	UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error
+	UpdateMuxData(ctx context.Context, video *domain.Video) (*domain.Video, error)
+	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
+	UpdateLessonDuration(ctx context.Context, duration string, lessonID uuid.UUID) error
 }

@@ -187,3 +187,6 @@ func (s *SessionService) GetSessionSummary(ctx context.Context) (*domain.Booking
 func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
 	return s.repo.GetInstructors(ctx)
 }
+func (s *SessionService) GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error) {
+	return s.repo.GetStudentSessionBookings(ctx, studentID)
+}

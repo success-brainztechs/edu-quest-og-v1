@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"encoding/csv"
-	"fmt"
 	"io"
 	"os"
 
@@ -100,7 +99,6 @@ func (sr *SeedRepository) SeedRoleTableFromCSV(ctx context.Context, filePath str
 		if err != nil {
 			return err
 		}
-		fmt.Println("sql", sqlStr)
 
 		_, err = sr.db.Exec(ctx, sqlStr, args...)
 		if err != nil {

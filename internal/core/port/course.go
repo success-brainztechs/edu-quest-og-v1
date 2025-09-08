@@ -43,12 +43,14 @@ type CourseRepository interface {
 	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
 	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
 	GetCoursePrice(ctx context.Context, courseID uuid.UUID) (*float64, error)
+	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
+	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
+	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	GetCourse(ctx context.Context, c *domain.Courses) ([]domain.CourseListAggregate, error)
 	GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error)
-	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
 	DeleteCourse(ctx context.Context, courseId uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
@@ -70,4 +72,8 @@ type CourseService interface {
 	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
 	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
 	GetReviewAndInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.ReviewAndStats, error)
+	UpdateCourseStatusByInstructor(ctx context.Context, status string, courseID uuid.UUID) error
+	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
+	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
+	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
 }

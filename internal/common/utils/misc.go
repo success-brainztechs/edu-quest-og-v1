@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func GenerateFilename(userID, folder, originalFilename string) string {
+func GenerateFilename(prefix, originalFilename string) string {
 	// Get extension
 	ext := filepath.Ext(originalFilename)
 
@@ -18,5 +18,5 @@ func GenerateFilename(userID, folder, originalFilename string) string {
 	safeBase := strings.ReplaceAll(baseName, " ", "_")
 
 	// Build structured S3 key
-	return fmt.Sprintf("%s/%s/%d_%s%s", userID, folder, randomNumber, safeBase, ext)
+	return fmt.Sprintf("%s/%d_%s%s", prefix, randomNumber, safeBase, ext)
 }

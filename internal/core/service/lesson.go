@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/google/uuid"
@@ -40,17 +39,6 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		title = lss.Video.Title
 	case "pdf":
 		title = lss.Pdf.Title
-		file := &domain.UploadFile{
-			FileName:   lss.Pdf.PdfUrl,
-			UserId:     lss.ID,
-			FolderType: constants.PdfFiles,
-		}
-		url, err := ls.AwsService.GetPreSignedURLSave(file)
-		if err != nil {
-			return nil, err
-		}
-		lss.Pdf.PdfUrl = url.Key
-
 	case "quiz":
 		title = lss.Quiz.Title
 	default:
@@ -106,14 +94,6 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 		}
 
 		lss.Pdf.Id = lesson_pdf.Id
-		if lss.Pdf.PdfUrl != "" {
-			presignedURL, err := ls.AwsService.GetPreSignedURLRead(lss.Pdf.PdfUrl)
-			if err != nil {
-				return nil, err
-			}
-			lss.Pdf.PdfUrl = presignedURL
-
-		}
 
 		updatedLessonPdf, err := ls.Repo.UpdatePdf(ctx, lss.Pdf)
 		if err != nil {
@@ -366,4 +346,13 @@ func (s *LessonService) UpdateLessonPreview(ctx context.Context, status bool, le
 
 func (s *LessonService) UpdateLessonOrder(ctx context.Context, lessonIDs []uuid.UUID) error {
 	return s.Repo.UpdateLessonOrder(ctx, lessonIDs)
+}
+func (s *LessonService) UpdateMuxData(ctx context.Context, video *domain.Video) (*domain.Video, error) {
+	return s.Repo.UpdateMuxData(ctx, video)
+}
+func (s *LessonService) GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error) {
+	return s.Repo.GetCourseIDFromLessonID(ctx, LessonId)
+}
+func (s *LessonService) UpdateLessonDuration(ctx context.Context, duration string, lessonID uuid.UUID) error {
+	return s.Repo.UpdateLessonDuration(ctx, duration, lessonID)
 }

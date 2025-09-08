@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/google/uuid"
@@ -52,17 +51,6 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	}
 
 	c.Courses.Category = id
-
-	file := &domain.UploadFile{
-		FileName:   c.CoverImage,
-		UserId:     c.CreatedBy,
-		FolderType: constants.CourseImage,
-	}
-	url, err := s.AwsService.GetPreSignedURLSave(file)
-	if err != nil {
-		return nil, err
-	}
-	c.CoverImage = url.Key
 
 	course, err := s.repo.CreateCourse(ctx, c)
 	if err != nil {
@@ -138,17 +126,6 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 
 	c.ID = existingCourse.ID
 
-	file := &domain.UploadFile{
-		FileName:   c.CoverImage,
-		UserId:     c.CreatedBy,
-		FolderType: constants.CourseImage,
-	}
-	url, err := s.AwsService.GetPreSignedURLSave(file)
-	if err != nil {
-		return nil, err
-	}
-	c.CoverImage = url.Key
-
 	updatedCourse, err := s.repo.UpdateCourse(ctx, c)
 
 	if err != nil {
@@ -186,24 +163,43 @@ func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uu
 	return receivedCourse, nil
 }
 
-func (s *CourseService) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
+func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, status string, courseID uuid.UUID) error {
 
-	if status != "draft" && status != "published" && status != "archived" {
+	if status != "draft" && status != "pending_review" {
 		return errors.New("status not accepted")
 	}
-
-	if status == "published" {
+	if status == "pending_review" {
 		chaptercount, err := s.repo.GetChapterCount(ctx, courseID)
 		if err != nil {
 			return errors.New("error in getting the count")
 		}
 		if chaptercount == 0 {
 			s.repo.UpdateCourseStatus(ctx, "draft", courseID)
-			return errors.New("to publish course you must have atleast one published chapter ")
+			return errors.New("to review a course you must have atleast one published chapter ")
 		}
 	}
 
 	return s.repo.UpdateCourseStatus(ctx, status, courseID)
+
+}
+func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error {
+
+	if c.Status != "published" && c.Status != "rejected" {
+		return errors.New("status not accepted")
+	}
+
+	if c.Status == "published" {
+		chaptercount, err := s.repo.GetChapterCount(ctx, c.CourseID)
+		if err != nil {
+			return errors.New("error in getting the count")
+		}
+		if chaptercount == 0 {
+			s.repo.UpdateCourseStatus(ctx, "draft", c.CourseID)
+			return errors.New("to publish course you must have atleast one published chapter ")
+		}
+	}
+
+	return s.repo.UpdateCourseStatusByAdmin(ctx, c)
 
 }
 
@@ -299,6 +295,32 @@ func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID
 	}
 	return receivedCourse, err
 
+}
+func (s *CourseService) GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error) {
+
+	receivedCourse, err := s.repo.GetCourseDetailsForAdmin(ctx, courseID)
+	if err != nil {
+		return nil, err
+	}
+	if receivedCourse.CoverImage != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.CoverImage = presignedURL
+	}
+	for chapterIdx, chapter := range receivedCourse.Chapters {
+		for lessonIdx, lesson := range chapter.Lessons {
+			if lesson.Pdf != nil && lesson.Pdf.PdfUrl != "" {
+				pdfPresignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
+				if err != nil {
+					return nil, err
+				}
+				receivedCourse.Chapters[chapterIdx].Lessons[lessonIdx].Pdf.PdfUrl = pdfPresignedURL
+			}
+		}
+	}
+	return receivedCourse, err
 }
 
 func (s *CourseService) GetCourseDetailsForEnrolledStudent(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
@@ -456,4 +478,7 @@ func (s *CourseService) GetReviewAndInstructorStats(ctx context.Context, courseI
 		Instructor: instructorStats,
 	}, nil
 
+}
+func (s *CourseService) GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error) {
+	return s.repo.GetCourseListForAdmin(ctx)
 }

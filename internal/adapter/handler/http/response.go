@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
+	"github.com/brainztechs/edu-quest/internal/core/util"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
@@ -479,6 +480,143 @@ func newCategoryListResponse(cats []*domain.CourseCategory) []*CategoryResponse 
 		res[i] = newCategoryResponse(cat)
 	}
 	return res
+}
+
+type CourseListResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Category  string    `json:"category_name"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type CourseDetailsForAdminResponse struct {
+	Profile  *ProfileResponseForAdmin  `json:"profile"`
+	Course   *CourseAggregateResponse  `json:"course"`
+	Chapters []ChapterResponseForAdmin `json:"chapters"`
+	Status   string                    `json:"status"`
+	Count    int                       `json:"count"`
+}
+
+type ProfileResponseForAdmin struct {
+	FirstName  string    `json:"first_name"`
+	MiddleName string    `json:"middle_name,omitempty"`
+	LastName   string    `json:"last_name"`
+	UserID     uuid.UUID `json:"user_id"`
+}
+type CourseCategoryResponse struct {
+	Name string `json:"name"`
+}
+type CourseAggregateResponse struct {
+	Course         *CourseResponseForAdmin `json:"courses"`
+	CourseCategory *CourseCategoryResponse `json:"course_category"`
+}
+
+type CourseResponseForAdmin struct {
+	CourseID            uuid.UUID `json:"id"`
+	Title               string    `json:"course_title"`
+	CourseDescription   string    `json:"course_description"`
+	Category            string    `json:"course_category"`
+	Level               string    `json:"course_level"`
+	AboutTheCourse      []string  `json:"about_the_course"`
+	CoursePrerequisites []string  `json:"prerequisites"`
+	ImageURL            string    `json:"cover_image"`
+	CourseDuration      string    `json:"duration"`
+	Price               float64   `json:"price"`
+}
+
+type ChapterResponseForAdmin struct {
+	ChapterID   uuid.UUID                `json:"id"`
+	Title       string                   `json:"title"`
+	Description string                   `json:"description"`
+	Order       int                      `json:"order"`
+	Status      string                   `json:"status,omitempty"`
+	Lessons     []LessonResponseForAdmin `json:"lessons"`
+}
+
+type LessonResponseForAdmin struct {
+	LessonID       uuid.UUID              `json:"id"`
+	Order          int                    `json:"order"`
+	LessonDuration string                 `json:"lesson_duration"`
+	Video          *VideoResponseForAdmin `json:"video,omitempty"`
+	Pdf            *PdfResponseForAdmin   `json:"pdf,omitempty"`
+	Quiz           *QuizResponseForAdmin  `json:"quiz,omitempty"`
+}
+
+type VideoResponseForAdmin struct {
+	ID         uuid.UUID `json:"id"`
+	Title      string    `json:"title"`
+	ContentURL string    `json:"video_url"`
+}
+
+type PdfResponseForAdmin struct {
+	ID         uuid.UUID `json:"id"`
+	Title      string    `json:"title"`
+	ContentURL string    `json:"pdf_url"`
+}
+
+type QuizResponseForAdmin struct {
+	ID          uuid.UUID          `json:"id"`
+	Title       string             `json:"title"`
+	Description string             `json:"description"`
+	Questions   []QuestionResponse `json:"questions"`
+}
+
+type QuestionResponseForAdmin struct {
+	ID      uuid.UUID        `json:"id"`
+	Title   string           `json:"title"`
+	Type    string           `json:"type"`
+	Answers []AnswerResponse `json:"answers"`
+}
+
+type AnswerResponseForAdmin struct {
+	ID     uuid.UUID `json:"id"`
+	Answer string    `json:"answer"`
+}
+
+func CourseDetailsForAdminResp(course *domain.CourseDetailsForAdmin) *CourseDetailsForAdminResponse {
+	// Convert profile
+	profileResp := util.Convert[domain.Profile, ProfileResponseForAdmin](course.Profile)
+
+	// Convert course
+	courseResp := util.Convert[domain.Courses, CourseResponseForAdmin](&course.CourseAggegate.Courses)
+
+	// Convert course category
+	var categoryResp *CourseCategoryResponse
+	if course.CourseAggegate.CourseCategory != nil {
+		categoryResp = util.Convert[domain.CourseCategory, CourseCategoryResponse](course.CourseAggegate.CourseCategory)
+	} else {
+		categoryResp = &CourseCategoryResponse{Name: ""}
+	}
+
+	// Wrap into CourseAggregateResponse
+	courseAggResp := &CourseAggregateResponse{
+		Course:         courseResp,
+		CourseCategory: categoryResp,
+	}
+
+	resp := &CourseDetailsForAdminResponse{
+		Profile:  profileResp,
+		Course:   courseAggResp,
+		Status:   course.Status,
+		Count:    len(course.Chapters),
+		Chapters: make([]ChapterResponseForAdmin, 0, len(course.Chapters)),
+	}
+
+	for _, ch := range course.Chapters {
+		chResp := util.Convert[domain.ChapterAggregate, ChapterResponseForAdmin](&ch)
+		chResp.Lessons = make([]LessonResponseForAdmin, 0, len(ch.Lessons))
+
+		for _, l := range ch.Lessons {
+			lResp := util.Convert[domain.LessonAggregate, LessonResponseForAdmin](&l)
+			chResp.Lessons = append(chResp.Lessons, *lResp)
+		}
+		resp.Chapters = append(resp.Chapters, *chResp)
+	}
+
+	return resp
 }
 
 type LanguageAndCategoryResponse struct {

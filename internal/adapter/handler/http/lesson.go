@@ -23,7 +23,8 @@ func NewLessonHandler(service port.LessonService, csv port.CourseService) *Lesso
 type VideoRequest struct {
 	Id       *string `json:"ïd,omitempty"`
 	Title    string  `json:"title"  binding:"required,min=3" `
-	VideoUrl string  `json:"content_url" binding:"required"`
+	VideoUrl string  `json:"content_url"`
+	UploadId *string `json:"video_upload_id"`
 }
 type PdfRequest struct {
 	Id     *string `json:"ïd,omitempty"`
@@ -91,10 +92,12 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 			validationError(ctx, domain.ErrBadVideoRequest)
 			return
 		}
+
 		video = domain.Video{
 			Id:       uuid.New(),
 			VideoUrl: req.Video.VideoUrl,
 			Title:    req.Video.Title,
+			UploadID: req.Video.UploadId,
 		}
 	case "pdf":
 		if req.Pdf == nil {

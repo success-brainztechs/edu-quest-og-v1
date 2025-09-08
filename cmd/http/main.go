@@ -72,8 +72,11 @@ func main() {
 
 	// Instantiate the domain service with the job channel.
 	jobService := service.NewJobService(jobChan)
+
 	awsRepo := awsRepository.NewAwsRepository(config.AWS)
 	awsService := service.NewAwsService(awsRepo)
+	awsHandler := http.NewAwsHandler(awsService)
+
 	courseRepo := repository.NewCourseRepository(db)
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
@@ -107,6 +110,8 @@ func main() {
 
 	LessonService := service.NewLessonService(LessonRepo, awsService)
 	LessonHandler := http.NewLessonHandler(LessonService, courseService)
+	muxService := service.NewMuxService(LessonService, courseService)
+	muxHandler := http.NewmuxHandler(muxService)
 	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
@@ -134,7 +139,7 @@ func main() {
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler)
 	if err != nil {
 		fmt.Println(err)
 

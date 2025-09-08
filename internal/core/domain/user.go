@@ -122,6 +122,7 @@ type InstructorBasicInfo struct {
 	DateOfBirth   string    `json:"date_of_birth"`
 	Address       string    `json:"address"`
 	Country       string    `json:"country"`
+	IsVerified    bool      `json:"is_verified"`
 	EmailVerified bool      `json:"is_email_verified"`
 	PhoneVerified bool      `json:"is_phone_verified"`
 	Created_At    time.Time `json:"joined_at"`

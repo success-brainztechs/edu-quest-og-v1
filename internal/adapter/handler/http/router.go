@@ -27,6 +27,8 @@ func NewRouter(
 	ratingHandler RatingHandler,
 	seedHandler SeedHandler,
 	sessionHandler SessionHandler,
+	muxHandler MuxHandler,
+	AwsHandler AwsHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -42,15 +44,25 @@ func NewRouter(
 	api := router.Group("/api")
 
 	auth := api.Group("/auth")
+
 	{
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/register", userHandler.RegisterUser)
 		auth.GET("/verify-profile", userHandler.VerifyProfile)
 
 	}
+	protected := api.Group("/aws").Use(authMiddleware(token))
+
+	{
+		protected.POST("/upload-url", AwsHandler.CreatePresignedUrl)
+
+	}
 
 	public := api.Group("/public")
 	{
+		public.POST("/videos/upload-url", muxHandler.CreateUPloadUrl)
+
+		public.POST("webhooks/mux", muxHandler.Webhook)
 
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 
@@ -79,6 +91,9 @@ func NewRouter(
 		admin.GET("/list/instructors", userHandler.GetInstructorListForAdmin)
 		admin.GET("/list/instructors/:id", userHandler.GetInstructorDetailsForAdmin)
 		admin.PUT("/list/instructors/:id", userHandler.VerifyInstructor)
+		admin.PUT("/courses/:id/status", courseHandler.UpdateCourseStatusByAdmin)
+		admin.GET("/list/courses", courseHandler.GetCourseListForAdmin)
+		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
@@ -98,6 +113,8 @@ func NewRouter(
 		student.GET("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.GetNotes)
 		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
 		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
+		student.GET("/list/session-bookings", sessionHandler.GetStudentBookings)
+
 	}
 
 	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())

@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/util"
@@ -88,6 +87,14 @@ func (s *UserService) GetProfile(ctx context.Context, userID *uuid.UUID) (*domai
 	profile, err := s.repo.GetProfileByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+
+	if profile.ProfilePic != "" {
+		url, err := s.awsService.GetPreSignedURLRead(profile.ProfilePic)
+		if err != nil {
+			return nil, err
+		}
+		profile.ProfilePic = url
 	}
 
 	return profile, nil
@@ -377,18 +384,6 @@ func (s *UserService) UpdatePassword(ctx context.Context, oldpass string, newPas
 }
 
 func (s *UserService) UpdateProfile(ctx context.Context, profile *domain.Profile) error {
-
-	file := &domain.UploadFile{
-		FileName:   profile.ProfilePic,
-		UserId:     profile.UserID,
-		FolderType: constants.FolderProfilePicture,
-	}
-	url, err := s.awsService.GetPreSignedURLSave(file)
-	if err != nil {
-		return err
-	}
-
-	profile.ProfilePic = url.Key
 
 	return s.repo.UpdateProfile(ctx, profile)
 

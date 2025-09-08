@@ -6,6 +6,7 @@ import (
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/brainztechs/edu-quest/internal/core/util"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -381,15 +382,6 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 		return
 	}
 
-	if req.Status != "" {
-
-		err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
-		if err != nil {
-			validationError(ctx, err)
-			return
-		}
-	}
-
 	if req.Price != "" {
 
 		parsePrice, err := strconv.ParseFloat(req.Price, 64)
@@ -419,6 +411,55 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 		}
 
 	}
+	if req.Status != "" {
+
+		err = h.svc.UpdateCourseStatusByInstructor(ctx, req.Status, parsedID)
+		if err != nil {
+			validationError(ctx, err)
+			return
+		}
+	}
+	handleSuccess(ctx, nil)
+}
+
+type UpdateCourseStatusByAdmin struct {
+	Status       string `json:"status"`
+	AdminRemarks string `json:"admin_remarks"`
+}
+
+func (h *CourseHandler) UpdateCourseStatusByAdmin(ctx *gin.Context) {
+
+	var req UpdateCourseStatusByAdmin
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+
+	}
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	data := domain.CourseStatus{
+		AdminRemarks: req.AdminRemarks,
+		Status:       req.Status,
+		CourseID:     parsedID,
+	}
+	if req.Status != "" {
+
+		err = h.svc.UpdateCourseStatusByAdmin(ctx, data)
+		if err != nil {
+			validationError(ctx, err)
+			return
+		}
+	}
+
 	handleSuccess(ctx, nil)
 }
 
@@ -752,6 +793,13 @@ type CourseDetailsForEnrolledStudent struct {
 	Last_viewed_lesson_id uuid.UUID                           `json:"last_viewd_lesson_id"`
 	ProgressPercent       float64                             `json:"progress_percent"`
 }
+type CourseDetailsForAdmin struct {
+	Profile  ProfileResponse                     `json:"profile"`
+	Course   CourseReponse                       `json:"course"`
+	Chapters []ChapterResponseForEnrolledStudent `json:"chapters"`
+	Status   string                              `json:"status"`
+	Count    int                                 `json:"count"`
+}
 type ChapterResponseForEnrolledStudent struct {
 	ID          uuid.UUID                          `json:"chapter_id"`
 	Title       string                             `json:"title"`
@@ -918,4 +966,40 @@ func (h *CourseHandler) GetLanguagesAndCategories(ctx *gin.Context) {
 	resp := newLanguageAndCategoryResponse(langs, cat)
 	handleSuccess(ctx, resp)
 
+}
+
+func (h *CourseHandler) GetCourseListForAdmin(ctx *gin.Context) {
+
+	courseList, err := h.svc.GetCourseListForAdmin(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	var responseData []CourseListResponse
+	for _, s := range courseList {
+		resp := util.Convert[domain.CourseListForAdmin, CourseListResponse](s)
+		responseData = append(responseData, *resp)
+	}
+	handleSuccess(ctx, responseData)
+
+}
+func (h *CourseHandler) GetCourseDetailsForAdmin(ctx *gin.Context) {
+
+	id := ctx.Param("course_id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	courseDetail, err := h.svc.GetCourseDetailsForAdmin(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := CourseDetailsForAdminResp(courseDetail)
+
+	handleSuccess(ctx, resp)
 }

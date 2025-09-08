@@ -38,7 +38,7 @@ func (r *AwsRepository) getAwsS3Client() *s3.S3 {
 func (r *AwsRepository) GetPreSignedURLSave(file *domain.UploadFile) (*domain.UploadFileResponse, error) {
 	s3Client := r.getAwsS3Client()
 
-	key := utils.GenerateFilename(file.UserId.String(), file.FolderType, file.FileName)
+	key := utils.GenerateFilename(file.Prefix, file.FileName)
 
 	if r.aws.Bucket == "" {
 		return nil, fmt.Errorf("S3 bucket name is missing in the configuration")

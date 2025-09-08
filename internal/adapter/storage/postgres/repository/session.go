@@ -35,7 +35,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 			"P.LASTNAME",
 			"P.BIO",
 			"P.COUNTRY",
-
 			"CASE WHEN COUNT(L.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT L.NAME), NULL), ',') END AS languages",
 			"CASE WHEN COUNT(CAT.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CAT.NAME), NULL), ',') END AS categories",
 			"PR.HOURLY_BASE_RATE",
@@ -47,6 +46,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
 		LeftJoin("COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID").
+		InnerJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
 		GroupBy(
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
@@ -697,4 +697,79 @@ func (r *SessionRepostory) GetSessionSummary(ctx context.Context) (*domain.Booki
 		return nil, err
 	}
 	return &stats, nil
+}
+func (r *SessionRepostory) GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error) {
+
+	var meetLink sql.NullString
+	query := `
+	SELECT
+		S.ID AS BOOKING_ID,
+		S.SESSION_PRICE,
+		S.MEET_LINK,
+		S.BOOKED_DATE,
+		P.FIRSTNAME AS Teacher_first_name,
+		P.LASTNAME AS STUDENT_LAST_NAME,
+		S.BOOKED_TIMES,
+		S.STATUS,
+		S.SPECIAL_REQUEST,
+		ARRAY_AGG(DISTINCT CC.NAME) AS CATEGORIES
+	FROM
+		SESSION_BOOKINGS S
+		LEFT JOIN USERS U ON U.ID = S.TUTOR_ID
+		LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+		LEFT JOIN INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID
+		LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+		LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
+	WHERE
+		S.STUDENT_ID = $1
+	GROUP BY
+		S.ID,
+		S.SESSION_PRICE,
+		S.MEET_LINK,
+		S.BOOKED_DATE,
+		P.FIRSTNAME,
+		P.LASTNAME,
+		S.BOOKED_TIMES,
+		S.STATUS,
+		S.SPECIAL_REQUEST
+	`
+
+	rows, err := r.DB.Query(ctx, query, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var bookings []*domain.StudentSessionBooking
+
+	for rows.Next() {
+		var b domain.StudentSessionBooking
+
+		err := rows.Scan(
+			&b.BookingID,
+			&b.SessionPrice,
+			&meetLink,
+			&b.BookedDate,
+			&b.StudentFirst,
+			&b.StudentLast,
+			&b.BookedTimes,
+			&b.Status,
+			&b.SpecialRequest,
+			&b.Categories,
+		)
+		if err != nil {
+			return nil, err
+		}
+		if meetLink.Valid {
+			b.MeetLink = meetLink.String
+		}
+
+		bookings = append(bookings, &b)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return bookings, nil
 }

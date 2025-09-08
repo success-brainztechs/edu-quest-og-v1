@@ -2,11 +2,9 @@
 package http
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 
-	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/util"
@@ -165,33 +163,15 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 		EmploymentStatus:  req.EmploymentStatus,
 		LinkedUrl:         req.LinkedUrl,
 		AudienceLevels:    req.AudienceLevels,
+		ProfilePhotoUrl:   req.ProfilePhotoUrl,
 		TeachingMethods:   req.TeachingMethods,
 	}
 
-	file := &domain.UploadFile{
-		FileName:   req.ProfilePhotoUrl,
-		UserId:     userPayload.UserId,
-		FolderType: constants.FolderProfilePicture,
-	}
-	url, err := h.awsService.GetPreSignedURLSave(file)
+	_, err := h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
-	instructor.ProfilePhotoUrl = url.Key
-
-	_, err = h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
-	if err != nil {
-		handleError(ctx, err)
-		return
-	}
-	urlFromS3, err := h.awsService.GetPreSignedURLRead(url.Key)
-	if err != nil {
-
-		return
-	}
-
-	fmt.Println("This is the profile pic", urlFromS3)
 
 	handleSuccess(ctx, instructor)
 
