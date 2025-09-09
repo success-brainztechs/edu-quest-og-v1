@@ -1829,6 +1829,8 @@ func (cr *CourseRepository) GetCourseDetailsForEnrolledStudent(ctx context.Conte
 			V.ID AS VIDEO,
 			V.VIDEO_URL,
 			V.TITLE AS VIDEO_TITLE,
+			V.ASSET_ID,
+			V.PLAYBACK_ID,
 			PDF.ID AS PDF_ID,
 			PDF.PDF_URL,
 			PDF.TITLE AS PDF_TITLE,
@@ -1951,6 +1953,8 @@ FROM
 			videoID               uuid.NullUUID
 			videoUrl              sql.NullString
 			videoTitle            sql.NullString
+			assetID               sql.NullString
+			playBackID            sql.NullString
 			pdfID                 uuid.NullUUID
 			pdfUrl                sql.NullString
 			pdfTitle              sql.NullString
@@ -1995,6 +1999,8 @@ FROM
 			&videoID,
 			&videoUrl,
 			&videoTitle,
+			&assetID,
+			&playBackID,
 			&pdfID,
 			&pdfUrl,
 			&pdfTitle,
@@ -2069,9 +2075,11 @@ FROM
 
 				if videoID.Valid {
 					lessonAgg.Video = &domain.Video{
-						Id:       videoID.UUID,
-						Title:    videoTitle.String,
-						VideoUrl: videoUrl.String,
+						Id:         videoID.UUID,
+						Title:      videoTitle.String,
+						VideoUrl:   videoUrl.String,
+						AssetID:    &assetID.String,
+						PlaybackID: &playBackID.String,
 					}
 				}
 

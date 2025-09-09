@@ -146,12 +146,12 @@ type InstructorAboutSkills struct {
 }
 
 type InstructorProfileAggregate struct {
-	BasicInfo      InstructorBasicInfo     `json:"basic_info"`
-	AboutAndSkills InstructorAboutSkills   `json:"about_and_skills"`
-	Certifications []Certificate           `json:"certifications"`
-	Educations     []Education             `json:"educations"`
-	Availability   []DayAndAvailablityData `json:"availability"`
-	Pricing        Pricing                 `json:"pricing"`
+	BasicInfo      InstructorBasicInfo      `json:"basic_info"`
+	AboutAndSkills InstructorAboutSkills    `json:"about_and_skills"`
+	Certifications []*Certificate           `json:"certifications"`
+	Educations     []*Education             `json:"educations"`
+	Availability   []*DayAndAvailablityData `json:"availability"`
+	Pricing        Pricing                  `json:"pricing"`
 }
 
 type InstructorAboutUpdate struct {

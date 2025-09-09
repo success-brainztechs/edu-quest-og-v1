@@ -74,11 +74,13 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
+	if req.Duration != "" {
+		_, err = time.ParseDuration(req.Duration)
+		if err != nil {
+			validationError(ctx, domain.ErrinDurationFormat)
+			return
+		}
 
-	_, err = time.ParseDuration(req.Duration)
-	if err != nil {
-		validationError(ctx, domain.ErrinDurationFormat)
-		return
 	}
 
 	var video domain.Video

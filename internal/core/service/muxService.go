@@ -42,7 +42,9 @@ func (s *muxService) CreateUploadURL(ctx context.Context) (*domain.UploadURL, er
 		NewAssetSettings: muxgo.CreateAssetRequest{
 			PlaybackPolicy: []muxgo.PlaybackPolicy{muxgo.PUBLIC},
 		},
-		Timeout: 3600,
+
+		CorsOrigin: "*",
+		Timeout:    3600,
 	}
 	upload, err := s.api.DirectUploadsApi.CreateDirectUpload(req)
 	if err != nil {
@@ -88,20 +90,24 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 		err = s.lessonService.UpdateLessonDuration(ctx, lesson_duration, vid.LessonID)
 
 		if err != nil {
+
 			return err
 		}
 
 		courseID, err := s.lessonService.GetCourseIDFromLessonID(ctx, video.LessonID)
 		if err != nil {
+
 			return err
 		}
 		courseDuration, err := s.CourseService.CalculateCourseDuration(ctx, courseID)
 		if err != nil {
+
 			return err
 		}
 
 		err = s.CourseService.UpdateCourseDuration(ctx, courseDuration, courseID)
 		if err != nil {
+
 			return err
 		}
 	}

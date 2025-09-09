@@ -274,6 +274,13 @@ func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID
 	if err != nil {
 		return nil, err
 	}
+	if receivedCourse.Profile.ProfilePic != "" {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.Profile.ProfilePic)
+		if err != nil {
+			return nil, err
+		}
+		receivedCourse.Profile.ProfilePic = presignedURL
+	}
 
 	if receivedCourse.CoverImage != "" {
 		presignedURL, err := s.AwsService.GetPreSignedURLRead(receivedCourse.CoverImage)

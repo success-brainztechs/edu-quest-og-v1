@@ -215,6 +215,8 @@ type PdfResponsForStudent struct {
 type VideoResponse struct {
 	VideoTitle string `json:"title"`
 	ContentUrl string `json:"content_url"`
+	AssetID    string `json:"asset_id"`
+	PlayBackID string `json:"playback_id"`
 }
 type PdfResponse struct {
 	PdfTitle   string `json:"title"`
@@ -304,6 +306,8 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 				lessonResp.Video = &VideoResponse{
 					VideoTitle: lesson.Video.Title,
 					ContentUrl: lesson.Video.VideoUrl,
+					AssetID:    *lesson.Video.AssetID,
+					PlayBackID: *lesson.Video.PlaybackID,
 				}
 			}
 

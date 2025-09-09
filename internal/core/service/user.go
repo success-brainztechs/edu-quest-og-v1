@@ -739,7 +739,30 @@ func (s *UserService) GetInstructorListForAdmin(ctx context.Context) ([]*domain.
 	return s.repo.GetInstructorListForAdmin(ctx)
 }
 func (s *UserService) GetInstructorDetailsByAdminFromProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
-	return s.repo.GetInstructorDetailsByInstructorProfileId(ctx, profileID)
+
+	profile, err := s.repo.GetInstructorDetailsByInstructorProfileId(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, cer := range profile.Certifications {
+		presignedURL, err := s.awsService.GetPreSignedURLRead(cer.CertificateFileUrl)
+		if err != nil {
+			return nil, err
+		}
+		cer.CertificateFileUrl = presignedURL
+
+	}
+	for _, edu := range profile.Educations {
+		presignedURL, err := s.awsService.GetPreSignedURLRead(edu.DegreeCertificateUrl)
+		if err != nil {
+			return nil, err
+		}
+		edu.DegreeCertificateUrl = presignedURL
+
+	}
+
+	return profile, nil
 }
 func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error {
 	verification, err := s.repo.GetVerificationFromProfileID(ctx, profileID)
