@@ -114,16 +114,17 @@ type TutorSessionBooking struct {
 	SpecialRequest string    `json:"special_request"`
 }
 type StudentSessionBooking struct {
-	MeetLink       string    `json:"meeting_link"`
-	BookingID      uuid.UUID `json:"booking_id"`
-	SessionPrice   float64   `json:"session_price"`
-	BookedDate     time.Time `json:"booked_date"`
-	StudentFirst   string    `json:"instructor_first_name"`
-	StudentLast    string    `json:"instructor_last_name"`
-	BookedTimes    []string  `json:"booked_times"`
-	Status         string    `json:"status"`
-	SpecialRequest string    `json:"special_request"`
-	Categories     []string  `json:"categories"`
+	MeetLink          string    `json:"meeting_link"`
+	BookingID         uuid.UUID `json:"booking_id"`
+	SessionPrice      float64   `json:"session_price"`
+	BookedDate        time.Time `json:"booked_date"`
+	TeacherFirst      string    `json:"instructor_first_name"`
+	TeacherLast       string    `json:"instructor_last_name"`
+	TeacherProfilePic string    `json:"instructor_profile_picture"`
+	BookedTimes       []string  `json:"booked_times"`
+	Status            string    `json:"status"`
+	SpecialRequest    string    `json:"special_request"`
+	Categories        []string  `json:"categories"`
 }
 type TutorStats struct {
 	NumberOfBookings int     `json:"no_of_bookings"`

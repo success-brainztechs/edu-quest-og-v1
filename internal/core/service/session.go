@@ -188,5 +188,21 @@ func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.Instructo
 	return s.repo.GetInstructors(ctx)
 }
 func (s *SessionService) GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error) {
-	return s.repo.GetStudentSessionBookings(ctx, studentID)
+	bookings, err := s.repo.GetStudentSessionBookings(ctx, studentID)
+	if err != nil {
+		return nil, err
+	}
+	for _, books := range bookings {
+
+		if books.TeacherProfilePic == "" {
+			continue
+		}
+
+		profilePresignedURL, err := s.AwsService.GetPreSignedURLRead(books.TeacherProfilePic)
+		if err != nil {
+			return nil, err
+		}
+		books.TeacherProfilePic = profilePresignedURL
+	}
+	return bookings, nil
 }
