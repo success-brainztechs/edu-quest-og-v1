@@ -48,6 +48,7 @@ func (s *muxService) CreateUploadURL(ctx context.Context) (*domain.UploadURL, er
 	}
 	upload, err := s.api.DirectUploadsApi.CreateDirectUpload(req)
 	if err != nil {
+		fmt.Println("Error creating upload URL:", err)
 		return nil, err
 	}
 	if upload.Data.Id == "" || upload.Data.Url == "" {
