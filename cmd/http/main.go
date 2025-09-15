@@ -10,6 +10,7 @@ import (
 	auth "github.com/brainztechs/edu-quest/internal/adapter/auth/jwt"
 	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/brainztechs/edu-quest/internal/adapter/handler/http"
+	"github.com/brainztechs/edu-quest/internal/adapter/logger"
 	awsRepository "github.com/brainztechs/edu-quest/internal/adapter/storage/aws"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres/repository"
@@ -21,7 +22,6 @@ import (
 )
 
 func main() {
-
 	// Load environment variables
 	config, err := config.New()
 	if err != nil {
@@ -29,10 +29,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	logger.Set(config.App)
+	ctx := context.Background()
 	slog.Info("Starting the application", "app", config.App.Name, "env", config.App.Env)
 
 	// Init database
-	ctx := context.Background()
 	db, err := postgres.New(ctx, config.DB)
 	if err != nil {
 		slog.Error("Error initializing database connection", "error", err)
