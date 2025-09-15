@@ -145,7 +145,6 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		Pdf:     &pdf,
 		Quiz:    &quizAgg,
 	}
-
 	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
 	if err != nil {
 		handleError(ctx, err)
