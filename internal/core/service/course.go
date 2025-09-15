@@ -20,9 +20,19 @@ type CourseService struct {
 	chapterRepo       port.ChaptersRepository
 	lessonRepo        port.LessonRepository
 	quizRepo          port.QuizRepository
+	auditService      port.AuditService
 }
 
-func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService, ratingService port.RatingsRepository, chapterRepo port.ChaptersRepository, lessonRepo port.LessonRepository, quizRepo port.QuizRepository) *CourseService {
+func NewCourseService(
+	repo port.CourseRepository,
+	eservice port.EnrollmentService,
+	Awssvc port.AwsService,
+	ratingService port.RatingsRepository,
+	chapterRepo port.ChaptersRepository,
+	lessonRepo port.LessonRepository,
+	quizRepo port.QuizRepository,
+	auditService port.AuditService,
+	) *CourseService {
 	return &CourseService{
 		repo:              repo,
 		enrollmentService: eservice,
@@ -31,10 +41,11 @@ func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentServic
 		chapterRepo:       chapterRepo,
 		lessonRepo:        lessonRepo,
 		quizRepo:          quizRepo,
+		auditService:      auditService,
 	}
 }
 
-func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAggegate) (*domain.CourseAggegate, error) {
+func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error) {
 
 	exists, err := s.repo.IsCourseTitleExists(ctx, c.Courses.CourseTitle, c.Courses.CreatedBy)
 	if err != nil {
@@ -62,7 +73,29 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	if err != nil {
 		return nil, err
 	}
+	afterMap, err := StructToMap(course)
+	if err != nil {
+		return nil, err
+	}
 
+	audit := &domain.AuditLog{
+		ActorId:    c.CreatedBy,
+		ActorRole:  "Instructor",
+		EntityType: "Course",
+		EntityId:   course.ID,
+		Action:     "course.create",
+		OccurredAt: time.Now(),
+		IpAddress:  meta.IPAddress,
+		UserAgent:  meta.UserAgent,
+		DiffJson: map[string]any{
+			"before": nil,
+			"after":  afterMap,
+		},
+	}
+	err = s.auditService.CreateAudit(ctx, audit)
+	if err != nil {
+		return nil, err
+	}
 	return course, nil
 
 }
@@ -94,7 +127,7 @@ func (s *CourseService) GetCourse(ctx context.Context, c *domain.Courses) ([]dom
 
 }
 
-func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error) {
+func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string, meta *domain.Meta) (*domain.Courses, error) {
 
 	id, err := s.repo.GetCategoryIdByCategoryName(ctx, courseCategory)
 	if err != nil {
@@ -133,9 +166,36 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 	c.ID = existingCourse.ID
 
 	updatedCourse, err := s.repo.UpdateCourse(ctx, c)
-
 	if err != nil {
 		return nil, err
+	}
+
+	beforeMap, err := StructToMap(existingCourse)
+	if err != nil {
+		return nil, err
+	}
+	afterMap, err := StructToMap(updatedCourse)
+	if err != nil {
+		return nil, err
+	}
+
+	diff := ComputeDiff(beforeMap, afterMap)
+	if diff != nil {
+		audit := &domain.AuditLog{
+			ActorId:    updatedCourse.CreatedBy,
+			ActorRole:  "Instructor",
+			EntityType: "Course",
+			EntityId:   updatedCourse.ID,
+			Action:     "course.update",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson:   diff,
+		}
+		err = s.auditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return updatedCourse, nil
 
@@ -726,21 +786,83 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 
 }
 
-func (s *CourseService) UpdateCoursePrice(ctx context.Context, price *domain.Price) error {
-	return s.repo.UpdateCoursePrice(ctx, price)
+func (s *CourseService) UpdateCoursePrice(ctx context.Context, price *domain.Price, meta *domain.Meta) error {
+
+	course, err := s.repo.GetCourseByID(ctx, price.CourseID)
+	if err != nil {
+		return nil
+	}
+
+	updatedPrice, err := s.repo.UpdateCoursePrice(ctx, price)
+	if err != nil {
+		return err
+	}
+
+	beforeMap, err := StructToMap(course)
+	if err != nil {
+		return err
+	}
+	afterMap, err := StructToMap(updatedPrice)
+	if err != nil {
+		return err
+	}
+
+	diff := ComputeDiff(beforeMap, afterMap)
+	if diff != nil { // only log if something actually changed
+		audit := &domain.AuditLog{
+			ActorId:    price.UserId,
+			ActorRole:  "Instructor",
+			EntityType: "Course",
+			EntityId:   price.CourseID,
+			Action:     "course.update",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson:   diff,
+		}
+		err = s.auditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+
 }
 func (s *CourseService) UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error {
 	return s.repo.UpdateCourseDuration(ctx, duration, courseID)
 }
-func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID) error {
+func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID, meta *domain.Meta) error {
 
 	course, err := s.repo.GetCourseByID(ctx, courseId)
 	if err != nil {
 
-		return domain.ErrDataNotFound
+		return err
 	}
 
 	err = s.repo.DeleteCourseByID(ctx, course.ID)
+	if err != nil {
+		return err
+	}
+	beforeMap, err := StructToMap(course)
+	if err != nil {
+		return err
+	}
+
+	audit := &domain.AuditLog{
+		ActorId:    meta.UserID,
+		ActorRole:  "Instructor",
+		EntityType: "Course",
+		EntityId:   course.ID,
+		Action:     "course.delete",
+		OccurredAt: time.Now(),
+		IpAddress:  meta.IPAddress,
+		UserAgent:  meta.UserAgent,
+		DiffJson: map[string]any{
+			"before": beforeMap,
+			"after":  nil,
+		},
+	}
+	err = s.auditService.CreateAudit(ctx, audit)
 	if err != nil {
 		return err
 	}

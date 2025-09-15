@@ -16,7 +16,7 @@ type Courses struct {
 	CreatedBy            uuid.UUID `json:"created_by"`
 	Status               string    `json:"status"`
 	Price                float64   `json:"price"`
-	Pricing              string    `json:"pricing"`
+	Pricing              string    `json:"pricing_type"`
 	Rating               float64   `json:"rating"`
 	Duration             string    `json:"duration"`
 	EnrolledStudentCount int       `json:"enrolled_student"`
@@ -93,7 +93,7 @@ type CourseListForEnrolledStudent struct {
 	TotalLesson     int     `json:"total_lesson"`
 	CompletedLesson int     `json:"completed_lesson"`
 	TimeLeft        string  `json:"time_left"`
-	ProgressPercent float32 `json:"progress"`
+	ProgressPercent float64 `json:"progress"`
 	IsComplted      bool    `json:"is_completed"`
 }
 type CourseWithInstructor struct {
@@ -107,8 +107,9 @@ type CourseWithInstructor struct {
 }
 type Price struct {
 	CourseID    uuid.UUID
-	Price       float64 `json:"price"`
-	PricingType string  `json:"pricing_type"`
+	Price       float64   `json:"price"`
+	PricingType string    `json:"pricing_type"`
+	UserId      uuid.UUID `json:"user_id"`
 }
 
 type Language struct {

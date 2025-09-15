@@ -74,10 +74,10 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 		}
 		playback := asset.PlaybackIDs[0]
 		vid := &domain.Video{
-			AssetID:    &asset.ID,
-			UploadID:   &asset.UploadID,
-			Duration:   &asset.Duration,
-			PlaybackID: &playback.ID,
+			AssetID:    asset.ID,
+			UploadID:   asset.UploadID,
+			Duration:   asset.Duration,
+			PlaybackID: playback.ID,
 		}
 
 		video, err := s.lessonService.UpdateMuxData(ctx, vid)
@@ -86,7 +86,7 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 
 			return err
 		}
-		lesson_duration := util.SecondsToDurationFormat(*video.Duration)
+		lesson_duration := util.SecondsToDurationFormat(video.Duration)
 
 		err = s.lessonService.UpdateLessonDuration(ctx, lesson_duration, vid.LessonID)
 

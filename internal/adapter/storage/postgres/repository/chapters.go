@@ -137,7 +137,7 @@ func (cr *ChaptersRepository) UpdateChapter(ctx context.Context, chapter *domain
 		Set("description", sq.Expr("COALESCE(?, description)", description)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": chapter.ID}).
-		Suffix("RETURNING id,course_id,title, description, updated_at").
+		Suffix("RETURNING id,course_id,title, description, updated_at", "status").
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
@@ -151,6 +151,7 @@ func (cr *ChaptersRepository) UpdateChapter(ctx context.Context, chapter *domain
 		&chapter.Title,
 		&chapter.Description,
 		&chapter.UpdatedAt,
+		&chapter.Status,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("chapter not found; update failed")

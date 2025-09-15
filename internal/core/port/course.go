@@ -10,9 +10,7 @@ import (
 //go:generate mockgen -source=course.go -destination=mock/course.go -package=mock
 type CourseRepository interface {
 	GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error)
-
 	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
-
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	IsCourseTitleExists(ctx context.Context, title string, createdBy uuid.UUID) (bool, error)
 	GetCourse(ctx context.Context, course *domain.Courses) ([]*domain.Courses, error)
@@ -22,7 +20,6 @@ type CourseRepository interface {
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	DeleteCourseByID(ctx context.Context, courseID uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
-
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 	GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
 	GetChapterCount(ctx context.Context, course_id uuid.UUID) (int, error)
@@ -34,7 +31,6 @@ type CourseRepository interface {
 	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
 	GetLessondurationsFromCourseID(ctx context.Context, courseID uuid.UUID) ([]*string, error)
 	UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error
-	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
 	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
 	GetLanguages(ctx context.Context) ([]*domain.Language, error)
 	GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error)
@@ -46,18 +42,19 @@ type CourseRepository interface {
 	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
 	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
 	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
+	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) (*domain.Price, error)
 }
 type CourseService interface {
-	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
+	RegisterCourse(ctx context.Context, course *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error)
 	GetCourse(ctx context.Context, c *domain.Courses) ([]domain.CourseListAggregate, error)
 	GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error)
 	AssistNewLessonInsertion(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error)
 	AssistOldLessonUpdation(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error)
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
-	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
 	UpdateAllCourseChapters(ctx context.Context, allChapterAggregate *domain.UpdateCourseContentAggregate, userId uuid.UUID) (*domain.UpdateCourseContentAggregate, error)
 	UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID) error
-	DeleteCourse(ctx context.Context, courseId uuid.UUID) error
+	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string, meta *domain.Meta) (*domain.Courses, error)
+	DeleteCourse(ctx context.Context, courseId uuid.UUID, meta *domain.Meta) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
 	GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error)
@@ -70,7 +67,6 @@ type CourseService interface {
 	UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error
 	CalculateCourseDuration(ctx context.Context, courseID uuid.UUID) (string, error)
 	UpdateCourseRating(ctx context.Context) error
-	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error
 	UpdateEnrolledStudents(ctx context.Context, courseID uuid.UUID) error
 	GetLanguagesAndCategories(ctx context.Context) ([]*domain.Language, []*domain.CourseCategory, error)
 	GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error)
@@ -81,4 +77,5 @@ type CourseService interface {
 	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
 	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
 	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
+	UpdateCoursePrice(ctx context.Context, pricing *domain.Price, meta *domain.Meta) error
 }

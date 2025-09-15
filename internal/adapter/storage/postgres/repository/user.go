@@ -13,7 +13,6 @@ import (
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/lib/pq"
 )
 
 type UserRepository struct {
@@ -2242,27 +2241,27 @@ func (r *UserRepository) GetUserStatsForAdmin(ctx context.Context) (*domain.Admi
 	return &stats, nil
 }
 func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
+
 	sqlStr, args, err := sq.
 		Select(
 			"IP.ID",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
 			"P.EMAIL",
-			"COALESCE(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CC.NAME), NULL), '{}')",
+			"COALESCE(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CC.NAME), NULL), 'General')",
 			"IP.CREATED_AT",
-			"IP.IS_VERIFIED",
-		).
+			"IP.IS_VERIFIED").
 		From("INSTRUCTOR_PROFILE IP").
 		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID AND P.DELETED_AT IS NULL").
 		LeftJoin("INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID").
-		GroupBy("IP.ID, P.FIRSTNAME, P.LASTNAME, P.EMAIL, IP.CREATED_AT, IP.IS_VERIFIED").
+		GroupBy("IP.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,IP.CREATED_AT,IP.IS_VERIFIED").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
 		return nil, err
 	}
-
 	rows, err := r.DB.Query(ctx, sqlStr, args...)
 	if err != nil {
 		return nil, err
@@ -2271,21 +2270,20 @@ func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*doma
 
 	var profiles []*domain.AdminInstructorList
 	for rows.Next() {
+
 		var p domain.AdminInstructorList
-		err = rows.Scan(
-			&p.ID,
+		err = rows.Scan(&p.ID,
 			&p.FirstName,
 			&p.LastName,
 			&p.Email,
-			pq.Array(&p.CourseCategories),
+			&p.CourseCategories,
 			&p.Submitted,
-			&p.IsVerifed,
-		)
+			&p.IsVerifed)
+		profiles = append(profiles, &p)
 		if err != nil {
 			return nil, err
 		}
-		profiles = append(profiles, &p)
 	}
+	return profiles, err
 
-	return profiles, nil
 }

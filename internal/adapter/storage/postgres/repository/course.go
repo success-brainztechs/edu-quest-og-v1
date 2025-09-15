@@ -141,10 +141,28 @@ func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.
 }
 func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error) {
 	var course domain.Courses
-	var deleted_at sql.NullTime
+	var duration, status, pricingType sql.NullString
+
+	var enrolledStudent sql.NullInt64
+	var price sql.NullFloat64
 
 	query, args, err := sq.
-		Select("id", "title", "level", "cover_image", "category_id", "deleted_at").
+		Select("id",
+			"title",
+			"level",
+			"description",
+			"created_by",
+			"category_id",
+			"cover_image",
+			"created_at",
+			"updated_at",
+			"price",
+			"course_duration",
+			"status",
+			"about_the_course",
+			"prerequisites",
+			"pricing_type",
+			"enrolled_student").
 		From("courses").
 		Where(sq.Eq{"id": courseID}).
 		Where("deleted_at IS NULL").
@@ -158,10 +176,35 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 		&course.ID,
 		&course.CourseTitle,
 		&course.CourseLevel,
-		&course.CoverImage,
+		&course.CourseDescription,
+		&course.CreatedBy,
 		&course.Category,
-		&deleted_at,
+		&course.CoverImage,
+		&course.CreatedAt,
+		&course.UpdatedAt,
+		&price,
+		&duration,
+		&status,
+		&course.AboutTheCourse,
+		&course.Prerequisites,
+		&pricingType,
+		&enrolledStudent,
 	)
+	if price.Valid {
+		course.Price = price.Float64
+	}
+	if duration.Valid {
+		course.Duration = duration.String
+	}
+	if status.Valid {
+		course.Status = status.String
+	}
+	if pricingType.Valid {
+		course.PricingType = pricingType.String
+	}
+	if enrolledStudent.Valid {
+		course.EnrolledStudentCount = int(enrolledStudent.Int64)
+	}
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -374,24 +417,31 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 
 	return courses, nil
 }
-func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, pricing *domain.Price) error {
+func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, pricing *domain.Price) (*domain.Price, error) {
 	query, args, err := sq.
 		Update("courses").
 		Set("price", pricing.Price).
 		Set("pricing_type", pricing.PricingType).
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": pricing.CourseID}).
+		Suffix("RETURNING price, pricing_type").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, execErr := cr.DB.Exec(ctx, query, args...)
 
-	if execErr != nil {
-		return execErr
+	var result domain.Price
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&result.Price,
+		&result.PricingType,
+	)
+
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	return &result, nil
 
 }
 func (cr *CourseRepository) UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error {
@@ -2094,8 +2144,8 @@ FROM
 						Id:         videoID.UUID,
 						Title:      videoTitle.String,
 						VideoUrl:   videoUrl.String,
-						AssetID:    &assetID.String,
-						PlaybackID: &playBackID.String,
+						AssetID:    assetID.String,
+						PlaybackID: playBackID.String,
 					}
 				}
 

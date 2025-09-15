@@ -16,10 +16,9 @@ func NewAuditRepository(db *postgres.DB) *AuditRepository {
 	return &AuditRepository{DB: db}
 }
 
-func (r *AuditRepository) CreateAudit(ctx context.Context, audit domain.AuditLog) error {
+func (r *AuditRepository) CreateAudit(ctx context.Context, audit *domain.AuditLog) error {
 	query := sq.Insert("audit_logs").
 		Columns(
-			"id",
 			"actor_id",
 			"actor_role",
 			"entity_type",
@@ -31,16 +30,15 @@ func (r *AuditRepository) CreateAudit(ctx context.Context, audit domain.AuditLog
 			"occurred_at",
 		).
 		Values(
-			audit.Id,
-			audit.ActorId,
-			audit.ActorRole,
-			audit.EntityType,
-			audit.EntityId,
-			audit.Action,
-			audit.DiffJson,
-			audit.IpAddress,
-			audit.UserAgent,
-			audit.OccurredAt,
+			&audit.ActorId,
+			&audit.ActorRole,
+			&audit.EntityType,
+			&audit.EntityId,
+			&audit.Action,
+			&audit.DiffJson,
+			&audit.IpAddress,
+			&audit.UserAgent,
+			&audit.OccurredAt,
 		).
 		PlaceholderFormat(sq.Dollar)
 

@@ -42,9 +42,9 @@ type LessonRepository interface {
 }
 
 type LessonService interface {
-	Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error)
-	UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate) (*domain.UpdateLessonAggregate, error)
-	DeleteLesson(ctx context.Context, lesson *domain.Lessons) error
+	Newlesson(ctx context.Context, lss *domain.LessonAggregate, meta *domain.Meta) (*domain.LessonAggregate, error)
+	UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate, meta *domain.Meta) (*domain.UpdateLessonAggregate, error)
+	DeleteLesson(ctx context.Context, lesson *domain.Lessons, meta *domain.Meta) error
 	GetLessonCountByCourseID(ctx context.Context, courseID uuid.UUID) (int, error)
 	GetLessonCountByChapterId(ctx context.Context, chapterID uuid.UUID) (int, error)
 	GetChapterIDFromLessonID(ctx context.Context, lessonId uuid.UUID) (uuid.UUID, error)

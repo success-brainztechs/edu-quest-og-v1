@@ -110,6 +110,7 @@ func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.C
 
 func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error) {
 	var rating, price sql.NullFloat64
+	var progressPercent sql.NullFloat64
 	var totalCount int
 
 	query := sq.
@@ -189,7 +190,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			&course.Category,
 			&course.CoverImage,
 			&categoryName,
-			&course.ProgressPercent,
+			&progressPercent,
 			&course.CreatedAt,
 			&isCompleted,
 			&lessonCount,
@@ -197,6 +198,9 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 		)
 		if err != nil {
 			return nil, 0, err
+		}
+		if progressPercent.Valid {
+			course.ProgressPercent = price.Float64
 		}
 		if price.Valid {
 			course.Price = price.Float64

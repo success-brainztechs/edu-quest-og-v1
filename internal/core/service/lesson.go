@@ -11,18 +11,20 @@ import (
 )
 
 type LessonService struct {
-	Repo       port.LessonRepository
-	AwsService port.AwsService
+	Repo         port.LessonRepository
+	AwsService   port.AwsService
+	AuditService port.AuditService
 }
 
-func NewLessonService(repo port.LessonRepository, awsSvc port.AwsService) *LessonService {
+func NewLessonService(repo port.LessonRepository, awsSvc port.AwsService, auditService port.AuditService) *LessonService {
 	return &LessonService{
-		Repo:       repo,
-		AwsService: awsSvc,
+		Repo:         repo,
+		AwsService:   awsSvc,
+		AuditService: auditService,
 	}
 }
 
-func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggregate) (*domain.LessonAggregate, error) {
+func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggregate, meta *domain.Meta) (*domain.LessonAggregate, error) {
 	lss.ID = uuid.New()
 	lss.CreatedAt = time.Now()
 	lss.UpdatedAt = time.Now()
@@ -51,6 +53,7 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 	if exists {
 		return nil, domain.ErrSameLesson
 	}
+
 	lesson, err := ls.Repo.CreateLesson(ctx, lss)
 	if err != nil {
 		return nil, err
@@ -71,12 +74,65 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		}
 
 	}
+	switch lss.LessonType {
+	case "video":
+		lss.Video.LessonID = lss.ID
+		afterMap, err := StructToMap(lss.Video)
+		if err != nil {
+			return nil, err
+		}
+
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Instructor",
+			EntityType: "Course.lesson.video",
+			EntityId:   lesson.ID,
+			Action:     "lesson.create",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson: map[string]any{
+				"before": nil,
+				"after":  afterMap,
+			},
+		}
+		err = ls.AuditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return nil, err
+		}
+	case "pdf":
+		lss.Pdf.LessonID = lss.ID
+		afterMap, err := StructToMap(lss)
+		if err != nil {
+			return nil, err
+		}
+
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Instructor",
+			EntityType: "Course.lesson.pdf",
+			EntityId:   lesson.ID,
+			Action:     "lesson.create",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson: map[string]any{
+				"before": nil,
+				"after":  afterMap,
+			},
+		}
+		err = ls.AuditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return nil, err
+		}
+
+	}
 
 	return lesson, nil
 
 }
 
-func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate) (*domain.UpdateLessonAggregate, error) {
+func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLessonAggregate, meta *domain.Meta) (*domain.UpdateLessonAggregate, error) {
 
 	lesson, err := ls.Repo.GetLessonsByID(ctx, lss.Id)
 	if err != nil {
@@ -107,6 +163,34 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 
 		lss.Pdf = updatedLessonPdf
 
+		beforeMap, err := StructToMap(lesson_pdf)
+		if err != nil {
+			return nil, err
+		}
+		afterMap, err := StructToMap(updatedLessonPdf)
+		if err != nil {
+			return nil, err
+		}
+
+		diff := ComputeDiff(beforeMap, afterMap)
+		if diff != nil {
+			audit := &domain.AuditLog{
+				ActorId:    meta.UserID,
+				ActorRole:  "Instructor",
+				EntityType: "Course",
+				EntityId:   lesson.ID,
+				Action:     "course.update.pdf",
+				OccurredAt: time.Now(),
+				IpAddress:  meta.IPAddress,
+				UserAgent:  meta.UserAgent,
+				DiffJson:   diff,
+			}
+			err = ls.AuditService.CreateAudit(ctx, audit)
+			if err != nil {
+				return nil, err
+			}
+		}
+
 	case "video":
 		lesson_video, err := ls.Repo.GetVideoByLessonId(ctx, lesson.ID)
 		if err != nil {
@@ -125,6 +209,33 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 		}
 
 		lss.Video = updatedLessonVideo
+		beforeMap, err := StructToMap(lesson_video)
+		if err != nil {
+			return nil, err
+		}
+		afterMap, err := StructToMap(updatedLessonVideo)
+		if err != nil {
+			return nil, err
+		}
+
+		diff := ComputeDiff(beforeMap, afterMap)
+		if diff != nil {
+			audit := &domain.AuditLog{
+				ActorId:    meta.UserID,
+				ActorRole:  "Instructor",
+				EntityType: "Lesson",
+				EntityId:   lesson.ID,
+				Action:     "course.update.video",
+				OccurredAt: time.Now(),
+				IpAddress:  meta.IPAddress,
+				UserAgent:  meta.UserAgent,
+				DiffJson:   diff,
+			}
+			err = ls.AuditService.CreateAudit(ctx, audit)
+			if err != nil {
+				return nil, err
+			}
+		}
 
 	case "quiz":
 		lesson_quiz, err := ls.Repo.GetQuizByLessonId(ctx, lesson.ID)
@@ -183,7 +294,7 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 	return lss, nil
 }
 
-func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) error {
+func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons, meta *domain.Meta) error {
 
 	less, err := s.Repo.GetLessonsByID(ctx, lss.ID)
 
@@ -206,8 +317,30 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons) e
 		if err != nil {
 			return err
 		}
+		beforeMap, err := StructToMap(lesson_pdf)
+		if err != nil {
+			return err
+		}
 
 		err = s.Repo.DeleteLessonByID(ctx, less.ID)
+		if err != nil {
+			return err
+		}
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Instructor",
+			EntityType: "course.lesson.pdf",
+			EntityId:   less.ID,
+			Action:     "lesson.create",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson: map[string]any{
+				"before": beforeMap,
+				"after":  nil,
+			},
+		}
+		err = s.AuditService.CreateAudit(ctx, audit)
 		if err != nil {
 			return err
 		}

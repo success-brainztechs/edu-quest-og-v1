@@ -36,6 +36,18 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 		return
 	}
 
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
 	id := ctx.Param("id")
 
 	parsedID, err := uuid.Parse(id)
@@ -45,6 +57,9 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 		return
 	}
 
+	meta := extractMeta(ctx)
+	meta.UserID = tokenPayload.UserId
+
 	chapter := &domain.Chapters{
 		Title:       req.Title,
 		Description: req.Description,
@@ -52,7 +67,7 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 		CourseID:    parsedID,
 	}
 
-	newChapter, err := h.svc.CreateChapter(ctx, chapter)
+	newChapter, err := h.svc.CreateChapter(ctx, chapter, &meta)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -100,10 +115,10 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
+	meta := extractMeta(ctx)
+	meta.UserID = tokenPayload.UserId
 
-	userID := tokenPayload.UserId
-
-	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, userID)
+	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, &meta)
 
 	if err != nil {
 		handleError(ctx, err)
@@ -126,7 +141,21 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 	chapter := &domain.Chapters{
 		ID: parsedChapterID,
 	}
-	err = h.svc.DeleteChapter(ctx, chapter)
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	meta := extractMeta(ctx)
+	meta.UserID = tokenPayload.UserId
+	err = h.svc.DeleteChapter(ctx, chapter, &meta)
 
 	if err != nil {
 		handleError(ctx, err)

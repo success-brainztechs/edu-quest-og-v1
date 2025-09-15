@@ -26,11 +26,17 @@ func normalizeDay(day string) string {
 	if day == "" {
 		return ""
 	}
-	return strings.Title(strings.ToLower(day))
+	return strings.ToLower(day)
 }
 
 // validateDay checks if the day string is valid
 func validateDay(day string) bool {
 	_, ok := validDays[day]
 	return ok
+}
+func extractMeta(c *gin.Context) domain.Meta {
+	return domain.Meta{
+		UserAgent: c.Request.UserAgent(),
+		IPAddress: c.ClientIP(),
+	}
 }

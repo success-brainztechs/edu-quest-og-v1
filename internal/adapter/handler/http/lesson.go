@@ -24,7 +24,7 @@ type VideoRequest struct {
 	Id       *string `json:"ïd,omitempty"`
 	Title    string  `json:"title"  binding:"required,min=3" `
 	VideoUrl string  `json:"content_url"`
-	UploadId *string `json:"video_upload_id"`
+	UploadId string  `json:"video_upload_id"`
 }
 type PdfRequest struct {
 	Id     *string `json:"ïd,omitempty"`
@@ -60,6 +60,17 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 
+	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
 	}
 
 	cid := ctx.Param("chapter_id")
@@ -145,7 +156,9 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		Pdf:     &pdf,
 		Quiz:    &quizAgg,
 	}
-	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate)
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
+	newLesson, err := h.svc.Newlesson(ctx, lessonAggregate, &meta)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -218,6 +231,17 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		validationError(ctx, err)
+		return
+	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
@@ -368,8 +392,10 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 		//New
 
 	}
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
-	updatedLesson, err := lh.svc.UpdateLesson(ctx, updateLessonAggregate)
+	updatedLesson, err := lh.svc.UpdateLesson(ctx, updateLessonAggregate, &meta)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -482,12 +508,24 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
 
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 	lesson := &domain.Lessons{
 		ID: parsedLessonID,
 	}
 
-	err = lh.svc.DeleteLesson(ctx, lesson)
+	err = lh.svc.DeleteLesson(ctx, lesson, &meta)
 
 	if err != nil {
 		handleError(ctx, err)

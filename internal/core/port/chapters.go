@@ -18,8 +18,8 @@ type ChaptersRepository interface {
 }
 
 type ChapterService interface {
-	CreateChapter(ctx context.Context, course *domain.Chapters) (*domain.Chapters, error)
-	UpdateChapters(ctx context.Context, chapter *domain.Chapters, userID uuid.UUID) (*domain.Chapters, error)
-	DeleteChapter(ctx context.Context, chapter *domain.Chapters) error
+	CreateChapter(ctx context.Context, course *domain.Chapters, meta *domain.Meta) (*domain.Chapters, error)
+	UpdateChapters(ctx context.Context, chapter *domain.Chapters, meta *domain.Meta) (*domain.Chapters, error)
+	DeleteChapter(ctx context.Context, chapter *domain.Chapters, meta *domain.Meta) error
 	UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error
 }

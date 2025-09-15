@@ -68,6 +68,11 @@ func main() {
 	seedRepo := repository.NewSeedRepository(db)
 	seedService := service.NewSeedService(seedRepo)
 	seedHandler := http.NewSeedHandler(seedService)
+
+	//audit Repo
+	auditRepo := repository.NewAuditRepository(db)
+	auditService := service.NewAuditService(auditRepo)
+
 	// Create the job channel to serve as an adapter port.
 	jobChan := make(chan domain.Job, 10) // Buffered channel for demo purposes.
 
@@ -81,12 +86,17 @@ func main() {
 	courseRepo := repository.NewCourseRepository(db)
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
+
 	paymentRepo := repository.NewPaymentRepository(db)
 	paymentService := service.NewPaymentService(paymentRepo)
+
 	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
 	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository)
+
 	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService)
+
 	authService := service.NewAuthService(userRepo, token)
+
 	userHandler := http.NewUserHandler(userService, authService, awsService)
 
 	authHandler := http.NewAuthHandler(authService)
@@ -106,17 +116,17 @@ func main() {
 	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, LessonRepo, emailService, ProgressRepo, paymentService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 	chapterRepo := repository.NewChapterRepository(db)
-	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo, auditService)
 	courseHander := http.NewCourseHandler(courseService)
 
-	LessonService := service.NewLessonService(LessonRepo, awsService)
+	LessonService := service.NewLessonService(LessonRepo, awsService, auditService)
 	LessonHandler := http.NewLessonHandler(LessonService, courseService)
 	muxService := service.NewMuxService(LessonService, courseService)
 	muxHandler := http.NewmuxHandler(muxService)
 	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
-	chapterService := service.NewChapterService(chapterRepo, courseRepo)
+	chapterService := service.NewChapterService(chapterRepo, courseRepo, auditService)
 	chapterHandler := http.NewChapterHandler(chapterService)
 
 	QuizService := service.NewQuizService(QuizRepo, LessonRepo)

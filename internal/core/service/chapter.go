@@ -12,17 +12,19 @@ import (
 )
 
 type ChapterService struct {
-	repo       port.ChaptersRepository
-	courserepo port.CourseRepository
+	repo         port.ChaptersRepository
+	courserepo   port.CourseRepository
+	AduitService port.AuditService
 }
 
-func NewChapterService(repo port.ChaptersRepository, crepo port.CourseRepository) *ChapterService {
+func NewChapterService(repo port.ChaptersRepository, crepo port.CourseRepository, aduit port.AuditService) *ChapterService {
 	return &ChapterService{repo: repo,
-		courserepo: crepo,
+		courserepo:   crepo,
+		AduitService: aduit,
 	}
 }
 
-func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters) (*domain.Chapters, error) {
+func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters, meta *domain.Meta) (*domain.Chapters, error) {
 
 	_, err := cs.courserepo.GetCourseIDByURI(ctx, ch.CourseID)
 	if err != nil {
@@ -46,11 +48,34 @@ func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters
 	if err != nil {
 		return nil, err
 	}
+	afterMap, err := StructToMap(chapter)
+	if err != nil {
+		return nil, err
+	}
+
+	audit := &domain.AuditLog{
+		ActorId:    meta.UserID,
+		ActorRole:  "Instructor",
+		EntityType: "Chapter",
+		EntityId:   chapter.ID,
+		Action:     "Chapter.create",
+		OccurredAt: time.Now(),
+		IpAddress:  meta.IPAddress,
+		UserAgent:  meta.UserAgent,
+		DiffJson: map[string]any{
+			"before": nil,
+			"after":  afterMap,
+		},
+	}
+	err = cs.AduitService.CreateAudit(ctx, audit)
+	if err != nil {
+		return nil, err
+	}
 
 	return chapter, err
 
 }
-func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Chapters, userID uuid.UUID) (*domain.Chapters, error) {
+func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Chapters, meta *domain.Meta) (*domain.Chapters, error) {
 
 	creatorID, err := cs.repo.GetChapterOwnerbyID(ctx, chapter.ID)
 	if err != nil {
@@ -58,7 +83,7 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	}
 
 	// Check if the authenticated user is authorized
-	if creatorID != userID {
+	if creatorID != meta.UserID {
 		return nil, errors.New("unauthorized: you are not the owner of this chapter's course")
 	}
 
@@ -73,11 +98,37 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	if err != nil {
 		return nil, err
 	}
-	return updatedChapter, nil
+	beforeMap, err := StructToMap(exisitingChapter)
+	if err != nil {
+		return nil, err
+	}
+	afterMap, err := StructToMap(updatedChapter)
+	if err != nil {
+		return nil, err
+	}
 
+	diff := ComputeDiff(beforeMap, afterMap)
+	if diff != nil {
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Instructor",
+			EntityType: "Chapter",
+			EntityId:   updatedChapter.ID,
+			Action:     "course.update",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson:   diff,
+		}
+		err = cs.AduitService.CreateAudit(ctx, audit)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return updatedChapter, nil
 }
 
-func (s *ChapterService) DeleteChapter(ctx context.Context, chapter *domain.Chapters) error {
+func (s *ChapterService) DeleteChapter(ctx context.Context, chapter *domain.Chapters, meta *domain.Meta) error {
 
 	chap, err := s.repo.GetChapterByID(ctx, chapter.ID)
 	if err != nil {
@@ -86,13 +137,32 @@ func (s *ChapterService) DeleteChapter(ctx context.Context, chapter *domain.Chap
 	}
 
 	err = s.repo.DeleteChapterByID(ctx, chap.ID)
-
 	if err != nil {
 		return err
 	}
-
+	beforeMap, err := StructToMap(chap)
+	if err != nil {
+		return err
+	}
+	audit := &domain.AuditLog{
+		ActorId:    meta.UserID,
+		ActorRole:  "Instructor",
+		EntityType: "Chapter",
+		EntityId:   chap.ID,
+		Action:     "course.delete",
+		OccurredAt: time.Now(),
+		IpAddress:  meta.IPAddress,
+		UserAgent:  meta.UserAgent,
+		DiffJson: map[string]any{
+			"before": beforeMap,
+			"after":  nil,
+		},
+	}
+	err = s.AduitService.CreateAudit(ctx, audit)
+	if err != nil {
+		return err
+	}
 	return nil
-
 }
 
 func (s ChapterService) UpdateChapterOrder(ctx context.Context, chapterIDs []uuid.UUID) error {
