@@ -59,12 +59,13 @@ type UpdateQuizAggregate struct {
 	TimeLimit        string                    `json:"time_limit"`
 	PassingScore     float64                   `json:"passing_score"`
 	Questions        []UpdateQuestionAggregate `json:"questions"`
-	DeletedQuestions []uuid.UUID               `json:"deleted_questions"`
+	DeletedQuestions []uuid.UUID               `json:"deleted_questions,omitempty"`
 }
 
 type UpdateLessonAggregate struct {
 	Id       uuid.UUID            `json:"id,omitempty"`
 	Type     string               `json:"type"`
+	Preview  bool                 `json:"preview"`
 	Duration string               `json:"lesson_duration"`
 	Order    int                  `json:"order"`
 	Video    *Video               `json:"video"`

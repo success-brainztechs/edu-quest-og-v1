@@ -38,6 +38,7 @@ type LessonRepository interface {
 	UpdateMuxData(ctx context.Context, video *domain.Video) (*domain.Video, error)
 	GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error)
 	UpdateLessonDuration(ctx context.Context, duration string, lessonID uuid.UUID) error
+	UpdateOldLessonOrder(ctx context.Context, order int, lessonId uuid.UUID) error
 }
 
 type LessonService interface {

@@ -176,12 +176,6 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 			return nil, err
 		}
 
-		// Lastly update the lesson duration too.
-		err = ls.Repo.UpdateLessonDuration(ctx, lss.Duration, lesson.ID)
-		if err != nil {
-			return nil, err
-		}
-
 	default:
 		return nil, err
 	}

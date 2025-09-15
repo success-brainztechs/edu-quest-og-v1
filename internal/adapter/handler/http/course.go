@@ -202,6 +202,7 @@ type LessonResponse struct {
 	Order      int            `json:"order"`
 	LessonType string         `json:"type"`
 	Preview    bool           `json:"preview"`
+	Duration   string         `json:"lesson_duration"`
 	Video      *VideoResponse `json:"video"`
 	Pdf        *PdfResponse   `json:"pdf"`
 	Quiz       *QuizResponse  `json:"quiz"`
@@ -213,20 +214,24 @@ type PdfResponsForStudent struct {
 	PdfTitle string `json:"title"`
 }
 type VideoResponse struct {
+	Id         uuid.UUID `json:"id,omitempty"`
 	VideoTitle string `json:"title"`
 	ContentUrl string `json:"content_url"`
 	AssetID    string `json:"asset_id"`
 	PlayBackID string `json:"playback_id"`
 }
 type PdfResponse struct {
-	PdfTitle   string `json:"title"`
-	ContentUrl string `json:"content_url"`
+	Id         uuid.UUID `json:"id,omitempty"`
+	PdfTitle   string    `json:"title"`
+	ContentUrl string    `json:"content_url"`
 }
 type QuizResponse struct {
-	QuizId      uuid.UUID          `json:"quiz_id"`
-	QuizTitle   string             `json:"title"`
-	Description string             `json:"description"`
-	Question    []QuestionResponse `json:"questions"`
+	QuizId       uuid.UUID          `json:"quiz_id"`
+	QuizTitle    string             `json:"title"`
+	Description  string             `json:"description"`
+	TimeLimit    string             `json:"time_limit"`
+	PassingScore float64            `json:"passing_score"`
+	Question     []QuestionResponse `json:"questions"`
 }
 
 type QuestionResponse struct {
@@ -276,9 +281,12 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			CourseDescription:   courseDetail.CourseAggegate.CourseDescription,
 			CategoryName:        courseDetail.CourseAggegate.CourseCategory.Name,
 			CourseLevel:         courseDetail.CourseAggegate.Courses.CourseLevel,
+			Status:              courseDetail.CourseAggegate.Status,
 			AboutTheCourse:      courseDetail.CourseAggegate.Courses.AboutTheCourse,
 			CoursePrerequisites: courseDetail.CourseAggegate.Courses.Prerequisites,
 			CoverImage:          courseDetail.CourseAggegate.Courses.CoverImage,
+			Price:               courseDetail.CourseAggegate.Price,
+			Pricing:             courseDetail.CourseAggegate.Pricing,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
@@ -298,12 +306,14 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 				ID:         lesson.Lessons.ID,
 				LessonType: lesson.Lessons.LessonType,
 				Order:      lesson.Lessons.Order,
+				Duration:   lesson.Duration,
 				Preview:    lesson.Lessons.Preview,
 			}
 
 			// Handle video content
 			if lesson.Video != nil {
 				lessonResp.Video = &VideoResponse{
+					Id:         lesson.Video.Id,
 					VideoTitle: lesson.Video.Title,
 					ContentUrl: lesson.Video.VideoUrl,
 					AssetID:    *lesson.Video.AssetID,
@@ -314,6 +324,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			// Handle PDF content
 			if lesson.Pdf != nil {
 				lessonResp.Pdf = &PdfResponse{
+					Id:         lesson.Pdf.Id,
 					PdfTitle:   lesson.Pdf.Title,
 					ContentUrl: lesson.Pdf.PdfUrl,
 				}
@@ -322,10 +333,12 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			// Handle quiz content
 			if lesson.Quiz != nil {
 				quizResp := QuizResponse{
-					QuizId:      lesson.Quiz.Id,
-					QuizTitle:   lesson.Quiz.Title,
-					Description: lesson.Quiz.Description,
-					Question:    make([]QuestionResponse, 0, len(lesson.Quiz.Questions)),
+					QuizId:       lesson.Quiz.Id,
+					QuizTitle:    lesson.Quiz.Title,
+					Description:  lesson.Quiz.Description,
+					PassingScore: lesson.Quiz.PassingScore,
+					TimeLimit:    lesson.Quiz.TimeLimit,
+					Question:     make([]QuestionResponse, 0, len(lesson.Quiz.Questions)),
 				}
 
 				for _, question := range lesson.Quiz.Questions {
@@ -462,6 +475,72 @@ func (h *CourseHandler) UpdateCourseStatusByAdmin(ctx *gin.Context) {
 			validationError(ctx, err)
 			return
 		}
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+type UpdateCoursePricingAndPrice struct {
+	Price       float64 `json:"price"`
+	PricingType string  `json:"pricing_type"`
+}
+
+func (h *CourseHandler) UpdateCoursePricingAndPrice(ctx *gin.Context) {
+	var req UpdateCoursePricingAndPrice
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	price := domain.Price{
+		CourseID:    parsedID,
+		Price:       req.Price,
+		PricingType: req.PricingType,
+	}
+	err = h.svc.UpdateCoursePrice(ctx, &price)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+type UpdateCourseStatusRequest struct {
+	Status string `json:"status"`
+}
+
+func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
+	var req UpdateCourseStatusRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
 	}
 
 	handleSuccess(ctx, nil)
@@ -637,6 +716,7 @@ type CourseReponse struct {
 	CourseTitle          string    `json:"title"`
 	CourseDescription    string    `json:"course_description"`
 	CategoryName         string    `json:"category"`
+	Status               string    `json:"status"`
 	CourseLevel          string    `json:"level"`
 	AboutTheCourse       []string  `json:"about_the_course"`
 	CoursePrerequisites  []string  `json:"course_prerequisites"`
@@ -645,6 +725,7 @@ type CourseReponse struct {
 	EnrolledStudentCount int       `json:"enrolled_student"`
 	CourseDuration       string    `json:"course_duration"`
 	Price                float64   `json:"price"`
+	Pricing              string    `json:"pricing"`
 }
 
 // Define a response struct for chapters with only the required fields
@@ -1006,4 +1087,511 @@ func (h *CourseHandler) GetCourseDetailsForAdmin(ctx *gin.Context) {
 	resp := CourseDetailsForAdminResp(courseDetail)
 
 	handleSuccess(ctx, resp)
+}
+
+type LessonUpdate struct {
+	Id       string             `json:"lesson_id,omitempty"`
+	Type     string             `json:"type"`
+	Preview  bool               `json:"preview"`
+	Duration string             `json:"lesson_duration"`
+	Order    int                `json:"order"`
+	Video    *VideoRequest      `json:"video"`
+	Pdf      *PdfRequest        `json:"pdf"`
+	Quiz     *UpdateQuizRequest `json:"quiz"`
+}
+
+type ChaptersUpdate struct {
+	ChapterId   string         `json:"chapter_id,omitempty"`
+	Title       string         `json:"title"`
+	Description string         `json:"description"`
+	Order       int            `json:"order"`
+	Lessons     []LessonUpdate `json:"lessons"`
+}
+
+type UpdateAllCourseChapters struct {
+	Chapters           []ChaptersUpdate `json:"chapters"`
+	DeletedChapterIds  []string         `json:"deleted_chapter_ids"`
+	DeletedLessonIds   []string         `json:"deleted_lesson_ids"`
+	DeletedQuestionIds []string         `json:"deleted_question_ids"`
+}
+
+func (h *CourseHandler) UpdateAllCourseChapters(ctx *gin.Context) {
+	var req UpdateAllCourseChapters
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	courseID := ctx.Param("id")
+	parsedCourseID, err := uuid.Parse(courseID)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userID := tokenPayload.UserId
+
+	//Now copying the request to domain
+	var chapterAgg []domain.UpdateChaptersAggregate
+
+	for _, chap := range req.Chapters {
+		var parsedChapterId uuid.UUID
+
+		if chap.ChapterId == "" {
+			parsedChapterId = uuid.Nil
+		} else {
+			parsedChapterId, err = uuid.Parse(chap.ChapterId)
+			if err != nil {
+				validationError(ctx, domain.ErrInvalidUUID)
+				return
+			}
+		}
+
+		var ChapterLessons []domain.UpdateLessonAggregate
+
+		for _, Lesson := range chap.Lessons {
+			var parsedLessonId uuid.UUID
+			if Lesson.Id == "" {
+				parsedLessonId = uuid.Nil
+			} else {
+				parsedLessonId, err = uuid.Parse(Lesson.Id)
+				if err != nil {
+					validationError(ctx, domain.ErrInvalidUUID)
+					return
+				}
+			}
+
+			updateLessonAggregate := &domain.UpdateLessonAggregate{
+				Id:       parsedLessonId,
+				Type:     Lesson.Type,
+				Duration: Lesson.Duration,
+				Order:    Lesson.Order,
+			}
+
+			switch Lesson.Type {
+			case "video":
+				if Lesson.Video == nil {
+					validationError(ctx, domain.ErrBadVideoRequest)
+					return
+				}
+
+				updateLessonAggregate.Video = &domain.Video{
+					Title:    Lesson.Video.Title,
+					VideoUrl: Lesson.Video.VideoUrl,
+				}
+
+			case "pdf":
+				if Lesson.Pdf == nil {
+					validationError(ctx, domain.ErrBadPdfRequest)
+					return
+				}
+
+				updateLessonAggregate.Pdf = &domain.Pdf{
+					Title:  Lesson.Pdf.Title,
+					PdfUrl: Lesson.Pdf.PdfUrl,
+				}
+			case "quiz":
+				if Lesson.Quiz == nil {
+					validationError(ctx, domain.ErrBadQuizRequest)
+					return
+				}
+				var updateQuestionAggregate []domain.UpdateQuestionAggregate
+
+				for _, quesReq := range Lesson.Quiz.Questions {
+					var updateAnswer []domain.UpdateAnswer
+
+					for _, ansReq := range quesReq.Answers {
+
+						var parsedAnsId uuid.UUID
+						//Lets check if this is new answer or not.
+						if ansReq.Id == "" {
+							parsedAnsId = uuid.Nil
+						} else {
+							parsedAnsId, err = uuid.Parse(ansReq.Id)
+							if err != nil {
+								validationError(ctx, domain.ErrInvalidUUID)
+								return
+							}
+						}
+
+						ans := &domain.UpdateAnswer{
+							Id:        parsedAnsId,
+							Answer:    ansReq.Answer,
+							IsCorrect: ansReq.IsCorrect,
+						}
+
+						updateAnswer = append(updateAnswer, *ans)
+					}
+
+					var parsedQuesId uuid.UUID
+
+					if quesReq.Id == "" {
+						parsedQuesId = uuid.Nil
+					} else {
+						parsedQuesId, err = uuid.Parse(quesReq.Id)
+						if err != nil {
+							validationError(ctx, domain.ErrInvalidUUID)
+							return
+						}
+					}
+
+					question := &domain.UpdateQuestionAggregate{
+						Id:          parsedQuesId,
+						Title:       quesReq.Title,
+						Type:        quesReq.Type,
+						Explanation: quesReq.Explanation,
+						Answers:     updateAnswer,
+					}
+
+					updateQuestionAggregate = append(updateQuestionAggregate, *question)
+				}
+				var parsedQuizId uuid.UUID
+				if Lesson.Quiz.Id == nil {
+					parsedQuizId = uuid.Nil
+				} else {
+					parsedQuizId, err = uuid.Parse(*Lesson.Quiz.Id)
+					if err != nil {
+						validationError(ctx, domain.ErrInvalidUUID)
+						return
+					}
+				}
+				updateLessonAggregate.Quiz = &domain.UpdateQuizAggregate{
+					Id:           parsedQuizId,
+					Title:        Lesson.Quiz.Title,
+					Description:  Lesson.Quiz.Description,
+					TimeLimit:    Lesson.Quiz.TimeLimit,
+					PassingScore: Lesson.Quiz.PassingScore,
+					Questions:    updateQuestionAggregate,
+				}
+
+			}
+
+			ChapterLessons = append(ChapterLessons, *updateLessonAggregate)
+		}
+
+		chapToAdd := &domain.UpdateChaptersAggregate{
+			Chapters: domain.Chapters{
+				ID:          parsedChapterId,
+				Title:       chap.Title,
+				Description: chap.Description,
+				Order:       chap.Order,
+			},
+			Lessons: ChapterLessons,
+		}
+
+		chapterAgg = append(chapterAgg, *chapToAdd)
+	}
+
+	var parsedDeletedQuesIds []uuid.UUID
+	for _, Ques := range req.DeletedQuestionIds {
+		parsedQues, err := uuid.Parse(Ques)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		parsedDeletedQuesIds = append(parsedDeletedQuesIds, parsedQues)
+	}
+
+	var deletedLessonsIds []uuid.UUID
+
+	for _, delId := range req.DeletedLessonIds {
+		parsedDelLessonId, err := uuid.Parse(delId)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		deletedLessonsIds = append(deletedLessonsIds, parsedDelLessonId)
+	}
+
+	var deletedChapterIds []uuid.UUID
+
+	for _, delId := range req.DeletedChapterIds {
+		parsedDelChapterId, err := uuid.Parse(delId)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		deletedChapterIds = append(deletedChapterIds, parsedDelChapterId)
+	}
+
+	updateAllChapterAggregate := &domain.UpdateCourseContentAggregate{
+		CourseId:           parsedCourseID,
+		Chapters:           chapterAgg,
+		DeletedChapterIds:  deletedChapterIds,
+		DeletedLessonsIds:  deletedLessonsIds,
+		DeletedQuestionIds: parsedDeletedQuesIds,
+	}
+
+	updateAllChapterAggregate, err = h.svc.UpdateAllCourseChapters(ctx, updateAllChapterAggregate, userID)
+	if err != nil {
+		handleError(ctx, err)
+	}
+
+	handleSuccess(ctx, updateAllChapterAggregate)
+}
+
+type UpdateCompleteCourseRequest struct {
+	BasicData   UpdateCourseRequest         `json:"basic_data"`
+	ContentData UpdateAllCourseChapters     `json:"content_data"`
+	PricingData UpdateCoursePricingAndPrice `json:"pricing_data"`
+	StatusData  UpdateCourseStatusRequest   `json:"status_data"`
+}
+
+func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
+	var req UpdateCompleteCourseRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+
+	}
+
+	courseID := ctx.Param("id")
+	parsedCourseID, err := uuid.Parse(courseID)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userID := tokenPayload.UserId
+
+	Course := domain.Courses{
+		ID:                parsedCourseID,
+		CourseTitle:       req.BasicData.Title,
+		CourseDescription: req.BasicData.Description,
+		AboutTheCourse:    req.BasicData.AboutTheCourse,
+		Prerequisites:     req.BasicData.AddPrerequisite,
+		CourseLevel:       strings.ToLower(req.BasicData.Level),
+		CoverImage:        req.BasicData.ImageUrl,
+		CreatedBy:         userID,
+	}
+
+	//Now copying the request to domain
+	var chapterAgg []domain.UpdateChaptersAggregate
+
+	for _, chap := range req.ContentData.Chapters {
+		var parsedChapterId uuid.UUID
+
+		if chap.ChapterId == "" {
+			parsedChapterId = uuid.Nil
+		} else {
+			parsedChapterId, err = uuid.Parse(chap.ChapterId)
+			if err != nil {
+				validationError(ctx, domain.ErrInvalidUUID)
+				return
+			}
+		}
+
+		var ChapterLessons []domain.UpdateLessonAggregate
+
+		for _, Lesson := range chap.Lessons {
+			var parsedLessonId uuid.UUID
+			if Lesson.Id == "" {
+				parsedLessonId = uuid.Nil
+			} else {
+				parsedLessonId, err = uuid.Parse(Lesson.Id)
+				if err != nil {
+					validationError(ctx, domain.ErrInvalidUUID)
+					return
+				}
+			}
+
+			updateLessonAggregate := &domain.UpdateLessonAggregate{
+				Id:       parsedLessonId,
+				Type:     Lesson.Type,
+				Duration: Lesson.Duration,
+				Order:    Lesson.Order,
+			}
+
+			switch Lesson.Type {
+			case "video":
+				if Lesson.Video == nil {
+					validationError(ctx, domain.ErrBadVideoRequest)
+					return
+				}
+
+				updateLessonAggregate.Video = &domain.Video{
+					Title:    Lesson.Video.Title,
+					VideoUrl: Lesson.Video.VideoUrl,
+				}
+
+			case "pdf":
+				if Lesson.Pdf == nil {
+					validationError(ctx, domain.ErrBadPdfRequest)
+					return
+				}
+
+				updateLessonAggregate.Pdf = &domain.Pdf{
+					Title:  Lesson.Pdf.Title,
+					PdfUrl: Lesson.Pdf.PdfUrl,
+				}
+			case "quiz":
+				if Lesson.Quiz == nil {
+					validationError(ctx, domain.ErrBadQuizRequest)
+					return
+				}
+				var updateQuestionAggregate []domain.UpdateQuestionAggregate
+
+				for _, quesReq := range Lesson.Quiz.Questions {
+					var updateAnswer []domain.UpdateAnswer
+
+					for _, ansReq := range quesReq.Answers {
+
+						var parsedAnsId uuid.UUID
+						//Lets check if this is new answer or not.
+						if ansReq.Id == "" {
+							parsedAnsId = uuid.Nil
+						} else {
+							parsedAnsId, err = uuid.Parse(ansReq.Id)
+							if err != nil {
+								validationError(ctx, domain.ErrInvalidUUID)
+								return
+							}
+						}
+
+						ans := &domain.UpdateAnswer{
+							Id:        parsedAnsId,
+							Answer:    ansReq.Answer,
+							IsCorrect: ansReq.IsCorrect,
+						}
+
+						updateAnswer = append(updateAnswer, *ans)
+					}
+
+					var parsedQuesId uuid.UUID
+
+					if quesReq.Id == "" {
+						parsedQuesId = uuid.Nil
+					} else {
+						parsedQuesId, err = uuid.Parse(quesReq.Id)
+						if err != nil {
+							validationError(ctx, domain.ErrInvalidUUID)
+							return
+						}
+					}
+
+					question := &domain.UpdateQuestionAggregate{
+						Id:          parsedQuesId,
+						Title:       quesReq.Title,
+						Type:        quesReq.Type,
+						Explanation: quesReq.Explanation,
+						Answers:     updateAnswer,
+					}
+
+					updateQuestionAggregate = append(updateQuestionAggregate, *question)
+				}
+				var parsedQuizId uuid.UUID
+				if Lesson.Quiz.Id == nil {
+					parsedQuizId = uuid.Nil
+				} else {
+					parsedQuizId, err = uuid.Parse(*Lesson.Quiz.Id)
+					if err != nil {
+						validationError(ctx, domain.ErrInvalidUUID)
+						return
+					}
+				}
+				updateLessonAggregate.Quiz = &domain.UpdateQuizAggregate{
+					Id:           parsedQuizId,
+					Title:        Lesson.Quiz.Title,
+					Description:  Lesson.Quiz.Description,
+					TimeLimit:    Lesson.Quiz.TimeLimit,
+					PassingScore: Lesson.Quiz.PassingScore,
+					Questions:    updateQuestionAggregate,
+				}
+
+			}
+
+			ChapterLessons = append(ChapterLessons, *updateLessonAggregate)
+		}
+
+		chapToAdd := &domain.UpdateChaptersAggregate{
+			Chapters: domain.Chapters{
+				ID:          parsedChapterId,
+				Title:       chap.Title,
+				Description: chap.Description,
+				Order:       chap.Order,
+			},
+			Lessons: ChapterLessons,
+		}
+
+		chapterAgg = append(chapterAgg, *chapToAdd)
+	}
+
+	var parsedDeletedQuesIds []uuid.UUID
+	for _, Ques := range req.ContentData.DeletedQuestionIds {
+		parsedQues, err := uuid.Parse(Ques)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		parsedDeletedQuesIds = append(parsedDeletedQuesIds, parsedQues)
+	}
+
+	var deletedLessonsIds []uuid.UUID
+
+	for _, delId := range req.ContentData.DeletedLessonIds {
+		parsedDelLessonId, err := uuid.Parse(delId)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		deletedLessonsIds = append(deletedLessonsIds, parsedDelLessonId)
+	}
+
+	var deletedChapterIds []uuid.UUID
+
+	for _, delId := range req.ContentData.DeletedChapterIds {
+		parsedDelChapterId, err := uuid.Parse(delId)
+		if err != nil {
+			validationError(ctx, domain.ErrInvalidUUID)
+			return
+		}
+		deletedChapterIds = append(deletedChapterIds, parsedDelChapterId)
+	}
+
+	updateAllChapterAggregate := &domain.UpdateCourseContentAggregate{
+		CourseId:           parsedCourseID,
+		Chapters:           chapterAgg,
+		DeletedChapterIds:  deletedChapterIds,
+		DeletedLessonsIds:  deletedLessonsIds,
+		DeletedQuestionIds: parsedDeletedQuesIds,
+	}
+
+	price := domain.Price{
+		CourseID:    parsedCourseID,
+		Price:       req.PricingData.Price,
+		PricingType: req.PricingData.PricingType,
+	}
+
+	err = h.svc.UpdateCompleteCourse(ctx, &Course, req.BasicData.Category, updateAllChapterAggregate, &price, userID, req.StatusData.Status, parsedCourseID)
+
+	if err != nil {
+		handleError(ctx, err)
+	}
+
+	handleSuccess(ctx, nil)
 }

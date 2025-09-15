@@ -101,12 +101,12 @@ func main() {
 	EnrollmentRepo := repository.NewEnrollmentRepository(db)
 
 	LessonRepo := repository.NewLessonRepository(db)
-
+	QuizRepo := repository.NewQuizRepository(db)
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
 	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, LessonRepo, emailService, ProgressRepo, paymentService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
-
-	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository)
+	chapterRepo := repository.NewChapterRepository(db)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo)
 	courseHander := http.NewCourseHandler(courseService)
 
 	LessonService := service.NewLessonService(LessonRepo, awsService)
@@ -116,11 +116,9 @@ func main() {
 	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
-	chapterRepo := repository.NewChapterRepository(db)
 	chapterService := service.NewChapterService(chapterRepo, courseRepo)
 	chapterHandler := http.NewChapterHandler(chapterService)
 
-	QuizRepo := repository.NewQuizRepository(db)
 	QuizService := service.NewQuizService(QuizRepo, LessonRepo)
 	QuizHandler := http.NewQuizHandler(QuizService, courseService)
 	seesionRepo := repository.NewSessionRepository(db)

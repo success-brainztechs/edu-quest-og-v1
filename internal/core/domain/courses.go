@@ -16,6 +16,7 @@ type Courses struct {
 	CreatedBy            uuid.UUID `json:"created_by"`
 	Status               string    `json:"status"`
 	Price                float64   `json:"price"`
+	Pricing              string    `json:"pricing"`
 	Rating               float64   `json:"rating"`
 	Duration             string    `json:"duration"`
 	EnrolledStudentCount int       `json:"enrolled_student"`
@@ -132,4 +133,12 @@ type Review struct {
 type ReviewAndStats struct {
 	Reviews    []*Review   `json:"reviews"`
 	Instructor *Instructor `json:"instructor"`
+}
+
+type UpdateCourseContentAggregate struct {
+	CourseId           uuid.UUID
+	Chapters           []UpdateChaptersAggregate
+	DeletedChapterIds  []uuid.UUID
+	DeletedLessonsIds  []uuid.UUID
+	DeletedQuestionIds []uuid.UUID
 }

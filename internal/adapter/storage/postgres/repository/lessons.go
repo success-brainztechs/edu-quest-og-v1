@@ -597,6 +597,25 @@ func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*do
 	return pdf, nil
 }
 
+func (lr *LessonRepository) UpdateOldLessonOrder(ctx context.Context, order int, lessonId uuid.UUID) error {
+	query, args, err := lr.DB.QueryBuilder.Update("lessons").
+		Set("lesson_order", sq.Expr("COALESCE(?, lesson_order)", order)).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": lessonId}).
+		Where("deleted_at IS NULL").
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	_, err = lr.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to execute SQL query: %w", err)
+	}
+
+	return nil
+}
+
 func (lr *LessonRepository) UpdateLessonDuration(ctx context.Context, duration string, lessonId uuid.UUID) error {
 	query, args, err := lr.DB.QueryBuilder.Update("lessons").
 		Set("lesson_duration", sq.Expr("COALESCE(?, lesson_duration)", duration)).

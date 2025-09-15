@@ -51,7 +51,12 @@ type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	GetCourse(ctx context.Context, c *domain.Courses) ([]domain.CourseListAggregate, error)
 	GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error)
+	AssistNewLessonInsertion(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error)
+	AssistOldLessonUpdation(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error)
+	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	UpdateCourse(ctx context.Context, c *domain.Courses, courseCategory string) (*domain.Courses, error)
+	UpdateAllCourseChapters(ctx context.Context, allChapterAggregate *domain.UpdateCourseContentAggregate, userId uuid.UUID) (*domain.UpdateCourseContentAggregate, error)
+	UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID) error
 	DeleteCourse(ctx context.Context, courseId uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)

@@ -17,14 +17,20 @@ type CourseService struct {
 	enrollmentService port.EnrollmentService
 	AwsService        port.AwsService
 	RatingService     port.RatingsRepository
+	chapterRepo       port.ChaptersRepository
+	lessonRepo        port.LessonRepository
+	quizRepo          port.QuizRepository
 }
 
-func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService, ratingService port.RatingsRepository) *CourseService {
+func NewCourseService(repo port.CourseRepository, eservice port.EnrollmentService, Awssvc port.AwsService, ratingService port.RatingsRepository, chapterRepo port.ChaptersRepository, lessonRepo port.LessonRepository, quizRepo port.QuizRepository) *CourseService {
 	return &CourseService{
 		repo:              repo,
 		enrollmentService: eservice,
 		AwsService:        Awssvc,
 		RatingService:     ratingService,
+		chapterRepo:       chapterRepo,
+		lessonRepo:        lessonRepo,
+		quizRepo:          quizRepo,
 	}
 }
 
@@ -133,6 +139,523 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 	}
 	return updatedCourse, nil
 
+}
+
+func (s *CourseService) AssistNewLessonInsertion(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error) {
+
+	if lesson.Type == "quiz" {
+		quiz := &domain.Quiz{
+			Title:        lesson.Quiz.Title,
+			Description:  lesson.Quiz.Description,
+			TimeLimit:    lesson.Quiz.TimeLimit,
+			PassingScore: lesson.Quiz.PassingScore,
+		}
+
+		var questions []domain.QuestionAggregate
+
+		for _, ques := range lesson.Quiz.Questions {
+			question := &domain.Question{
+				Title:       ques.Title,
+				Type:        ques.Type,
+				Explanation: ques.Explanation,
+			}
+
+			var answers []domain.Answer
+
+			for _, ans := range ques.Answers {
+				answer := &domain.Answer{
+					Answer:    ans.Answer,
+					IsCorrect: ans.IsCorrect,
+				}
+				answers = append(answers, *answer)
+			}
+
+			questions = append(questions, domain.QuestionAggregate{
+				Question: *question,
+				Answers:  answers,
+			})
+		}
+
+		quizAgg := &domain.QuizAggregate{
+			Quiz:      *quiz,
+			Order:     lesson.Order,
+			Questions: questions,
+		}
+
+		exists, err := s.lessonRepo.IsLessonTitleExist(ctx, quizAgg.Quiz.Title, chapterId)
+		if err != nil {
+			return nil, errors.New("error while checking if quiz with same title exists")
+		}
+		if exists {
+			return nil, domain.ErrSameLesson
+		}
+
+		newQuiz, err := s.quizRepo.CreateQuiz(ctx, quizAgg, chapterId)
+		if err != nil {
+			return nil, errors.New("error while creating quiz")
+		}
+
+		lesson.Quiz.Id = newQuiz.Id
+	} else {
+		//For Video and pdf we do it differently
+		var video domain.Video
+		var pdf domain.Pdf
+		switch lesson.Type {
+		case "video":
+			video = domain.Video{
+				Id:       uuid.New(),
+				VideoUrl: lesson.Video.VideoUrl,
+				Title:    lesson.Video.Title,
+			}
+			lesson.Video.Id = video.Id
+		case "pdf":
+			pdf = domain.Pdf{
+				Id:     uuid.New(),
+				PdfUrl: lesson.Pdf.PdfUrl,
+				Title:  lesson.Pdf.Title,
+			}
+			lesson.Pdf.Id = pdf.Id
+		}
+
+		newLesson := domain.Lessons{
+			ChapterID:  chapterId,
+			Duration:   lesson.Duration,
+			LessonType: lesson.Type,
+			Order:      lesson.Order,
+		}
+
+		lessonAggregate := &domain.LessonAggregate{
+			Lessons: newLesson,
+			Video:   &video,
+			Pdf:     &pdf,
+		}
+
+		lessonAggregate.ID = uuid.New()
+		lessonAggregate.CreatedAt = time.Now()
+		lessonAggregate.UpdatedAt = time.Now()
+
+		var title string
+
+		switch lessonAggregate.LessonType {
+		case "video":
+			title = lessonAggregate.Video.Title
+		case "pdf":
+			title = lessonAggregate.Pdf.Title
+			file := &domain.UploadFile{
+				FileName:   lessonAggregate.Pdf.PdfUrl,
+				UserId:     lessonAggregate.ID,
+				FolderType: constants.PdfFiles,
+			}
+			url, err := s.AwsService.GetPreSignedURLSave(file)
+			if err != nil {
+				return nil, err
+			}
+			lessonAggregate.Pdf.PdfUrl = url.Key
+
+		default:
+			return nil, errors.New("invalid lesson type")
+		}
+
+		exists, err := s.lessonRepo.IsLessonTitleExist(ctx, title, lessonAggregate.ChapterID)
+		if err != nil {
+			return nil, errors.New("error while checking if this lesson title exist")
+		}
+		if exists {
+			return nil, domain.ErrSameLesson
+		}
+		created_lesson, err := s.lessonRepo.CreateLesson(ctx, lessonAggregate)
+		if err != nil {
+			return nil, errors.New("error when creating new lesson in chapter update")
+		}
+
+		lesson.Id = created_lesson.ID
+	}
+
+	return lesson, nil
+}
+
+func (s *CourseService) AssistOldLessonUpdation(ctx context.Context, lesson *domain.UpdateLessonAggregate, chapterId uuid.UUID) (*domain.UpdateLessonAggregate, error) {
+	_, err := s.lessonRepo.GetLessonsByID(ctx, lesson.Id)
+	if err != nil {
+		if errors.Is(err, domain.ErrDataNotFound) {
+			return nil, err
+		}
+		return nil, err
+	}
+
+	switch lesson.Type {
+	case "pdf":
+		lesson_pdf, err := s.lessonRepo.GetPdfByLessonId(ctx, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		lesson.Pdf.Id = lesson_pdf.Id
+		if lesson.Pdf.PdfUrl != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
+			if err != nil {
+				return nil, err
+			}
+			lesson.Pdf.PdfUrl = presignedURL
+
+		}
+
+		updatedLessonPdf, err := s.lessonRepo.UpdatePdf(ctx, lesson.Pdf)
+		if err != nil {
+			return nil, err
+		}
+
+		err = s.lessonRepo.UpdateLessonDuration(ctx, lesson.Duration, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		err = s.lessonRepo.UpdateOldLessonOrder(ctx, lesson.Order, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		lesson.Pdf = updatedLessonPdf
+
+	case "video":
+		lesson_video, err := s.lessonRepo.GetVideoByLessonId(ctx, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		lesson.Video.Id = lesson_video.Id
+		updatedLessonVideo, err := s.lessonRepo.UpdateVideo(ctx, lesson.Video)
+		if err != nil {
+			return nil, err
+		}
+
+		err = s.lessonRepo.UpdateLessonDuration(ctx, lesson.Duration, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		err = s.lessonRepo.UpdateOldLessonOrder(ctx, lesson.Order, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+		lesson.Video = updatedLessonVideo
+
+	case "quiz":
+		lesson_quiz, err := s.lessonRepo.GetQuizByLessonId(ctx, lesson.Id)
+		if err != nil {
+			if errors.Is(err, domain.ErrDataNotFound) {
+				return nil, err
+			}
+			return nil, err
+		}
+		emptyData := lesson_quiz.Description == "" &&
+			lesson_quiz.Title == ""
+
+		if emptyData {
+			return nil, errors.New("empty quiz data")
+		}
+
+		lesson.Quiz.Id = lesson_quiz.Id
+		updatedLessonQuiz, err := s.lessonRepo.UpdateQuiz(ctx, lesson.Quiz)
+		if err != nil {
+			return nil, err
+		}
+
+		lesson.Quiz.Id = updatedLessonQuiz.Id
+		for i := range lesson.Quiz.Questions {
+			if lesson.Quiz.Questions[i].Id == uuid.Nil {
+				_, err := s.lessonRepo.CreateQuestion(ctx, &lesson.Quiz.Questions[i], lesson.Quiz.Id)
+				if err != nil {
+					return nil, err
+				}
+
+			} else {
+				_, err := s.lessonRepo.UpdateQuestion(ctx, &lesson.Quiz.Questions[i], lesson.Quiz.Id)
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+
+		err = s.lessonRepo.UpdateOldLessonOrder(ctx, lesson.Order, lesson.Id)
+		if err != nil {
+			return nil, err
+		}
+
+	default:
+		return nil, err
+	}
+
+	return lesson, err
+}
+
+func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterAggregate *domain.UpdateCourseContentAggregate, userId uuid.UUID) (*domain.UpdateCourseContentAggregate, error) {
+	for _, chapter := range allChapterAggregate.Chapters {
+		if chapter.ID == uuid.Nil {
+			//This means that we are creating a new chapter.
+			_, err := s.repo.GetCourseIDByURI(ctx, allChapterAggregate.CourseId)
+			if err != nil {
+				return nil, errors.New("courseId error ")
+			}
+			exists, err := s.chapterRepo.IsChapterTitleExist(ctx, chapter.Title, allChapterAggregate.CourseId)
+			if err != nil {
+				return nil, errors.New("error while checking if this chapter already exist or not")
+			}
+			if exists {
+				return nil, domain.ErrChapterExists
+			}
+
+			chapter.Chapters.ID = uuid.New()
+
+			now := time.Now()
+			chapter.Chapters.CreatedAt = now
+			chapter.Chapters.UpdatedAt = now
+			chapter.Chapters.CourseID = allChapterAggregate.CourseId
+
+			_, err = s.chapterRepo.NewChapter(ctx, &chapter.Chapters)
+			if err != nil {
+				return nil, errors.New("error while inserting details of new chapter")
+			}
+
+			//Now we are supposed to create lessons
+			for _, lesson := range chapter.Lessons {
+				_, err = s.AssistNewLessonInsertion(ctx, &lesson, chapter.Chapters.ID)
+				if err != nil {
+					return nil, err
+				}
+			}
+			count, err := s.lessonRepo.GetLessonCountByChapterId(ctx, chapter.Chapters.ID)
+
+			if err != nil {
+				return nil, errors.New("error while fetching lesson count")
+
+			}
+
+			if count > 0 {
+				err := s.lessonRepo.UpdateChapterStatusToPublish(ctx, chapter.Chapters.ID)
+
+				if err != nil {
+					return nil, errors.New("error while updating chapter status")
+				}
+
+			}
+		} else {
+			//This means we are updating an existing chapter.
+			chapterToUpdate := &domain.Chapters{
+				Title:       chapter.Chapters.Title,
+				Description: chapter.Chapters.Description,
+				ID:          chapter.Chapters.ID,
+			}
+
+			creatorID, err := s.chapterRepo.GetChapterOwnerbyID(ctx, chapter.Chapters.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			// Check if the authenticated user is authorized
+			if creatorID != userId {
+				return nil, errors.New("unauthorized: you are not the owner of this chapter's course")
+			}
+
+			existingChapter, err := s.chapterRepo.GetChapterByID(ctx, chapter.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			chapter.ID = existingChapter.ID
+
+			_, err = s.chapterRepo.UpdateChapter(ctx, chapterToUpdate)
+			if err != nil {
+				return nil, err
+			}
+
+			for _, lesson := range chapter.Lessons {
+				if lesson.Id == uuid.Nil {
+
+					_, err = s.AssistNewLessonInsertion(ctx, &lesson, chapter.Chapters.ID)
+					if err != nil {
+						return nil, err
+					}
+
+				} else {
+					//This means we are updating lesson
+					_, err := s.AssistOldLessonUpdation(ctx, &lesson, chapter.Chapters.ID)
+					if err != nil {
+						return nil, err
+					}
+				}
+				count, err := s.lessonRepo.GetLessonCountByChapterId(ctx, chapter.Chapters.ID)
+
+				if err != nil {
+					return nil, errors.New("error while fetching lesson count")
+
+				}
+
+				if count > 0 {
+					err := s.lessonRepo.UpdateChapterStatusToPublish(ctx, chapter.Chapters.ID)
+
+					if err != nil {
+						return nil, errors.New("error while updating chapter status")
+					}
+
+				}
+			}
+		}
+	}
+
+	//delete questions
+	if len(allChapterAggregate.DeletedQuestionIds) > 0 {
+		err := s.lessonRepo.DeleteQuestionByIds(ctx, allChapterAggregate.DeletedQuestionIds)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	//delete lessons
+	for _, lessId := range allChapterAggregate.DeletedLessonsIds {
+		less, err := s.lessonRepo.GetLessonsByID(ctx, lessId)
+
+		if err != nil {
+			if errors.Is(err, domain.ErrDataNotFound) {
+				return nil, err
+			}
+			return nil, err
+		}
+
+		switch less.LessonType {
+		case "pdf":
+
+			lesson_pdf, err := s.lessonRepo.GetPdfByLessonId(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeletePdfByID(ctx, lesson_pdf.Id)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeleteLessonByID(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+		case "video":
+
+			lesson_video, err := s.lessonRepo.GetVideoByLessonId(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeleteVideoByID(ctx, lesson_video.Id)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeleteLessonByID(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+		case "quiz":
+			lesson_quiz, err := s.lessonRepo.GetQuizByLessonId(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeleteQuizById(ctx, lesson_quiz.Id)
+			if err != nil {
+				return nil, err
+			}
+
+			err = s.lessonRepo.DeleteLessonByID(ctx, less.ID)
+			if err != nil {
+				return nil, err
+			}
+
+		}
+		count, err := s.lessonRepo.GetLessonCountByChapterId(ctx, less.ChapterID)
+
+		if err != nil {
+			return nil, err
+
+		}
+
+		if count > 0 {
+			err := s.lessonRepo.UpdateChapterStatusToPublish(ctx, less.ChapterID)
+
+			if err != nil {
+				return nil, err
+			}
+
+		}
+		if count == 0 {
+			err := s.lessonRepo.UpdateChapterStatusToDraft(ctx, less.ChapterID)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	//delete chapters
+	for _, chapId := range allChapterAggregate.DeletedChapterIds {
+		chap, err := s.chapterRepo.GetChapterByID(ctx, chapId)
+		if err != nil {
+
+			return nil, err
+		}
+
+		err = s.chapterRepo.DeleteChapterByID(ctx, chap.ID)
+
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return allChapterAggregate, nil
+}
+
+func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID) error {
+	_, err := s.UpdateCourse(ctx, c, courseCategory)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.UpdateAllCourseChapters(ctx, allChapterAggregate, userId)
+	if err != nil {
+		return err
+	}
+
+	err = s.UpdateCoursePrice(ctx, price)
+	if err != nil {
+		return err
+	}
+
+	if status != "draft" && status != "published" && status != "archived" {
+		return errors.New("status not accepted")
+	}
+
+	if status == "published" {
+		chaptercount, err := s.repo.GetChapterCount(ctx, courseID)
+		if err != nil {
+			return errors.New("error in getting the count")
+		}
+		if chaptercount == 0 {
+			s.repo.UpdateCourseStatus(ctx, "draft", courseID)
+			if err := s.repo.UpdateCourseStatus(ctx, "draft", courseID); err != nil {
+				return err
+			}
+			return errors.New("to publish course you must have atleast one published chapter ")
+		}
+	}
+
+	err = s.repo.UpdateCourseStatus(ctx, status, courseID)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uuid.UUID) (*domain.CourseDetails, error) {

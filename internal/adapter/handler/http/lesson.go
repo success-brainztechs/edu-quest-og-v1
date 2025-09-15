@@ -196,7 +196,7 @@ type UpdateQuizRequest struct {
 	TimeLimit        string           `json:"time_limit"`
 	PassingScore     float64          `json:"passing_score"`
 	Questions        []QuestionUpdate `json:"questions"`
-	DeletedQuestions []string         `json:"deleted_questions"`
+	DeletedQuestions []string         `json:"deleted_questions,omitempty"`
 }
 
 type UpdateLessonRequest struct {

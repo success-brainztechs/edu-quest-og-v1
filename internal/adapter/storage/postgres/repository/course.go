@@ -495,6 +495,7 @@ WITH
 			C.prerequisites,
             C.STATUS,
             C.PRICE,
+			C.PRICING_TYPE,
             CAT.NAME AS CATEGORY_NAME,
             CH.ID AS CHAPTER_ID,
             CH.TITLE AS CHAPTER_TITLE,
@@ -504,6 +505,7 @@ WITH
             L.ID AS LESSON_ID,
             L.LESSON_TYPE,
             L.LESSON_ORDER,
+			L.LESSON_DURATION,
             L.PREVIEW,
             V.ID AS VIDEO_ID,
             V.VIDEO_URL,
@@ -532,6 +534,8 @@ WITH
             Q.ID AS QUIZ_ID,
             Q.TITLE AS QUIZ_TITLE,
             Q.DESCRIPTION AS QUIZ_DESCRIPTION,
+			Q.PASSING_SCORE,
+			Q.TIME_LIMIT,
             JSON_AGG(
                 JSON_BUILD_OBJECT(
                     'question_id', QUES.ID,
@@ -588,6 +592,7 @@ FROM
 			coursePrerequisites []string
 			courseStatus        string
 			coursePrice         sql.NullFloat64
+			coursePricing       sql.NullString
 			categoryName        sql.NullString
 			chapterID           uuid.NullUUID
 			chapterTitle        sql.NullString
@@ -597,6 +602,7 @@ FROM
 			lessonId            uuid.NullUUID
 			lessonType          sql.NullString
 			lessonOrder         sql.NullInt16
+			lessonDuration      sql.NullString
 			preview             sql.NullBool
 			videoID             uuid.NullUUID
 			videoUrl            sql.NullString
@@ -608,6 +614,8 @@ FROM
 			quizID              uuid.NullUUID
 			quizTitle           sql.NullString
 			quizDescription     sql.NullString
+			quizPassingScore    sql.NullFloat64
+			quizTimeLimit       sql.NullString
 			questionsJson       []byte
 		)
 
@@ -621,6 +629,7 @@ FROM
 			&coursePrerequisites,
 			&courseStatus,
 			&coursePrice,
+			&coursePricing,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
@@ -630,6 +639,7 @@ FROM
 			&lessonId,
 			&lessonType,
 			&lessonOrder,
+			&lessonDuration,
 			&preview,
 			&videoID,
 			&videoUrl,
@@ -641,6 +651,8 @@ FROM
 			&quizID,
 			&quizTitle,
 			&quizDescription,
+			&quizPassingScore,
+			&quizTimeLimit,
 			&questionsJson,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
@@ -659,6 +671,7 @@ FROM
 						Prerequisites:     coursePrerequisites,
 						Status:            courseStatus,
 						Price:             coursePrice.Float64,
+						Pricing:           coursePricing.String,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName.String,
@@ -691,6 +704,7 @@ FROM
 						ID:         lessonId.UUID,
 						LessonType: lessonType.String,
 						Order:      int(lessonOrder.Int16),
+						Duration:   lessonDuration.String,
 						Preview:    preview.Bool,
 					},
 				}
@@ -730,9 +744,11 @@ FROM
 
 					quizAgg := domain.QuizAggregate{
 						Quiz: domain.Quiz{
-							Id:          quizID.UUID,
-							Title:       quizTitle.String,
-							Description: quizDescription.String,
+							Id:           quizID.UUID,
+							Title:        quizTitle.String,
+							Description:  quizDescription.String,
+							PassingScore: quizPassingScore.Float64,
+							TimeLimit:    quizTimeLimit.String,
 						},
 						Questions: make([]domain.QuestionAggregate, 0, len(questions)),
 					}
