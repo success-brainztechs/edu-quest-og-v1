@@ -217,10 +217,10 @@ type PdfResponsForStudent struct {
 }
 type VideoResponse struct {
 	Id         uuid.UUID `json:"id,omitempty"`
-	VideoTitle string `json:"title"`
-	ContentUrl string `json:"content_url"`
-	AssetID    string `json:"asset_id"`
-	PlayBackID string `json:"playback_id"`
+	VideoTitle string    `json:"title"`
+	ContentUrl string    `json:"content_url"`
+	AssetID    string    `json:"asset_id"`
+	PlayBackID string    `json:"playback_id"`
 }
 type PdfResponse struct {
 	Id         uuid.UUID `json:"id,omitempty"`
@@ -523,7 +523,8 @@ func (h *CourseHandler) UpdateCoursePricingAndPrice(ctx *gin.Context) {
 		Price:       req.Price,
 		PricingType: req.PricingType,
 	}
-	err = h.svc.UpdateCoursePrice(ctx, &price)
+	meta := extractMeta(ctx)
+	err = h.svc.UpdateCoursePrice(ctx, &price, &meta)
 	if err != nil {
 		handleError(ctx, err)
 		return

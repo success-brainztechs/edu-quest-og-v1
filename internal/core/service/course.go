@@ -32,7 +32,7 @@ func NewCourseService(
 	lessonRepo port.LessonRepository,
 	quizRepo port.QuizRepository,
 	auditService port.AuditService,
-	) *CourseService {
+) *CourseService {
 	return &CourseService{
 		repo:              repo,
 		enrollmentService: eservice,
@@ -301,16 +301,6 @@ func (s *CourseService) AssistNewLessonInsertion(ctx context.Context, lesson *do
 			title = lessonAggregate.Video.Title
 		case "pdf":
 			title = lessonAggregate.Pdf.Title
-			file := &domain.UploadFile{
-				FileName:   lessonAggregate.Pdf.PdfUrl,
-				UserId:     lessonAggregate.ID,
-				FolderType: constants.PdfFiles,
-			}
-			url, err := s.AwsService.GetPreSignedURLSave(file)
-			if err != nil {
-				return nil, err
-			}
-			lessonAggregate.Pdf.PdfUrl = url.Key
 
 		default:
 			return nil, errors.New("invalid lesson type")
@@ -677,7 +667,8 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 }
 
 func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID) error {
-	_, err := s.UpdateCourse(ctx, c, courseCategory)
+
+	_, err := s.UpdateCourse(ctx, c, courseCategory, nil)
 	if err != nil {
 		return err
 	}
@@ -687,7 +678,7 @@ func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Cour
 		return err
 	}
 
-	err = s.UpdateCoursePrice(ctx, price)
+	err = s.UpdateCoursePrice(ctx, price, nil)
 	if err != nil {
 		return err
 	}

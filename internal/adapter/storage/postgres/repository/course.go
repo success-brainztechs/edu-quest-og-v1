@@ -200,7 +200,7 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 		course.Status = status.String
 	}
 	if pricingType.Valid {
-		course.PricingType = pricingType.String
+		course.Pricing = pricingType.String
 	}
 	if enrolledStudent.Valid {
 		course.EnrolledStudentCount = int(enrolledStudent.Int64)
