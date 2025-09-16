@@ -17,7 +17,6 @@ type CourseRepository interface {
 	UpdateCourse(ctx context.Context, course *domain.Courses) (*domain.Courses, error)
 	GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error)
 	GetDetailCourse(ctx context.Context, courseID, userID uuid.UUID) (*domain.CourseDetails, error)
-	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error
 	DeleteCourseByID(ctx context.Context, courseID uuid.UUID) error
 	GetCategoryName(ctx context.Context) ([]domain.CategoryList, error)
 	GetInstructorNameOfPublishedCourse(ctx context.Context) ([]*domain.InstructorList, error)
@@ -41,8 +40,10 @@ type CourseRepository interface {
 	GetCoursePrice(ctx context.Context, courseID uuid.UUID) (*float64, error)
 	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
 	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
-	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price) (*domain.Price, error)
+	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) (*domain.CourseStatus, error)
+	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) (*domain.CourseStatus, error)
+	GetCourseStatus(ctx context.Context, courseID uuid.UUID) (*domain.CourseStatus, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error)
@@ -72,9 +73,9 @@ type CourseService interface {
 	GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error)
 	GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error)
 	GetReviewAndInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.ReviewAndStats, error)
-	UpdateCourseStatusByInstructor(ctx context.Context, status string, courseID uuid.UUID) error
-	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error
+	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus, meta *domain.Meta) error
 	GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error)
 	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price, meta *domain.Meta) error
+	UpdateCourseStatusByInstructor(ctx context.Context, cs *domain.CourseStatusByInstructor, meta *domain.Meta) error
 }

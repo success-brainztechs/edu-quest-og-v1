@@ -27,9 +27,3 @@ type CourseRating struct {
 	CourseID        uuid.UUID `json:"course_id"`
 	AvgCourseRating float64   `json:"avg_course_rating"`
 }
-
-type CourseStatus struct {
-	CourseID     uuid.UUID `json:"course_id"`
-	AdminRemarks string    `json:"admin_remarks"`
-	Status       string    `json:"status"`
-}

@@ -81,7 +81,7 @@ func (s *CourseService) RegisterCourse(ctx context.Context, c *domain.CourseAgge
 	audit := &domain.AuditLog{
 		ActorId:    c.CreatedBy,
 		ActorRole:  "Instructor",
-		EntityType: "Course",
+		EntityType: "courses",
 		EntityId:   course.ID,
 		Action:     "course.create",
 		OccurredAt: time.Now(),
@@ -184,9 +184,10 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		audit := &domain.AuditLog{
 			ActorId:    updatedCourse.CreatedBy,
 			ActorRole:  "Instructor",
-			EntityType: "Course",
+			EntityType: "courses",
 			EntityId:   updatedCourse.ID,
 			Action:     "course.update",
+
 			OccurredAt: time.Now(),
 			IpAddress:  meta.IPAddress,
 			UserAgent:  meta.UserAgent,
@@ -266,6 +267,7 @@ func (s *CourseService) AssistNewLessonInsertion(ctx context.Context, lesson *do
 				Id:       uuid.New(),
 				VideoUrl: lesson.Video.VideoUrl,
 				Title:    lesson.Video.Title,
+				UploadID: lesson.Video.UploadID,
 			}
 			lesson.Video.Id = video.Id
 		case "pdf":
@@ -341,14 +343,6 @@ func (s *CourseService) AssistOldLessonUpdation(ctx context.Context, lesson *dom
 		}
 
 		lesson.Pdf.Id = lesson_pdf.Id
-		if lesson.Pdf.PdfUrl != "" {
-			presignedURL, err := s.AwsService.GetPreSignedURLRead(lesson.Pdf.PdfUrl)
-			if err != nil {
-				return nil, err
-			}
-			lesson.Pdf.PdfUrl = presignedURL
-
-		}
 
 		updatedLessonPdf, err := s.lessonRepo.UpdatePdf(ctx, lesson.Pdf)
 		if err != nil {
@@ -683,25 +677,12 @@ func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Cour
 		return err
 	}
 
-	if status != "draft" && status != "published" && status != "archived" {
-		return errors.New("status not accepted")
+	cs := domain.CourseStatusByInstructor{
+		Status:   status,
+		CourseID: courseID,
 	}
 
-	if status == "published" {
-		chaptercount, err := s.repo.GetChapterCount(ctx, courseID)
-		if err != nil {
-			return errors.New("error in getting the count")
-		}
-		if chaptercount == 0 {
-			s.repo.UpdateCourseStatus(ctx, "draft", courseID)
-			if err := s.repo.UpdateCourseStatus(ctx, "draft", courseID); err != nil {
-				return err
-			}
-			return errors.New("to publish course you must have atleast one published chapter ")
-		}
-	}
-
-	err = s.repo.UpdateCourseStatus(ctx, status, courseID)
+	err = s.UpdateCourseStatusByInstructor(ctx, &cs, nil)
 	if err != nil {
 		return err
 	}
@@ -737,26 +718,70 @@ func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uu
 	return receivedCourse, nil
 }
 
-func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, status string, courseID uuid.UUID) error {
+func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *domain.CourseStatusByInstructor, meta *domain.Meta) error {
 
-	if status != "draft" && status != "pending_review" {
+	if cs.Status != "draft" && cs.Status != "pending_review" {
 		return errors.New("status not accepted")
 	}
-	if status == "pending_review" {
-		chaptercount, err := s.repo.GetChapterCount(ctx, courseID)
+	if cs.Status == "pending_review" {
+		chaptercount, err := s.repo.GetChapterCount(ctx, cs.CourseID)
 		if err != nil {
 			return errors.New("error in getting the count")
 		}
 		if chaptercount == 0 {
-			s.repo.UpdateCourseStatus(ctx, "draft", courseID)
+			s.repo.UpdateCourseStatus(ctx, "draft", cs.CourseID)
 			return errors.New("to review a course you must have atleast one published chapter ")
 		}
 	}
+	c, err := s.repo.GetCourseStatus(ctx, cs.CourseID)
 
-	return s.repo.UpdateCourseStatus(ctx, status, courseID)
+	if err != nil {
+		return err
+	}
+
+	uc, err := s.repo.UpdateCourseStatus(ctx, cs.Status, cs.CourseID)
+	if err != nil {
+		return err
+	}
+
+	beforeMap, err := StructToMap(c)
+	if err != nil {
+		return err
+	}
+	afterMap, err := StructToMap(uc)
+	if err != nil {
+		return err
+	}
+
+	diff := ComputeDiff(beforeMap, afterMap)
+
+	audit := &domain.AuditLog{
+		ActorId:    meta.UserID,
+		ActorRole:  "Instructor",
+		EntityType: "courses",
+		EntityId:   c.CourseID,
+		Action:     "course.status.update",
+		OccurredAt: time.Now(),
+		IpAddress:  meta.IPAddress,
+		UserAgent:  meta.UserAgent,
+		DiffJson:   diff,
+	}
+
+	err = s.auditService.CreateAudit(ctx, audit)
+	if err != nil {
+		return err
+	}
+
+	return nil
 
 }
-func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error {
+func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus, meta *domain.Meta) error {
+
+	cs, err := s.repo.GetCourseStatus(ctx, c.CourseID)
+
+	if err != nil {
+		return err
+	}
 
 	if c.Status != "published" && c.Status != "rejected" {
 		return errors.New("status not accepted")
@@ -773,8 +798,39 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 		}
 	}
 
-	return s.repo.UpdateCourseStatusByAdmin(ctx, c)
+	uc, err := s.repo.UpdateCourseStatusByAdmin(ctx, c)
+	if err != nil {
+		return err
+	}
+	beforeMap, err := StructToMap(cs)
+	if err != nil {
+		return err
+	}
+	afterMap, err := StructToMap(uc)
+	if err != nil {
+		return err
+	}
 
+	diff := ComputeDiff(beforeMap, afterMap)
+	if diff != nil { // only log if something actually changed
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Admin",
+			EntityType: "courses",
+			EntityId:   cs.CourseID,
+			Action:     "course.status.update",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson:   diff,
+		}
+		err = s.auditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return err
+		}
+
+	}
+	return nil
 }
 
 func (s *CourseService) UpdateCoursePrice(ctx context.Context, price *domain.Price, meta *domain.Meta) error {
@@ -803,9 +859,9 @@ func (s *CourseService) UpdateCoursePrice(ctx context.Context, price *domain.Pri
 		audit := &domain.AuditLog{
 			ActorId:    price.UserId,
 			ActorRole:  "Instructor",
-			EntityType: "Course",
+			EntityType: "courses",
 			EntityId:   price.CourseID,
-			Action:     "course.update",
+			Action:     "course.update.price",
 			OccurredAt: time.Now(),
 			IpAddress:  meta.IPAddress,
 			UserAgent:  meta.UserAgent,
@@ -842,7 +898,7 @@ func (s *CourseService) DeleteCourse(ctx context.Context, courseId uuid.UUID, me
 	audit := &domain.AuditLog{
 		ActorId:    meta.UserID,
 		ActorRole:  "Instructor",
-		EntityType: "Course",
+		EntityType: "courses",
 		EntityId:   course.ID,
 		Action:     "course.delete",
 		OccurredAt: time.Now(),

@@ -85,9 +85,9 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		audit := &domain.AuditLog{
 			ActorId:    meta.UserID,
 			ActorRole:  "Instructor",
-			EntityType: "Course.lesson.video",
+			EntityType: "videos",
 			EntityId:   lesson.ID,
-			Action:     "lesson.create",
+			Action:     "lesson.create.video",
 			OccurredAt: time.Now(),
 			IpAddress:  meta.IPAddress,
 			UserAgent:  meta.UserAgent,
@@ -110,9 +110,9 @@ func (ls *LessonService) Newlesson(ctx context.Context, lss *domain.LessonAggreg
 		audit := &domain.AuditLog{
 			ActorId:    meta.UserID,
 			ActorRole:  "Instructor",
-			EntityType: "Course.lesson.pdf",
+			EntityType: "pdf",
 			EntityId:   lesson.ID,
-			Action:     "lesson.create",
+			Action:     "lesson.create.pdf",
 			OccurredAt: time.Now(),
 			IpAddress:  meta.IPAddress,
 			UserAgent:  meta.UserAgent,
@@ -177,7 +177,7 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 			audit := &domain.AuditLog{
 				ActorId:    meta.UserID,
 				ActorRole:  "Instructor",
-				EntityType: "Course",
+				EntityType: "pdf",
 				EntityId:   lesson.ID,
 				Action:     "course.update.pdf",
 				OccurredAt: time.Now(),
@@ -223,9 +223,9 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 			audit := &domain.AuditLog{
 				ActorId:    meta.UserID,
 				ActorRole:  "Instructor",
-				EntityType: "Lesson",
+				EntityType: "videos",
 				EntityId:   lesson.ID,
-				Action:     "course.update.video",
+				Action:     "lesson.update.video",
 				OccurredAt: time.Now(),
 				IpAddress:  meta.IPAddress,
 				UserAgent:  meta.UserAgent,
@@ -329,9 +329,9 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons, m
 		audit := &domain.AuditLog{
 			ActorId:    meta.UserID,
 			ActorRole:  "Instructor",
-			EntityType: "course.lesson.pdf",
+			EntityType: "pdf",
 			EntityId:   less.ID,
-			Action:     "lesson.create",
+			Action:     "lesson.delete.pdf",
 			OccurredAt: time.Now(),
 			IpAddress:  meta.IPAddress,
 			UserAgent:  meta.UserAgent,
@@ -377,11 +377,34 @@ func (s *LessonService) DeleteLesson(ctx context.Context, lss *domain.Lessons, m
 		if err != nil {
 			return err
 		}
+		beforeMap, err := StructToMap(lesson_video)
+		if err != nil {
+			return err
+		}
 
 		err = s.Repo.DeleteLessonByID(ctx, less.ID)
 		if err != nil {
 			return err
 		}
+		audit := &domain.AuditLog{
+			ActorId:    meta.UserID,
+			ActorRole:  "Instructor",
+			EntityType: "videos",
+			EntityId:   less.ID,
+			Action:     "lesson.delete.video",
+			OccurredAt: time.Now(),
+			IpAddress:  meta.IPAddress,
+			UserAgent:  meta.UserAgent,
+			DiffJson: map[string]any{
+				"before": beforeMap,
+				"after":  nil,
+			},
+		}
+		err = s.AuditService.CreateAudit(ctx, audit)
+		if err != nil {
+			return err
+		}
+
 		count, err := s.Repo.GetLessonCountByChapterId(ctx, lss.ChapterID)
 
 		if err != nil {

@@ -25,17 +25,6 @@ func (h *AwsHandler) CreatePresignedUrl(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
-	// payload, exists := ctx.Get(authorizationPayloadKey)
-	// if !exists {
-	// 	validationError(ctx, domain.ErrEmptyAuthorizationHeader)
-	// 	return
-	// }
-	// userPayload, ok := payload.(*domain.TokenPayload)
-	// if !ok {
-	// 	validationError(ctx, domain.ErrInvalidAuthorizationHeader)
-	// 	return
-	// }
-
 	file := &domain.UploadFile{
 		FileName: req.FileName,
 		Prefix:   req.Prefix,

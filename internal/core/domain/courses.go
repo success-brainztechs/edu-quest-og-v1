@@ -143,3 +143,12 @@ type UpdateCourseContentAggregate struct {
 	DeletedLessonsIds  []uuid.UUID
 	DeletedQuestionIds []uuid.UUID
 }
+type CourseStatus struct {
+	CourseID     uuid.UUID `json:"course_id"`
+	AdminRemarks string    `json:"admin_remarks"`
+	Status       string    `json:"status"`
+}
+type CourseStatusByInstructor struct {
+	CourseID uuid.UUID `json:"course_id"`
+	Status   string    `json:"status"`
+}

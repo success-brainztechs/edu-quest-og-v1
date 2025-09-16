@@ -2248,7 +2248,7 @@ func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*doma
 			"P.FIRSTNAME",
 			"P.LASTNAME",
 			"P.EMAIL",
-			"COALESCE(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CC.NAME), NULL), 'General')",
+			"ARRAY_AGG(DISTINCT CC.NAME)",
 			"IP.CREATED_AT",
 			"IP.IS_VERIFIED").
 		From("INSTRUCTOR_PROFILE IP").

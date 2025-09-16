@@ -279,6 +279,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 		updateLessonAggregate.Video = &domain.Video{
 			Title:    req.Video.Title,
 			VideoUrl: req.Video.VideoUrl,
+			UploadID: req.Video.UploadId,
 		}
 		//New
 

@@ -310,11 +310,11 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 
 func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
 	var deleted_at sql.NullTime
-
+	var uploadID, videoUrl sql.NullString
 	var video domain.Video
-	fmt.Println("LessonID: ", lessonID)
+
 	query, args, err := sq.
-		Select("id", "video_url", "title", "deleted_at").
+		Select("id", "video_url", "title", "deleted_at", "upload_id").
 		From("videos").
 		Where(sq.Eq{"lesson_id": lessonID}).
 		Where("deleted_at IS NULL").
@@ -327,10 +327,17 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 
 	err = lr.DB.QueryRow(ctx, query, args...).Scan(
 		&video.Id,
-		&video.VideoUrl,
+		&videoUrl,
 		&video.Title,
 		&deleted_at,
+		&uploadID,
 	)
+	if videoUrl.Valid {
+		video.VideoUrl = videoUrl.String
+	}
+	if uploadID.Valid {
+		video.UploadID = uploadID.String
+	}
 
 	if err != nil {
 		return nil, err
@@ -485,11 +492,14 @@ func (lr *LessonRepository) GetTypeByLessonId(ctx context.Context, lss *domain.L
 func (lr *LessonRepository) UpdateVideo(ctx context.Context, video *domain.Video) (*domain.Video, error) {
 
 	title := nullString(video.Title)
-	videoUrl := nullString(video.VideoUrl)
 
 	query, args, err := lr.DB.QueryBuilder.Update("videos").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
-		Set("video_url", sq.Expr("COALESCE(?, video_url)", videoUrl)).
+		Set("video_url", video.VideoUrl).
+		Set("upload_id", video.UploadID).
+		Set("asset_id", video.AssetID).
+		Set("playback_id", video.PlaybackID).
+		Set("duration", video.Duration).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": video.Id}).
 		Where("deleted_at IS NULL").

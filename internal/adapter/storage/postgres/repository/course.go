@@ -222,8 +222,9 @@ func (cr *CourseRepository) GetCourseListForAdmin(ctx context.Context) ([]*domai
 		From("courses c").
 		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
 		LeftJoin("COURSE_CATEGORY CC ON CC.ID = C.CATEGORY_ID").
-		Where("C.STATUS IN ('pending_review', 'published', 'rejected')").
+		Where("C.STATUS IN ('pending_review', 'rejected')").
 		Where("c.deleted_at IS NULL").
+		OrderBy("C.CREATED_AT DESC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -466,46 +467,81 @@ func (cr *CourseRepository) UpdateCourseRating(ctx context.Context, rating *doma
 
 }
 
-func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) error {
+func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) (*domain.CourseStatus, error) {
+
+	var cs domain.CourseStatus
+
 	query, args, err := sq.
 		Update("courses").
 		Set("status", status).
+		Where(sq.Eq{"id": courseID}).
+		Suffix("RETURNING status, id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&cs.Status,
+		&cs.CourseID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &cs, nil
+
+}
+func (cr *CourseRepository) GetCourseStatus(ctx context.Context, courseID uuid.UUID) (*domain.CourseStatus, error) {
+
+	var cs domain.CourseStatus
+
+	query, args, err := sq.
+		Select("id,status,admin_remarks").
+		From("courses").
 		Where(sq.Eq{"id": courseID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, execErr := cr.DB.Exec(ctx, query, args...)
 
-	if execErr != nil {
-		if errCode := cr.DB.ErrorCode(err); errCode == "23505" {
-			return domain.ErrConflictingData
-		}
-		return execErr
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&cs.CourseID,
+		&cs.Status,
+		&cs.AdminRemarks)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+
+	return &cs, nil
 
 }
-func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) error {
+func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) (*domain.CourseStatus, error) {
 	query, args, err := sq.
 		Update("courses").
 		Set("status", c.Status).
 		Set("admin_remarks", c.AdminRemarks).
 		Where(sq.Eq{"id": c.CourseID}).
+		Suffix("RETURNING status, id,admin_remarks").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, execErr := cr.DB.Exec(ctx, query, args...)
+	var cs domain.CourseStatus
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&cs.Status,
+		&cs.CourseID,
+		&cs.AdminRemarks)
+	if err != nil {
+		return nil, err
+	}
 
-	if execErr != nil {
-		return execErr
-	}
-	return nil
+	return &cs, nil
 
 }
 func (cr *CourseRepository) UpdateCourseDuration(ctx context.Context, duration string, courseID uuid.UUID) error {

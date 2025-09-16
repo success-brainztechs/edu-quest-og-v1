@@ -406,6 +406,8 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 	id := ctx.Param("id")
 
 	parsedID, err := uuid.Parse(id)
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
 	if err != nil {
 		validationError(ctx, domain.ErrInvalidUUID)
@@ -420,8 +422,6 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 			handleError(ctx, err)
 			return
 		}
-
-		meta := extractMeta(ctx)
 
 		price := domain.Price{
 			CourseID:    parsedID,
@@ -446,7 +446,11 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 	}
 	if req.Status != "" {
 
-		err = h.svc.UpdateCourseStatusByInstructor(ctx, req.Status, parsedID)
+		cs := domain.CourseStatusByInstructor{
+			Status:   req.Status,
+			CourseID: parsedID,
+		}
+		err = h.svc.UpdateCourseStatusByInstructor(ctx, &cs, &meta)
 		if err != nil {
 			validationError(ctx, err)
 			return
@@ -469,6 +473,19 @@ func (h *CourseHandler) UpdateCourseStatusByAdmin(ctx *gin.Context) {
 		return
 
 	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
 	id := ctx.Param("id")
 
@@ -486,7 +503,7 @@ func (h *CourseHandler) UpdateCourseStatusByAdmin(ctx *gin.Context) {
 	}
 	if req.Status != "" {
 
-		err = h.svc.UpdateCourseStatusByAdmin(ctx, data)
+		err = h.svc.UpdateCourseStatusByAdmin(ctx, data, &meta)
 		if err != nil {
 			validationError(ctx, err)
 			return
@@ -508,6 +525,20 @@ func (h *CourseHandler) UpdateCoursePricingAndPrice(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
 	id := ctx.Param("id")
 
@@ -523,7 +554,7 @@ func (h *CourseHandler) UpdateCoursePricingAndPrice(ctx *gin.Context) {
 		Price:       req.Price,
 		PricingType: req.PricingType,
 	}
-	meta := extractMeta(ctx)
+
 	err = h.svc.UpdateCoursePrice(ctx, &price, &meta)
 	if err != nil {
 		handleError(ctx, err)
@@ -544,6 +575,20 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
 	id := ctx.Param("id")
 
@@ -554,7 +599,11 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 		return
 	}
 
-	err = h.svc.UpdateCourseStatusByInstructor(ctx, req.Status, parsedID)
+	cs := domain.CourseStatusByInstructor{
+		Status:   req.Status,
+		CourseID: parsedID,
+	}
+	err = h.svc.UpdateCourseStatusByInstructor(ctx, &cs, &meta)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -1224,6 +1273,7 @@ func (h *CourseHandler) UpdateAllCourseChapters(ctx *gin.Context) {
 				updateLessonAggregate.Video = &domain.Video{
 					Title:    Lesson.Video.Title,
 					VideoUrl: Lesson.Video.VideoUrl,
+					UploadID: Lesson.Video.UploadId,
 				}
 
 			case "pdf":
