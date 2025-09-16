@@ -554,7 +554,7 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 		return
 	}
 
-	err = h.svc.UpdateCourseStatus(ctx, req.Status, parsedID)
+	err = h.svc.UpdateCourseStatusByInstructor(ctx, req.Status, parsedID)
 	if err != nil {
 		handleError(ctx, err)
 		return
