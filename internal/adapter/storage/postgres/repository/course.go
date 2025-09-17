@@ -497,6 +497,7 @@ func (cr *CourseRepository) GetCourseStatus(ctx context.Context, courseID uuid.U
 
 	var cs domain.CourseStatus
 
+	var adminRemarks sql.NullString
 	query, args, err := sq.
 		Select("id,status,admin_remarks").
 		From("courses").
@@ -511,7 +512,10 @@ func (cr *CourseRepository) GetCourseStatus(ctx context.Context, courseID uuid.U
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(
 		&cs.CourseID,
 		&cs.Status,
-		&cs.AdminRemarks)
+		&adminRemarks)
+	if adminRemarks.Valid {
+		cs.AdminRemarks = adminRemarks.String
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -520,6 +524,7 @@ func (cr *CourseRepository) GetCourseStatus(ctx context.Context, courseID uuid.U
 
 }
 func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) (*domain.CourseStatus, error) {
+	var adminRemarks sql.NullString
 	query, args, err := sq.
 		Update("courses").
 		Set("status", c.Status).
@@ -536,9 +541,12 @@ func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c dom
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(
 		&cs.Status,
 		&cs.CourseID,
-		&cs.AdminRemarks)
+		&adminRemarks)
 	if err != nil {
 		return nil, err
+	}
+	if adminRemarks.Valid {
+		cs.AdminRemarks = adminRemarks.String
 	}
 
 	return &cs, nil
