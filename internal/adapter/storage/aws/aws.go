@@ -45,8 +45,9 @@ func (r *AwsRepository) GetPreSignedURLSave(file *domain.UploadFile) (*domain.Up
 	}
 
 	req, _ := s3Client.PutObjectRequest(&s3.PutObjectInput{
-		Bucket: aws.String(r.aws.Bucket),
-		Key:    aws.String(key),
+		Bucket:      aws.String(r.aws.Bucket),
+		Key:         aws.String(key),
+		ContentType: aws.String(file.MimeType),
 	})
 
 	url, err := req.Presign(15 * time.Minute)

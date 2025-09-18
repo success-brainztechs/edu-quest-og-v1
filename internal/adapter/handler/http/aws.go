@@ -17,6 +17,7 @@ func NewAwsHandler(a port.AwsService) *AwsHandler {
 type PresignUrlRequest struct {
 	FileName string `json:"file_name"`
 	Prefix   string `json:"prefix" binding:"required"`
+	MimeType string `json:"mime_type"`
 }
 
 func (h *AwsHandler) CreatePresignedUrl(ctx *gin.Context) {
@@ -28,6 +29,7 @@ func (h *AwsHandler) CreatePresignedUrl(ctx *gin.Context) {
 	file := &domain.UploadFile{
 		FileName: req.FileName,
 		Prefix:   req.Prefix,
+		MimeType: req.MimeType,
 	}
 
 	upload, err := h.awsService.GetPreSignedURLSave(file)
