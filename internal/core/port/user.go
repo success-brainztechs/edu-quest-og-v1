@@ -119,6 +119,8 @@ type UserRepository interface {
 	UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error
 	GetInstructorDetailsByInstructorProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error)
 	GetVerificationFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.Verification, error)
+	GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error)
+	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
 }
 
 type UserService interface {
@@ -193,4 +195,8 @@ type UserService interface {
 	UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error
 	GetInstructorDetailsByAdminFromProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error)
 	UpdateInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
+	// Provides the list of students for instructor
+	GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error)
+	//Ths provides list of course with students in it
+	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
 }

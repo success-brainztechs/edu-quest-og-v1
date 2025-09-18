@@ -195,6 +195,28 @@ type AdminInstructorList struct {
 	Submitted        time.Time `json:"submitted"`
 	IsVerifed        bool      `json:"is_verified"`
 }
+
+type InstructorStudentList struct {
+	ID         uuid.UUID `json:"id"`
+	FirstName  string    `json:"first_name"`
+	LastName   string    `json:"last_name"`
+	Email      string    `json:"email"`
+	ProfilePic string    `json:"profile_pic"`
+	Courses    []string  `json:"courses"`
+}
+
+type InstructorCourseListWithStudent struct {
+	Title    string                    `json:"title"`
+	Students []StudentListInsideCourse `json:"students"`
+}
+
+type StudentListInsideCourse struct {
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	ProfilePic string  `json:"profile_pic"`
+	Progress   float64 `json:"progress"`
+}
+
 type Verification struct {
 	PhoneNumberVerified bool `json:"phone_verified"`
 	EmailVerified       bool `json:"email_verified"`

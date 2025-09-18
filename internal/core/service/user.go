@@ -738,6 +738,45 @@ func (s *UserService) GetUserStatsForAdmin(ctx context.Context) (*domain.AdminSt
 func (s *UserService) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
 	return s.repo.GetInstructorListForAdmin(ctx)
 }
+
+func (s *UserService) GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error) {
+	list, err := s.repo.GetStudentListForInstructor(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	for _, student := range list {
+		if student.ProfilePic != "" {
+			presignedURL, err := s.awsService.GetPreSignedURLRead(student.ProfilePic)
+			if err != nil {
+				return nil, err
+			}
+			student.ProfilePic = presignedURL
+		}
+
+	}
+	return list, nil
+}
+
+func (s *UserService) GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error) {
+	list, err := s.repo.GetStudentsGroupedInCourses(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+
+		for std_idx := range list[i].Students {
+			if list[i].Students[std_idx].ProfilePic != "" {
+				presignedURL, err := s.awsService.GetPreSignedURLRead(list[i].Students[std_idx].ProfilePic)
+				if err != nil {
+					return nil, err
+				}
+				list[i].Students[std_idx].ProfilePic = presignedURL
+			}
+		}
+	}
+
+	return list, nil
+}
 func (s *UserService) GetInstructorDetailsByAdminFromProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 
 	profile, err := s.repo.GetInstructorDetailsByInstructorProfileId(ctx, profileID)

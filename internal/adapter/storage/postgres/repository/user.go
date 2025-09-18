@@ -2240,6 +2240,7 @@ func (r *UserRepository) GetUserStatsForAdmin(ctx context.Context) (*domain.Admi
 	}
 	return &stats, nil
 }
+
 func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
 
 	sqlStr, args, err := sq.
@@ -2286,4 +2287,111 @@ func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*doma
 	}
 	return profiles, err
 
+}
+
+func (r *UserRepository) GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error) {
+	var profilePic sql.NullString
+	sqlStr, args, err := sq.
+		Select(
+			"U.ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+			"P.PROFILE_PIC",
+			"ARRAY_AGG(DISTINCT C.TITLE)",
+		).
+		From("PROFILE P").
+		LeftJoin("USERS U ON U.ID = P.USER_ID AND P.DELETED_AT IS NULL").
+		LeftJoin("ENROLLMENTS E ON E.USER_ID = U.ID").
+		LeftJoin("COURSES C ON C.ID = E.COURSE_ID").
+		Where(sq.Eq{"C.CREATED_BY": instructorID}).
+		GroupBy("U.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,P.PROFILE_PIC").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.DB.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var students []*domain.InstructorStudentList
+	for rows.Next() {
+
+		var p domain.InstructorStudentList
+		err = rows.Scan(&p.ID,
+			&p.FirstName,
+			&p.LastName,
+			&p.Email,
+			&profilePic,
+			&p.Courses)
+		if profilePic.Valid {
+			p.ProfilePic = profilePic.String
+		}
+		students = append(students, &p)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return students, err
+}
+
+func (r *UserRepository) GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error) {
+	query := `
+	SELECT
+		C.TITLE AS course_title,
+		JSON_AGG(
+			JSON_BUILD_OBJECT(
+				'first_name', P.FIRSTNAME,
+				'last_name', P.LASTNAME,
+				'profile_pic', P.PROFILE_PIC,
+				'progress', COALESCE(UCP.PROGRESS_PERCENTAGE, 0)
+			)
+		) AS students
+	FROM
+		COURSES C
+		INNER JOIN ENROLLMENTS E ON E.COURSE_ID = C.ID
+		LEFT JOIN USERS U ON U.ID = E.USER_ID
+		LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+		LEFT JOIN USER_COURSE_PROGRESS UCP ON UCP.USER_ID = U.ID AND UCP.COURSE_ID = C.ID
+	WHERE
+		C.CREATED_BY = $1
+	GROUP BY
+		C.ID, C.TITLE;
+	`
+
+	rows, err := r.DB.Query(ctx, query, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []*domain.InstructorCourseListWithStudent
+
+	for rows.Next() {
+		var course domain.InstructorCourseListWithStudent
+		var studentsJSON []byte
+
+		err := rows.Scan(&course.Title, &studentsJSON)
+		if err != nil {
+			return nil, err
+		}
+
+		// Decode JSON_AGG result into slice of students
+		err = json.Unmarshal(studentsJSON, &course.Students)
+		if err != nil {
+			return nil, err
+		}
+
+		result = append(result, &course)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }

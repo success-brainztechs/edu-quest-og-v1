@@ -1018,6 +1018,51 @@ func (h *UserHandler) GetInstructorListForAdmin(ctx *gin.Context) {
 
 	handleSuccess(ctx, list)
 }
+
+func (h *UserHandler) GetStudentListForInstructor(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	list, err := h.svc.GetStudentListForInstructor(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, list)
+}
+
+func (h *UserHandler) GetStudentsGroupedInCourses(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	list, err := h.svc.GetStudentsGroupedInCourses(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, list)
+}
+
 func (h *UserHandler) GetInstructorDetailsForAdmin(ctx *gin.Context) {
 
 	id := ctx.Param("id")

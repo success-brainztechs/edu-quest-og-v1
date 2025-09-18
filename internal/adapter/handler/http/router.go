@@ -141,7 +141,8 @@ func NewRouter(
 		instructor.POST("/list/seesion-bookings/meet-link/:booking_id", sessionHandler.AddMeetLink)
 		instructor.POST("/list/session-bookings/:booking_id", sessionHandler.MarkSessionComplete)
 		instructor.GET("/tutor-stats", sessionHandler.GetTutorStats)
-
+		instructor.GET("/list/students", userHandler.GetStudentListForInstructor)
+		instructor.GET("/list/student-by-course", userHandler.GetStudentsGroupedInCourses)
 	}
 	rating := api.Group("/review-rating")
 	{
