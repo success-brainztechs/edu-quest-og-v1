@@ -368,6 +368,8 @@ func (s *CourseService) AssistOldLessonUpdation(ctx context.Context, lesson *dom
 		}
 
 		lesson.Video.Id = lesson_video.Id
+		lesson.Video.AssetID = lesson_video.AssetID
+		lesson.Video.PlaybackID = lesson_video.PlaybackID
 		updatedLessonVideo, err := s.lessonRepo.UpdateVideo(ctx, lesson.Video)
 		if err != nil {
 			return nil, err

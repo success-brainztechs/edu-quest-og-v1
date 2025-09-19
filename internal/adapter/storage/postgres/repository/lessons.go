@@ -310,11 +310,11 @@ func (lr *LessonRepository) GetLessonsByID(ctx context.Context, lid uuid.UUID) (
 
 func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uuid.UUID) (*domain.Video, error) {
 	var deleted_at sql.NullTime
-	var uploadID, videoUrl sql.NullString
+	var uploadID, videoUrl, assetId, playbackId sql.NullString
 	var video domain.Video
 
 	query, args, err := sq.
-		Select("id", "video_url", "title", "deleted_at", "upload_id").
+		Select("id", "video_url", "title", "asset_id", "playback_id", "deleted_at", "upload_id").
 		From("videos").
 		Where(sq.Eq{"lesson_id": lessonID}).
 		Where("deleted_at IS NULL").
@@ -329,6 +329,8 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 		&video.Id,
 		&videoUrl,
 		&video.Title,
+		&assetId,
+		&playbackId,
 		&deleted_at,
 		&uploadID,
 	)
@@ -337,6 +339,12 @@ func (lr *LessonRepository) GetVideoByLessonId(ctx context.Context, lessonID uui
 	}
 	if uploadID.Valid {
 		video.UploadID = uploadID.String
+	}
+	if assetId.Valid {
+		video.AssetID = assetId.String
+	}
+	if playbackId.Valid {
+		video.PlaybackID = playbackId.String
 	}
 
 	if err != nil {
