@@ -662,9 +662,9 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 	return allChapterAggregate, nil
 }
 
-func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID) error {
+func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Courses, courseCategory string, allChapterAggregate *domain.UpdateCourseContentAggregate, price *domain.Price, userId uuid.UUID, status string, courseID uuid.UUID, meta *domain.Meta) error {
 
-	_, err := s.UpdateCourse(ctx, c, courseCategory, nil)
+	_, err := s.UpdateCourse(ctx, c, courseCategory, meta)
 	if err != nil {
 		return err
 	}
@@ -674,7 +674,7 @@ func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Cour
 		return err
 	}
 
-	err = s.UpdateCoursePrice(ctx, price, nil)
+	err = s.UpdateCoursePrice(ctx, price, meta)
 	if err != nil {
 		return err
 	}
@@ -684,7 +684,7 @@ func (s *CourseService) UpdateCompleteCourse(ctx context.Context, c *domain.Cour
 		CourseID: courseID,
 	}
 
-	err = s.UpdateCourseStatusByInstructor(ctx, &cs, nil)
+	err = s.UpdateCourseStatusByInstructor(ctx, &cs, meta)
 	if err != nil {
 		return err
 	}

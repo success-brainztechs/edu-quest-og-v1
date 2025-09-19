@@ -175,6 +175,7 @@ func (h *CourseHandler) UpdateCourse(ctx *gin.Context) {
 		CreatedBy:         userPayload.UserId,
 	}
 	meta := extractMeta(ctx)
+	meta.UserID = userPayload.UserId
 
 	_, err = h.svc.UpdateCourse(ctx, &Course, req.Category, &meta)
 	if err != nil {
@@ -1669,8 +1670,10 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 		Price:       req.PricingData.Price,
 		PricingType: req.PricingData.PricingType,
 	}
+	meta := extractMeta(ctx)
+	meta.UserID = userID
 
-	err = h.svc.UpdateCompleteCourse(ctx, &Course, req.BasicData.Category, updateAllChapterAggregate, &price, userID, req.StatusData.Status, parsedCourseID)
+	err = h.svc.UpdateCompleteCourse(ctx, &Course, req.BasicData.Category, updateAllChapterAggregate, &price, userID, req.StatusData.Status, parsedCourseID, &meta)
 
 	if err != nil {
 		handleError(ctx, err)
