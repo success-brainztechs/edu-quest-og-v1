@@ -11,7 +11,6 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/lib/pq"
 )
 
@@ -132,39 +131,32 @@ func (cr *ChaptersRepository) UpdateChapter(ctx context.Context, chapter *domain
 	title := nullString(chapter.Title)
 	description := nullString(chapter.Description)
 
-	query, args, err := cr.DB.QueryBuilder.Update("chapters").
+	query, args, err := sq.Update("chapters").
 		Set("title", sq.Expr("COALESCE(?, title)", title)).
 		Set("description", sq.Expr("COALESCE(?, description)", description)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"id": chapter.ID}).
-		Suffix("RETURNING id,course_id,title, description, updated_at", "status").
+		Suffix("RETURNING id,course_id,title, description, updated_at, status").
+		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL query: %w", err)
 	}
+	var ch domain.Chapters
 
 	// Execute the query
-	row := cr.DB.QueryRow(ctx, query, args...)
-	if err := row.Scan(
-		&chapter.ID,
-		&chapter.CourseID,
-		&chapter.Title,
-		&chapter.Description,
-		&chapter.UpdatedAt,
-		&chapter.Status,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, errors.New("chapter not found; update failed")
-		}
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&ch.ID,
+		&ch.CourseID,
+		&ch.Title,
+		&ch.Description,
+		&ch.UpdatedAt,
+		&ch.Status)
 
-		if cr.DB.ErrorCode(err) == "23505" {
-			return nil, errors.New("conflict with existing unique data")
-		}
-
-		return nil, fmt.Errorf("database execution error: %w", err)
+	if err != nil {
+		return nil, err
 	}
 
-	return chapter, nil
+	return &ch, nil
 }
 
 func (chr *ChaptersRepository) DeleteChapterByID(ctx context.Context, chapter_id uuid.UUID) error {

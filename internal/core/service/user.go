@@ -344,6 +344,13 @@ func (s *UserService) GetCompleteInstructorProfile(ctx context.Context, userId u
 	if err != nil {
 		return nil, err
 	}
+	if profile.BasicInfo.ProfilePic != "" {
+		presignedURL, err := s.awsService.GetPreSignedURLRead(profile.BasicInfo.ProfilePic)
+		if err != nil {
+			return nil, err
+		}
+		profile.BasicInfo.ProfilePic = presignedURL
+	}
 	return profile, nil
 }
 

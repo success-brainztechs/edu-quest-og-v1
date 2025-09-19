@@ -604,6 +604,7 @@ WITH
             V.ID AS VIDEO_ID,
             V.VIDEO_URL,
             V.TITLE AS VIDEO_TITLE,
+			V.UPLOAD_ID,
             PDF.ID AS PDF_ID,
             PDF.PDF_URL,
             PDF.TITLE AS PDF_TITLE
@@ -701,6 +702,7 @@ FROM
 			videoID             uuid.NullUUID
 			videoUrl            sql.NullString
 			videoTitle          sql.NullString
+			videoUploadId       sql.NullString
 			pdfID               uuid.NullUUID
 			pdfUrl              sql.NullString
 			pdfTitle            sql.NullString
@@ -738,6 +740,7 @@ FROM
 			&videoID,
 			&videoUrl,
 			&videoTitle,
+			&videoUploadId,
 			&pdfID,
 			&pdfUrl,
 			&pdfTitle,
@@ -808,6 +811,7 @@ FROM
 						Id:       videoID.UUID,
 						Title:    videoTitle.String,
 						VideoUrl: videoUrl.String,
+						UploadID: videoUploadId.String,
 					}
 				}
 

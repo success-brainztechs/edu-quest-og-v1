@@ -221,6 +221,7 @@ type VideoResponse struct {
 	ContentUrl string    `json:"content_url"`
 	AssetID    string    `json:"asset_id"`
 	PlayBackID string    `json:"playback_id"`
+	UploadId   string    `json:"video_upload_id"`
 }
 type PdfResponse struct {
 	Id         uuid.UUID `json:"id,omitempty"`
@@ -320,6 +321,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 					ContentUrl: lesson.Video.VideoUrl,
 					AssetID:    lesson.Video.AssetID,
 					PlayBackID: lesson.Video.PlaybackID,
+					UploadId:   lesson.Video.UploadID,
 				}
 			}
 
@@ -1225,7 +1227,6 @@ func (h *CourseHandler) UpdateAllCourseChapters(ctx *gin.Context) {
 	}
 
 	userID := tokenPayload.UserId
-
 	//Now copying the request to domain
 	var chapterAgg []domain.UpdateChaptersAggregate
 
@@ -1417,7 +1418,6 @@ func (h *CourseHandler) UpdateAllCourseChapters(ctx *gin.Context) {
 		DeletedLessonsIds:  deletedLessonsIds,
 		DeletedQuestionIds: parsedDeletedQuesIds,
 	}
-
 	updateAllChapterAggregate, err = h.svc.UpdateAllCourseChapters(ctx, updateAllChapterAggregate, userID)
 	if err != nil {
 		handleError(ctx, err)
