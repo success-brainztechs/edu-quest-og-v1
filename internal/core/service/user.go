@@ -113,7 +113,7 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 				"body": map[string]any{
 					"Header":     fmt.Sprintf("Welcome %s 🎉", user.Profile.FirstName),
 					"Message":    "We’re excited to have you at EduQuest! Your learning journey starts now.\n To verify click the link below",
-					"ButtonURL":  fmt.Sprintf("http://192.168.1.76:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
+					"ButtonURL":  fmt.Sprintf("http://localhost:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
 					"ButtonText": "Verify Your Email",
 				},
 			},
@@ -707,7 +707,7 @@ func (s *UserService) VerifyYourEmail(ctx context.Context, userID uuid.UUID) err
 			"body": map[string]any{
 				"Header":     "Verify Your Email",
 				"Message":    "To verify click the link below",
-				"ButtonURL":  fmt.Sprintf("http://192.168.1.97:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
+				"ButtonURL":  fmt.Sprintf("http://localhost:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
 				"ButtonText": "Verify Your Email",
 			},
 		},
