@@ -8,11 +8,13 @@ import (
 
 type (
 	Container struct {
-		App   *App
-		Token *Token
-		DB    *DB
-		HTTP  *HTTP
-		AWS   *Aws
+		App    *App
+		Token  *Token
+		DB     *DB
+		HTTP   *HTTP
+		AWS    *Aws
+		SMTP   *SMTP
+		Resend *Resend
 	}
 	// App contains all the environment variables for the application
 	App struct {
@@ -39,6 +41,20 @@ type (
 		URL            string
 		Port           string
 		AllowedOrigins string
+	}
+
+	Resend struct {
+		ApiKey string
+	}
+
+	SMTP struct {
+		Enabled  bool   `json:"enabled"`
+		Sender   string `json:"sender"`
+		Host     string `json:"host"`
+		Port     string `json:"port"`
+		User     string `json:"user"`
+		Password string `json:"password"`
+		TLS      bool   `json:"tls"`
 	}
 	//AWS
 	Aws struct {
@@ -86,11 +102,27 @@ func New() (*Container, error) {
 		Region:    os.Getenv("AWS_REGION"),
 		Bucket:    os.Getenv("AWS_BUCKET"),
 	}
+
+	resend := &Resend{
+		ApiKey: os.Getenv("RESEND_API_KEY"),
+	}
+	smtp := &SMTP{
+		Enabled:  os.Getenv("SMTP_ENABLED") == "true",
+		Sender:   os.Getenv("SMTP_SENDER"),
+		Host:     os.Getenv("SMTP_HOST"),
+		Port:     os.Getenv("SMTP_PORT"),
+		User:     os.Getenv("SMTP_USER"),
+		Password: os.Getenv("SMTP_PASSWORD"),
+		TLS:      os.Getenv("SMTP_TLS") == "true",
+	}
+
 	return &Container{
 		app,
 		token,
 		db,
 		http,
 		aws,
+		smtp,
+		resend,
 	}, nil
 }

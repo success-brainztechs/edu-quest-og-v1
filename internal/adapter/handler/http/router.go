@@ -60,6 +60,7 @@ func NewRouter(
 
 	public := api.Group("/public")
 	{
+
 		public.POST("/videos/upload-url", muxHandler.CreateUPloadUrl)
 
 		public.POST("webhooks/mux", muxHandler.Webhook)
@@ -152,6 +153,7 @@ func NewRouter(
 
 	user := api.Group("/users").Use(authMiddleware(token))
 	{
+		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
 		user.POST("/role", roleHandler.CreateRole)
 		user.GET("/me", userHandler.GetProfile)
 		user.GET("/instructor-stats", userHandler.GetInstructorStats)

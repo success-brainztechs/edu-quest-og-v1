@@ -121,6 +121,7 @@ type UserRepository interface {
 	GetVerificationFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.Verification, error)
 	GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error)
 	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
+	GetBasicProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 }
 
 type UserService interface {
@@ -199,4 +200,5 @@ type UserService interface {
 	GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error)
 	//Ths provides list of course with students in it
 	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
+	VerifyYourEmail(ctx context.Context, userID uuid.UUID) error
 }

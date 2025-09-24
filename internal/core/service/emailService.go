@@ -21,8 +21,6 @@ func (es *EmailService) SendReviewEmail(toemail string, reviewToken uuid.UUID) e
 	apiKey := os.Getenv("RESEND_API_KEY")
 	url := "https://api.resend.com/emails"
 
-	fmt.Println(toemail)
-
 	email := domain.EmailRequest{
 		From:    "noreply@brainztechs.com",
 		To:      toemail,

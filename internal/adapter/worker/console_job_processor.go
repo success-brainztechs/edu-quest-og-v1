@@ -12,19 +12,21 @@ import (
 
 // ConsoleJobProcessor is an adapter that processes jobs by printing to the console.
 type ConsoleJobProcessor struct {
-	ProgressService port.ProgressTrackingService
-	UserService     port.UserService
-	EmailService    port.EmailService
-	CourseService   port.CourseService
+	ProgressService     port.ProgressTrackingService
+	UserService         port.UserService
+	EmailService        port.EmailService
+	CourseService       port.CourseService
+	NotificationService port.NotificationService
 }
 
 // NewConsoleJobProcessor creates a new ConsoleJobProcessor.
-func NewConsoleJobProcessor(ps port.ProgressTrackingService, us port.UserService, es port.EmailService, cs port.CourseService) *ConsoleJobProcessor {
+func NewConsoleJobProcessor(ps port.ProgressTrackingService, us port.UserService, es port.EmailService, cs port.CourseService, ns port.NotificationService) *ConsoleJobProcessor {
 	return &ConsoleJobProcessor{
-		ProgressService: ps,
-		UserService:     us,
-		EmailService:    es,
-		CourseService:   cs,
+		ProgressService:     ps,
+		UserService:         us,
+		EmailService:        es,
+		CourseService:       cs,
+		NotificationService: ns,
 	}
 }
 

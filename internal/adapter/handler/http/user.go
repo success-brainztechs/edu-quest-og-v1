@@ -2,6 +2,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -89,6 +90,30 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	// Respond with the result
 	handleSuccess(ctx, rsp)
+}
+
+func (h *UserHandler) RequestVerifyEmail(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	fmt.Println("your pay load is ", payload)
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	err := h.svc.VerifyYourEmail(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
 }
 
 func (h *UserHandler) VerifyProfile(ctx *gin.Context) {
@@ -808,10 +833,16 @@ func (h *UserHandler) GetProfile(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
+	if profile.RoleType == "ROLE_STUDENT" {
+		rsp := getDetailsResponseForStudent(profile)
+		handleSuccess(ctx, rsp)
+		return
 
-	rsp := getDetailsResponse(profile)
+	} else {
+		rsp := getDetailsResponseForInstructor(profile)
+		handleSuccess(ctx, rsp)
+	}
 
-	handleSuccess(ctx, rsp)
 }
 
 func (h *UserHandler) GetInstructorStats(ctx *gin.Context) {

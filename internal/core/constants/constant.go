@@ -7,3 +7,7 @@ const (
 	Certificates         = "certificates"
 	Education            = "education"
 )
+
+const (
+	From = "noreply@brainztechs.com"
+)

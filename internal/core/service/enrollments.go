@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -21,9 +22,10 @@ type EnrollmentService struct {
 	EmailService         port.EmailService
 	ProgressTrackingRepo port.ProgressTrackingRepository
 	PaymentService       port.PaymentService
+	notificationService  port.NotificationService
 }
 
-func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository, ps port.PaymentService) *EnrollmentService {
+func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository, ps port.PaymentService, notifSer port.NotificationService) *EnrollmentService {
 	return &EnrollmentService{
 		user:                 us,
 		courseRepo:           Course,
@@ -32,7 +34,8 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 		LessonService:        lsvc,
 		EmailService:         es,
 		ProgressTrackingRepo: psv,
-		PaymentService:       ps}
+		PaymentService:       ps,
+		notificationService:  notifSer}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
@@ -80,14 +83,68 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	if err != nil {
 		return nil, nil, err
 	}
-	err = Ens.EmailService.CourseEnrollementEmailForStudent(StudentDetail, courseDetail)
-	if err != nil {
-		return nil, nil, err
-	}
-	err = Ens.EmailService.CourseEnrollementEmailForInstructor(courseWithInstructorDetail)
-	if err != nil {
-		return nil, nil, err
-	}
+
+	go func(studentProfile *domain.ProfileWithRole, courseDetail *domain.Courses, instructorDetails *domain.CourseWithInstructor) {
+
+		ctx := context.Background()
+
+		notifStudent := &domain.Notification{
+			Title:      "You're Enrolled",
+			Channel:    "email",
+			EventType:  "student_enrolled",
+			Category:   "system",
+			Status:     "unread",
+			ReceiverID: studentProfile.ID,
+			Receiver: domain.MapType{
+				"email": studentProfile.Email,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					//	"Header":  fmt.Sprintf("You’re enrolled in %s ! Welcome to your new course", courseDetail.CourseTitle),
+					"Message": fmt.Sprintf("Hi %s \n\n ou’re enrolled in %s ! Welcome to your new course.\n\n \n Whats inside the course\n\n %s ", studentProfile.FirstName, courseDetail.CourseTitle, courseDetail.CourseDescription),
+				},
+			},
+		}
+
+		notifInAppStudent := &domain.Notification{
+			Title:      "Enrollment Confirmed",
+			Subtitle:   fmt.Sprintf("You are enrolled in %s. Start learning now.", courseDetail.CourseTitle),
+			Channel:    "in-app",
+			EventType:  "student_enrolled",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: studentProfile.ID,
+		}
+
+		notifInstructor := &domain.Notification{
+			Title:      "Great news! Your course has a new student",
+			Channel:    "email",
+			EventType:  "student_enrolled",
+			Category:   "system",
+			Status:     "unread",
+			ReceiverID: instructorDetails.ID,
+			Receiver: domain.MapType{
+				"email": instructorDetails.Instructor.Email,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					"Message": fmt.Sprintf("Hi %s \n\n Congratulations! A student has just enrolled in your course %s on EduQuest. Each enrollment is a step closer to building your teaching brand and reaching more learners.", instructorDetails.Instructor.FirstName, instructorDetails.CourseTitle),
+				},
+			},
+		}
+
+		if _, err := Ens.notificationService.CreateNotification(ctx, notifStudent); err != nil {
+			log.Println("notification error:", err)
+		}
+
+		if _, err := Ens.notificationService.CreateNotification(ctx, notifInstructor); err != nil {
+			log.Println("notification error:", err)
+		}
+		if _, err := Ens.notificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
+			log.Println("notification error:", err)
+		}
+
+	}(StudentDetail, courseDetail, courseWithInstructorDetail)
 
 	return ess, cps, nil
 

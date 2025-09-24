@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"log"
 	"sort"
 	"time"
 
@@ -11,18 +13,20 @@ import (
 )
 
 type SessionService struct {
-	repo           port.SessionRepostory
-	userService    port.UserService
-	AwsService     port.AwsService
-	PaymentService port.PaymentService
+	repo                port.SessionRepostory
+	userService         port.UserService
+	AwsService          port.AwsService
+	PaymentService      port.PaymentService
+	NotificationService port.NotificationService
 }
 
-func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService, paymentService port.PaymentService) *SessionService {
+func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService, paymentService port.PaymentService, notificationService port.NotificationService) *SessionService {
 	return &SessionService{
-		repo:           repo,
-		userService:    us,
-		AwsService:     aws,
-		PaymentService: paymentService,
+		repo:                repo,
+		userService:         us,
+		AwsService:          aws,
+		PaymentService:      paymentService,
+		NotificationService: notificationService,
 	}
 }
 
@@ -119,7 +123,38 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 		booking.UploadFile = presignedURL
 	}
 
-	return s.repo.UpdateSessionBookings(ctx, booking)
+	bookedResult, err := s.repo.UpdateSessionBookings(ctx, booking)
+	if err != nil {
+		return err
+	}
+	go func(booking *domain.Bookings) {
+
+		ctx := context.Background()
+
+		var Subtitle string
+
+		if booking.BookingStatus == "rejected" {
+			Subtitle = fmt.Sprintf("Your booking of %s of booking times %s been rejected due to %s", booking.BookedDate, booking.BookedTimes, booking.AdminRemarks)
+		} else if booking.BookingStatus == "confirmed" {
+			Subtitle = fmt.Sprintf("Your booking of %s of booking times %s been confirmed.Enjoy your session", booking.BookedDate, booking.BookedTimes)
+		}
+
+		notifInAppStudent := &domain.Notification{
+			Title:      "Session Booking Status",
+			Subtitle:   Subtitle,
+			Channel:    "in-app",
+			EventType:  "student_enrolled",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: booking.StudentID,
+		}
+
+		if _, err := s.NotificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
+			log.Println("notification error:", err)
+		}
+	}(bookedResult)
+	return nil
+
 }
 func (s *SessionService) MarkAsComplete(ctx context.Context, booking *domain.Bookings) error {
 	//check for time
@@ -150,7 +185,11 @@ func (s *SessionService) MarkAsComplete(ctx context.Context, booking *domain.Boo
 	}
 
 	booking.BookingStatus = "completed"
-	return s.repo.UpdateSessionBookings(ctx, booking)
+	_, err = s.repo.UpdateSessionBookings(ctx, booking)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
 	return s.repo.GetTutorBookings(ctx, tutorID)

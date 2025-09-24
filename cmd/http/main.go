@@ -11,6 +11,8 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/brainztechs/edu-quest/internal/adapter/handler/http"
 	"github.com/brainztechs/edu-quest/internal/adapter/logger"
+	"github.com/brainztechs/edu-quest/internal/adapter/notify/resend"
+	"github.com/brainztechs/edu-quest/internal/adapter/notify/smtp"
 	awsRepository "github.com/brainztechs/edu-quest/internal/adapter/storage/aws"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres/repository"
@@ -64,7 +66,20 @@ func main() {
 		slog.Error("Error initializing token service", "error", err)
 		os.Exit(1)
 	}
+	var emailSender port.NotificationSender
 
+	if config.Resend.ApiKey != "" {
+		emailSender = resend.NewResend(config.Resend)
+	} else if config.SMTP.Enabled {
+		emailSender = smtp.NewSMTP(config.SMTP)
+	}
+	NotificationRepo := repository.NewNotificationRepository(db)
+
+	// Register senders
+	senders := map[string]port.NotificationSender{
+		"email": emailSender,
+	}
+	NotificationService := service.NewNotificationService(NotificationRepo, senders)
 	seedRepo := repository.NewSeedRepository(db)
 	seedService := service.NewSeedService(seedRepo)
 	seedHandler := http.NewSeedHandler(seedService)
@@ -93,7 +108,7 @@ func main() {
 	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
 	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository)
 
-	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService)
+	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService)
 
 	authService := service.NewAuthService(userRepo, token)
 
@@ -113,7 +128,7 @@ func main() {
 	LessonRepo := repository.NewLessonRepository(db)
 	QuizRepo := repository.NewQuizRepository(db)
 	ProgressRepo := repository.NewProgressTrackingRepository(db)
-	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, LessonRepo, emailService, ProgressRepo, paymentService)
+	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, LessonRepo, emailService, ProgressRepo, paymentService, NotificationService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 	chapterRepo := repository.NewChapterRepository(db)
 	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo, auditService)
@@ -132,17 +147,17 @@ func main() {
 	QuizService := service.NewQuizService(QuizRepo, LessonRepo)
 	QuizHandler := http.NewQuizHandler(QuizService, courseService)
 	seesionRepo := repository.NewSessionRepository(db)
-	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService)
+	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService, NotificationService)
 	sessionHandler := http.NewSessionHandler(sessionService)
 
-	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService)
+	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService, NotificationService, courseService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
 
 	NotesRepo := repository.NewNotesRepository(db)
 	NoteService := service.NewNoteService(NotesRepo)
 	NotesHandler := http.NewNotesHandler(NoteService)
 
-	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService, courseService)
+	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService, courseService, NotificationService)
 
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)

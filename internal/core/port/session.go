@@ -13,7 +13,7 @@ type SessionRepostory interface {
 	CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 	GetInstructorPriceFromProfileID(ctx context.Context, profileID uuid.UUID) (float64, error)
 	GetAllSessionBookingList(ctx context.Context) ([]domain.SessionList, error)
-	UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error
+	UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error)
 	GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error)
 	GetSessionBookingbyID(ctx context.Context, bookingID uuid.UUID) (*domain.SessionList, error)
 	GetNumberOfBookingsfromTutorID(ctx context.Context, tutorID uuid.UUID) (int, error)

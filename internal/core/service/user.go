@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 
 	"time"
 
@@ -22,9 +23,17 @@ type UserService struct {
 	awsService                     port.AwsService
 	PaymentService                 port.PaymentService
 	ProfileProgressTrackingService port.ProfileProgressTrackingService
+	notificationService            port.NotificationService
 }
 
-func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobService, course port.CourseRepository, awsService port.AwsService, paymentService port.PaymentService, profileProgressTrackingService port.ProfileProgressTrackingService) *UserService {
+func NewUserService(repo port.UserRepository,
+	es port.EmailService,
+	js port.JobService,
+	course port.CourseRepository,
+	awsService port.AwsService,
+	paymentService port.PaymentService,
+	profileProgressTrackingService port.ProfileProgressTrackingService,
+	notificationSer port.NotificationService) *UserService {
 	return &UserService{
 		repo:                           repo,
 		emailService:                   es,
@@ -33,6 +42,7 @@ func NewUserService(repo port.UserRepository, es port.EmailService, js port.JobS
 		awsService:                     awsService,
 		PaymentService:                 paymentService,
 		ProfileProgressTrackingService: profileProgressTrackingService,
+		notificationService:            notificationSer,
 	}
 }
 
@@ -74,10 +84,47 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 		return nil, err
 	}
 
-	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
-		Profile: *user,
-	})
+	go func(s *UserService, u *domain.UserAggregate) {
 
+		ctx := context.Background()
+
+		otp := &domain.OTP{
+			CustomerProfileID: u.Profile.ID,
+			Token:             uuid.New(),
+		}
+
+		_, err := s.CreateOTP(ctx, otp)
+		if err != nil {
+			fmt.Printf("Error in creating otp : %v\n", err)
+			return
+		}
+
+		notif := &domain.Notification{
+			Title:      "Welcome To Edtech 🎉",
+			Channel:    "email",
+			EventType:  "user_created",
+			Category:   "system",
+			Status:     "unread",
+			ReceiverID: u.User.ID,
+			Receiver: domain.MapType{
+				"email": u.User.UserName,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					"Header":     fmt.Sprintf("Welcome %s 🎉", user.Profile.FirstName),
+					"Message":    "We’re excited to have you at EduQuest! Your learning journey starts now.\n To verify click the link below",
+					"ButtonURL":  fmt.Sprintf("http://192.168.1.76:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
+					"ButtonText": "Verify Your Email",
+				},
+			},
+		}
+
+		if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+			log.Println("notification error:", err)
+		} else {
+			log.Printf("notification created for user %s\n", u.User.UserName)
+		}
+	}(s, user)
 	return user, nil
 }
 
@@ -625,6 +672,53 @@ func (s *UserService) GetOTP(ctx context.Context, otpCode string) (*domain.OTP, 
 
 func (s *UserService) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
 	return s.repo.CreateOTP(ctx, otp)
+}
+func (s *UserService) VerifyYourEmail(ctx context.Context, userID uuid.UUID) error {
+
+	//getProfileID from userId
+
+	profile, err := s.repo.GetBasicProfileByUserID(ctx, &userID)
+	if err != nil {
+		return err
+	}
+
+	otp := &domain.OTP{
+		Token:             uuid.New(),
+		CustomerProfileID: profile.ID,
+	}
+
+	_, err = s.CreateOTP(ctx, otp)
+	if err != nil {
+		fmt.Printf("Error in creating otp : %v\n", err)
+		return err
+	}
+
+	notif := &domain.Notification{
+		Title:      "Email Verification",
+		Channel:    "email",
+		EventType:  "user_created",
+		Category:   "system",
+		Status:     "unread",
+		ReceiverID: otp.CustomerProfileID,
+		Receiver: domain.MapType{
+			"email": profile.Email,
+		},
+		Metadata: domain.MapType{
+			"body": map[string]any{
+				"Header":     "Verify Your Email",
+				"Message":    "To verify click the link below",
+				"ButtonURL":  fmt.Sprintf("http://192.168.1.97:8081/api/auth/verify-profile?token=%s", otp.Token.String()),
+				"ButtonText": "Verify Your Email",
+			},
+		},
+	}
+
+	if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+		return err
+	} else {
+		log.Printf("notification created for user")
+	}
+	return nil
 }
 
 func (s *UserService) UseOTP(ctx context.Context, token string) error {

@@ -499,7 +499,7 @@ WHERE
 	return &session, nil
 }
 
-func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) error {
+func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error) {
 
 	ub := r.DB.QueryBuilder.Update("session_bookings").
 		Set("status", sq.Expr("COALESCE(?, status)", booking.BookingStatus)).
@@ -507,6 +507,7 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 		Set("upload_file", sq.Expr("COALESCE(?, upload_file)", booking.UploadFile)).
 		Set("updated_by", sq.Expr("COALESCE(?, updated_by)", booking.UpdatedBy)).
 		Set("updated_at", sq.Expr("NOW()")).
+		Suffix("RETURNING id,admin_remarks,status,booked_date,booked_times").
 		Where(sq.Eq{"id": booking.ID})
 
 	if booking.ApprovedBy != uuid.Nil {
@@ -515,16 +516,22 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 
 	query, args, err := ub.PlaceholderFormat(sq.Dollar).ToSql()
 	if err != nil {
-		return err
+		return nil, err
 
 	}
-	_, err = r.DB.Exec(ctx, query, args...)
+	var booked domain.Bookings
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&booked.ID,
+		&booked.AdminRemarks,
+		&booked.BookingStatus,
+		&booked.BookedDate,
+		&booked.BookedTimes,
+	)
 	if err != nil {
-		return err
+		return nil, err
 
 	}
 
-	return nil
+	return &booked, err
 }
 func (r *SessionRepostory) AddMeetLink(ctx context.Context, booking *domain.Bookings) error {
 

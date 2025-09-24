@@ -36,35 +36,73 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 	}
 }
 
-type profileResponse struct {
-	Id         uuid.UUID `json:"id"`
-	FirstName  string    `json:"firstname"`
-	MiddleName string    `json:"middlename"`
-	LastName   string    `json:"lastname"`
-	Phone      string    `json:"phone"`
-	Bio        string    `json:"bio"`
-	Country    string    `json:"country"`
-	ProfilePic string    `json:"profile_pic"`
-	Address    string    `json:"address"`
-	Email      string    `json:"email"`
-	Roletype   string    `json:"role_type"`
-	UserID     uuid.UUID `json:"user_id"`
+type profileResponseForStudent struct {
+	Id              uuid.UUID `json:"id"`
+	FirstName       string    `json:"firstname"`
+	MiddleName      string    `json:"middlename"`
+	LastName        string    `json:"lastname"`
+	Phone           string    `json:"phone"`
+	Bio             string    `json:"bio"`
+	Country         string    `json:"country"`
+	ProfilePic      string    `json:"profile_pic"`
+	Address         string    `json:"address"`
+	Email           string    `json:"email"`
+	Roletype        string    `json:"role_type"`
+	UserID          uuid.UUID `json:"user_id"`
+	IsEmailVerified bool      `json:"is_email_verified"`
 }
 
-func getDetailsResponse(profile *domain.ProfileWithRole) profileResponse {
+func getDetailsResponseForStudent(profile *domain.ProfileWithRole) profileResponseForStudent {
+	return profileResponseForStudent{
+		Id:              profile.ID,
+		FirstName:       profile.FirstName,
+		MiddleName:      profile.MiddleName,
+		LastName:        profile.LastName,
+		Phone:           profile.PhoneNumber,
+		Country:         profile.Country,
+		Bio:             profile.Bio,
+		Address:         profile.Address,
+		ProfilePic:      profile.ProfilePic,
+		Email:           profile.Email,
+		Roletype:        profile.RoleType,
+		UserID:          profile.UserID,
+		IsEmailVerified: profile.IsEmailVerified,
+	}
+}
+
+type profileResponse struct {
+	Id                    uuid.UUID `json:"id"`
+	FirstName             string    `json:"firstname"`
+	MiddleName            string    `json:"middlename"`
+	LastName              string    `json:"lastname"`
+	Phone                 string    `json:"phone"`
+	Bio                   string    `json:"bio"`
+	Country               string    `json:"country"`
+	ProfilePic            string    `json:"profile_pic"`
+	Address               string    `json:"address"`
+	Email                 string    `json:"email"`
+	Roletype              string    `json:"role_type"`
+	UserID                uuid.UUID `json:"user_id"`
+	IsEmailVerified       bool      `json:"is_email_verified"`
+	IsPhoneNumberVerified bool      `json:"is_phone_verfied"`
+}
+
+func getDetailsResponseForInstructor(profile *domain.ProfileWithRole) profileResponse {
 	return profileResponse{
-		Id:         profile.ID,
-		FirstName:  profile.FirstName,
-		MiddleName: profile.MiddleName,
-		LastName:   profile.LastName,
-		Phone:      profile.PhoneNumber,
-		Country:    profile.Country,
-		Bio:        profile.Bio,
-		Address:    profile.Address,
-		ProfilePic: profile.ProfilePic,
-		Email:      profile.Email,
-		Roletype:   profile.RoleType,
-		UserID:     profile.UserID,
+		Id:                    profile.ID,
+		FirstName:             profile.FirstName,
+		MiddleName:            profile.MiddleName,
+		LastName:              profile.LastName,
+		Phone:                 profile.PhoneNumber,
+		Country:               profile.Country,
+		Bio:                   profile.Bio,
+		Address:               profile.Address,
+		ProfilePic:            profile.ProfilePic,
+		Email:                 profile.Email,
+		Roletype:              profile.RoleType,
+		UserID:                profile.UserID,
+		IsEmailVerified:       profile.IsEmailVerified,
+		IsPhoneNumberVerified: profile.IsPhoneVerified,
 	}
 }
 

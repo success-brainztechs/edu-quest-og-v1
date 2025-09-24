@@ -240,7 +240,7 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 }
 
 func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error) {
-
+	var phonenumberVerfication, emailVerification sql.NullBool
 	var phonenumber, middlename, bio, profilePic, country, address sql.NullString
 
 	query, args, err := sq.Select(
@@ -256,6 +256,8 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 		"p.bio",
 		"p.email",
 		"p.user_id",
+		"phone_number_verified",
+		"email_verified",
 		"r.role_type").
 		From("profile AS P").
 		Join("users U ON U.ID=P.USER_ID").
@@ -285,11 +287,19 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 		&bio,
 		&profile.Email,
 		&profile.UserID,
+		&phonenumberVerfication,
+		&emailVerification,
 		&profile.RoleType,
 	)
 
 	if err != nil {
 		return nil, err
+	}
+	if phonenumberVerfication.Valid {
+		profile.IsPhoneVerified = phonenumberVerfication.Bool
+	}
+	if emailVerification.Valid {
+		profile.IsEmailVerified = emailVerification.Bool
 	}
 	if middlename.Valid {
 		profile.MiddleName = middlename.String
@@ -308,6 +318,44 @@ func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) 
 	}
 	if address.Valid {
 		profile.Address = address.String
+	}
+
+	return &profile, nil
+}
+
+func (r *UserRepository) GetBasicProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error) {
+
+	var phonenumber sql.NullString
+
+	query, args, err := sq.Select(
+		"p.id",
+		"p.phonenumber",
+		"p.email").
+		From("profile AS P").
+		Where(sq.Eq{"P.user_id": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return nil, err
+	}
+
+	var profile domain.ProfileWithRole
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&profile.ID,
+		&phonenumber,
+		&profile.Email,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if phonenumber.Valid {
+		profile.PhoneNumber = phonenumber.String
 	}
 
 	return &profile, nil

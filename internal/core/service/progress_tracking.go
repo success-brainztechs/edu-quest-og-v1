@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"time"
 
@@ -13,13 +14,15 @@ import (
 )
 
 type ProgressTrackingService struct {
-	repo          port.ProgressTrackingRepository
-	enrollservice port.EnrollmentService
-	LessonService port.LessonService
-	jobService    port.JobService
-	RatingService port.RatingService
-	EmailService  port.EmailService
-	UserService   port.UserService
+	repo                port.ProgressTrackingRepository
+	enrollservice       port.EnrollmentService
+	LessonService       port.LessonService
+	jobService          port.JobService
+	RatingService       port.RatingService
+	EmailService        port.EmailService
+	UserService         port.UserService
+	notificationService port.NotificationService
+	CourseService       port.CourseService
 }
 
 func NewProgressTrackingService(
@@ -30,14 +33,19 @@ func NewProgressTrackingService(
 	rs port.RatingService,
 	es port.EmailService,
 	us port.UserService,
+	ns port.NotificationService,
+	cs port.CourseService,
 ) *ProgressTrackingService {
 	return &ProgressTrackingService{repo: Repo,
-		enrollservice: enrollservice,
-		LessonService: ls,
-		jobService:    js,
-		RatingService: rs,
-		EmailService:  es,
-		UserService:   us}
+		enrollservice:       enrollservice,
+		LessonService:       ls,
+		jobService:          js,
+		RatingService:       rs,
+		EmailService:        es,
+		UserService:         us,
+		notificationService: ns,
+		CourseService:       cs,
+	}
 }
 
 func (lp *ProgressTrackingService) UpdateUserCourseProgressTimeStamp(ctx context.Context, courseProgress *domain.UserCourseProgress) error {
@@ -136,10 +144,48 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 		if err != nil {
 			return nil, err
 		}
-		err = lp.EmailService.SendReviewEmail(email, ratings.RatingToken)
-		if err != nil {
-			return nil, err
-		}
+
+		go func(rating *domain.Rating, email string) {
+
+			ctx := context.Background()
+			courseDetail, err := lp.CourseService.GetCourseByID(ctx, rating.CourseID)
+			if err != nil {
+				log.Println("notification error:", err)
+
+			}
+
+			notifStudent := &domain.Notification{
+				Title:      "CONGRATULATIONS ON COMPLETING THE COURSE",
+				Channel:    "email",
+				EventType:  "course_completed",
+				Category:   "system",
+				Status:     "unread",
+				ReceiverID: rating.UserID,
+				Receiver: domain.MapType{
+					"email": email,
+				},
+				Metadata: domain.MapType{
+					"body": map[string]any{
+						"Message": fmt.Sprintf("Thanks for completing %s course! Please share your feedback here:\n\nhttp://192.168.1.76:8081/api/review-rating?token=%s", courseDetail.CourseTitle, rating.RatingToken),
+					},
+				},
+			}
+			notifInAppStudent := &domain.Notification{
+				Title:      "Course Completion",
+				Subtitle:   fmt.Sprintf("Congratulations! You have completed %s course", courseDetail.CourseTitle),
+				Channel:    "in-app",
+				EventType:  "course_completed",
+				Category:   "message",
+				Status:     "unread",
+				ReceiverID: rating.UserID,
+			}
+			if _, err := lp.notificationService.CreateNotification(ctx, notifStudent); err != nil {
+				log.Println("notification error:", err)
+			}
+			if _, err := lp.notificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
+				log.Println("notification in-app error:", err)
+			}
+		}(ratings, email)
 
 		err = lp.repo.UpdateCourseToCompleted(ctx, ucp)
 		if err != nil {
