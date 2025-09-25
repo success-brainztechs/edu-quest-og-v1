@@ -121,6 +121,8 @@ type UserRepository interface {
 	GetVerificationFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.Verification, error)
 	GetStudentListForInstructor(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorStudentList, error)
 	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
+	CreateEmptyInstructorProfile(ctx context.Context, profile_id uuid.UUID) error
+	DeleteInstructorAvailabilityByDay(ctx context.Context, day string) error
 	GetBasicProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 }
 
@@ -133,10 +135,10 @@ type UserService interface {
 	InsertInstructorBio(ctx context.Context, instructor *domain.InstructorBioAggregate, user_id uuid.UUID) (*domain.InstructorBioAggregate, error)
 
 	//Inserts instructor's certificaitons
-	InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID) ([]domain.Certificate, error)
+	InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID, deleted_certificate_ids []uuid.UUID) ([]domain.Certificate, error)
 
 	//Inserts instructor's educations
-	InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID) ([]domain.Education, error)
+	InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID, deleted_education_ids []uuid.UUID) ([]domain.Education, error)
 
 	//Inserts instructor's pricing
 	InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, user_id uuid.UUID) (*domain.Pricing, error)
@@ -186,7 +188,7 @@ type UserService interface {
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
 	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error)
 	GetInstructorStats(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorStats, error)
-	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error)
+	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID, removedDays []string) ([]domain.InstructorAvailability, error)
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
 	GetAllUsers(ctx context.Context) ([]*domain.UserList, error)

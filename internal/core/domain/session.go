@@ -11,8 +11,13 @@ type DayAvailability struct {
 	AvailableData  []AvailableTime `json:"available_data"`
 	AvailableSlots []string        `json:"available_slots"`
 }
+type AvailabilityDataAggregate struct {
+	Timezone     string                  `json:"timezone"`
+	Availability []DayAndAvailablityData `json:"availability"`
+}
+
 type DayAndAvailablityData struct {
-	Day           string          `json:"day"`
+	Day           string          `json:"type"`
 	AvailableData []AvailableTime `json:"available_time"`
 }
 

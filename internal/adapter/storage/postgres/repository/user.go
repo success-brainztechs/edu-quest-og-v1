@@ -210,6 +210,28 @@ func (ur *UserRepository) CreateProfile(ctx context.Context, user *domain.UserAg
 
 }
 
+func (ur *UserRepository) CreateEmptyInstructorProfile(ctx context.Context, profile_id uuid.UUID) error {
+
+	query, args, err := sq.
+		Insert("instructor_profile").
+		Columns("profile_id", "years_of_experience", "preferred_audience_level", "teaching_method", "is_verified").
+		Values(profile_id, "", []string{}, []string{}, false).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = ur.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+
+}
+
 func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
 	query, args, err := sq.
 		Select("users.id", "users.username", "users.password", "users.role_id", "role.role_type").
@@ -504,9 +526,12 @@ func (r *UserRepository) CreateInstructorProfile(ctx context.Context, instructor
 	}
 
 	query, args, err := sq.
-		Insert("instructor_profile").
-		Columns("profile_id", "years_of_experience", "employment_status", "preferred_audience_level", "teaching_method").
-		Values(profileId, instructor.YearsOfExperience, instructor.EmploymentStatus, audienceLevelsJSON, teachingMethodsJSON).
+		Update("instructor_profile").
+		Set("years_of_experience", instructor.YearsOfExperience).
+		Set("employment_status", instructor.EmploymentStatus).
+		Set("preferred_audience_level", audienceLevelsJSON).
+		Set("teaching_method", teachingMethodsJSON).
+		Where(sq.Eq{"profile_id": profileId}).
 		Suffix("RETURNING id, years_of_experience, employment_status, preferred_audience_level, teaching_method").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -537,6 +562,7 @@ func (r *UserRepository) CreateInstructorProfile(ctx context.Context, instructor
 	}
 
 	return instructor, nil
+
 }
 
 func (r *UserRepository) CheckIfLanguageExists(ctx context.Context, languageId uuid.UUID) bool {
@@ -889,6 +915,24 @@ func (r *UserRepository) UpdateInstructorAvailability(ctx context.Context, avail
 	return &inserted, nil
 }
 
+func (r *UserRepository) DeleteInstructorAvailabilityByDay(ctx context.Context, day string) error {
+	query, args, err := sq.Delete("AVAILABILITY").
+		Where(sq.Eq{"day": day}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+
 func (r *UserRepository) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
 	query, args, err := sq.Delete("AVAILABILITY").
 		Where(sq.Eq{"id": ID}).
@@ -1024,11 +1068,12 @@ func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Contex
 			DISTINCT JSONB_BUILD_OBJECT('id', CAT.ID, 'name', CAT.NAME)
 		)
 	END AS CATEGORIES,
+	A.TIMEZONE,
 	CASE
 		WHEN COUNT(A.INSTRUCTOR_PROFILE_ID) = 0 THEN '[]'
 		ELSE JSON_AGG(
 			DISTINCT JSONB_BUILD_OBJECT(
-				'day',
+				'type',
 				A.DAY,
 				'available_time',
 				COALESCE(A.AVAILABILITY_DATA, '[]'::JSONB)
@@ -1118,8 +1163,8 @@ GROUP BY
 	P.LINKEDIN,
 	PR.HOURLY_BASE_RATE,
 	PR.TRIAL_CLASS_RATE,
-	PR.MULTI_SESSION_DISCOUNT
-
+	PR.MULTI_SESSION_DISCOUNT,
+	A.TIMEZONE
 `
 
 	row := r.DB.QueryRow(ctx, query, userId)
@@ -1132,6 +1177,7 @@ GROUP BY
 	var linkedinUrl sql.NullString
 	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
 	//var availabilityRaw sql.NullString
+	var timeZone sql.NullString
 	var introVideoURL, profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
@@ -1159,6 +1205,7 @@ GROUP BY
 		&multiSessionDiscount,
 		&languagesJSON,
 		&categoriesJSON,
+		&timeZone,
 		&availabilityRaw,
 		&certificateJSON,
 		&educationJSON,
@@ -1230,6 +1277,11 @@ GROUP BY
 		}
 	}
 
+	//handling null string case of timezone
+	if timeZone.Valid {
+		profile.Availability.Timezone = timeZone.String
+	}
+
 	// handling null string case of linked in url
 	if linkedinUrl.Valid {
 		profile.AboutAndSkills.Linkedin = linkedinUrl.String
@@ -1283,7 +1335,7 @@ GROUP BY
 	}
 
 	//handling availability
-	if err := json.Unmarshal(availabilityRaw, &profile.Availability); err != nil {
+	if err := json.Unmarshal(availabilityRaw, &profile.Availability.Availability); err != nil {
 		return nil, err
 	}
 

@@ -145,6 +145,8 @@ type InstructorBioRequest struct {
 	LinkedUrl         string   `json:"linkedin_url,omitempty"`
 	AudienceLevels    []string `json:"audience_levels"`
 	TeachingMethods   []string `json:"teaching_methods"`
+	DeletedLanguages  []string `json:"deleted_languages"`
+	DeletedCategories []string `json:"deleted_categories"`
 }
 
 func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
@@ -190,6 +192,8 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 		AudienceLevels:    req.AudienceLevels,
 		ProfilePhotoUrl:   req.ProfilePhotoUrl,
 		TeachingMethods:   req.TeachingMethods,
+		DeletedCategories: req.DeletedCategories,
+		DeletedLanguages:  req.DeletedLanguages,
 	}
 
 	_, err := h.svc.InsertInstructorBio(ctx, &instructor, userPayload.UserId)
@@ -202,12 +206,8 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 
 }
 
-type CertificationRequest struct {
-	Certifications []domain.Certificate `json:"certifications" binding:"required"`
-}
-
 func (h *UserHandler) InsertInstructorCertifications(ctx *gin.Context) {
-	var req CertificationRequest
+	var req domain.InstructorCertificationUpdate
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -234,7 +234,18 @@ func (h *UserHandler) InsertInstructorCertifications(ctx *gin.Context) {
 		return
 	}
 
-	_, err := h.svc.InsertInstructorCertifications(ctx, req.Certifications, userPayload.UserId)
+	var deletedCertificateIds []uuid.UUID
+	for _, certId := range req.DeletedCertificateIds {
+		parsedId, err := uuid.Parse(certId)
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+			return
+		}
+
+		deletedCertificateIds = append(deletedCertificateIds, parsedId)
+	}
+
+	_, err := h.svc.InsertInstructorCertifications(ctx, req.Certifications, userPayload.UserId, deletedCertificateIds)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -243,12 +254,8 @@ func (h *UserHandler) InsertInstructorCertifications(ctx *gin.Context) {
 	handleSuccess(ctx, req.Certifications)
 }
 
-type EducationRequest struct {
-	Educations []domain.Education `json:"educations"`
-}
-
 func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
-	var req EducationRequest
+	var req domain.InstructorEducationUpdate
 
 	// Bind and validate the request
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -275,7 +282,18 @@ func (h *UserHandler) InsertInstructorEducations(ctx *gin.Context) {
 		return
 	}
 
-	_, err := h.svc.InsertInstructorEducations(ctx, req.Educations, userPayload.UserId)
+	var DeletedEducationIds []uuid.UUID
+	for _, eduId := range req.DeletedEducationIds {
+		parsedId, err := uuid.Parse(eduId)
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": err})
+			return
+		}
+
+		DeletedEducationIds = append(DeletedEducationIds, parsedId)
+	}
+
+	_, err := h.svc.InsertInstructorEducations(ctx, req.Educations, userPayload.UserId, DeletedEducationIds)
 	if err != nil {
 		handleError(ctx, err)
 		return
@@ -387,6 +405,7 @@ type DayAvailability struct {
 type InsertAvailabilityRequest struct {
 	Timezone     string            `json:"timezone"`
 	Availability []DayAvailability `json:"availability"`
+	RemovedDays  []string          `json:"removed_days,omitempty"`
 }
 
 func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
@@ -442,7 +461,7 @@ func (h *UserHandler) InsertInstructorAvailability(ctx *gin.Context) {
 		result = append(result, avail)
 	}
 
-	data, err := h.svc.InsertInstructorAvailability(ctx, result, userPayload.UserId)
+	data, err := h.svc.InsertInstructorAvailability(ctx, result, userPayload.UserId, req.RemovedDays)
 	if err != nil {
 		handleError(ctx, err)
 		return

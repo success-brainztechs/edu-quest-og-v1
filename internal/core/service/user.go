@@ -84,6 +84,18 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 		return nil, err
 	}
 
+	// Create additional (empty) Instructor Profile if role is instructor
+	if user.RoleType == "ROLE_INSTRUCTOR" {
+		err = s.repo.CreateEmptyInstructorProfile(ctx, user.Profile.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
+		Profile: *user,
+	})
+
 	go func(s *UserService, u *domain.UserAggregate) {
 
 		ctx := context.Background()
@@ -162,7 +174,7 @@ func (s *UserService) InsertInstructorBio(ctx context.Context, instructor *domai
 		return nil, errors.New("could not complete basic profile of instructor")
 	}
 
-	_, err = s.repo.CreateInstructorProfile(ctx, instructor, profile_id)
+	instructor, err = s.repo.CreateInstructorProfile(ctx, instructor, profile_id)
 	if err != nil {
 		return nil, errors.New("could not create instructor profile")
 	}
@@ -199,6 +211,32 @@ func (s *UserService) InsertInstructorBio(ctx context.Context, instructor *domai
 		}
 	}
 
+	// Delete languages of instructor
+	for _, languageId := range instructor.DeletedLanguages {
+		parsedLanguageId, err := uuid.Parse(languageId)
+		if err != nil {
+			return nil, fmt.Errorf("could not parse language id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorLanguage(ctx, instructor.Id, parsedLanguageId)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	//Delete course categories of instructor
+	for _, categoryId := range instructor.DeletedCategories {
+		parsedCategoryId, err := uuid.Parse(categoryId)
+		if err != nil {
+			return nil, fmt.Errorf("could not parse course category id %w", err)
+		}
+
+		err = s.repo.DeleteInstructorCourseCategories(ctx, instructor.Id, parsedCategoryId)
+		if err != nil {
+			return nil, fmt.Errorf("could not delete instructor course category %w", err)
+		}
+	}
+
 	var profileProgressData domain.InstructorProfileProgress
 	profileProgressData.Feature = "about_you"
 	profileProgressData.Step = 1
@@ -212,24 +250,55 @@ func (s *UserService) InsertInstructorBio(ctx context.Context, instructor *domai
 
 }
 
-func (s *UserService) InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID) ([]domain.Certificate, error) {
+func (s *UserService) InsertInstructorCertifications(ctx context.Context, certifications []domain.Certificate, user_id uuid.UUID, deleted_certificate_ids []uuid.UUID) ([]domain.Certificate, error) {
 
+	// Get the profile_id
 	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
-	//First get the instructor_profile id.
-	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	// get the instructor profile id.
+	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
 	if err != nil {
-		return nil, errors.New("could not get profile id from user id")
+		return nil, fmt.Errorf("could not get profile id from user id %w", err)
 	}
 
-	for i := range certifications {
-		_, err := s.repo.InsertInstructorCertification(ctx, &certifications[i], *instructor_profile_id)
+	// seperate new and old certificates
+	var newCertificates []domain.Certificate
+	var oldCertificates []domain.Certificate
+
+	for _, cert := range certifications {
+		if cert.Id == "" {
+			newCertificates = append(newCertificates, cert)
+		} else {
+			oldCertificates = append(oldCertificates, cert)
+		}
+	}
+
+	// Insert new certificates
+	for i := range newCertificates {
+		_, err := s.repo.InsertInstructorCertification(ctx, &newCertificates[i], *instructorProfileId)
 
 		if err != nil {
-			return nil, fmt.Errorf("failed to insert certification: %w", err)
+			return nil, fmt.Errorf("failed to insert new certification: %w", err)
+		}
+	}
+
+	// Update old certificates
+	for i := range oldCertificates {
+		err := s.repo.UpdateInstructorCertificate(ctx, *instructorProfileId, &oldCertificates[i])
+		if err != nil {
+			return nil, fmt.Errorf("failed to update old certificate: %w", err)
+		}
+	}
+
+	// Delete certificates
+	for _, certId := range deleted_certificate_ids {
+
+		err = s.repo.DeleteInstructorCertificate(ctx, *instructorProfileId, certId)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -246,23 +315,53 @@ func (s *UserService) InsertInstructorCertifications(ctx context.Context, certif
 	return certifications, nil
 }
 
-func (s *UserService) InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID) ([]domain.Education, error) {
+func (s *UserService) InsertInstructorEducations(ctx context.Context, educations []domain.Education, user_id uuid.UUID, deleted_education_ids []uuid.UUID) ([]domain.Education, error) {
 	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
-	//First get the instructor_profile id.
-	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	//First get the instructor profile id.
+	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
 	if err != nil {
-		return nil, errors.New("could not get profile id from user id")
+		return nil, fmt.Errorf("could not get profile id from user id %w", err)
 	}
 
-	for i := range educations {
-		_, err := s.repo.InsertInstructorEducation(ctx, &educations[i], *instructor_profile_id)
+	// seperate new and old certificates
+	var newEducations []domain.Education
+	var oldEducations []domain.Education
+
+	for _, edu := range educations {
+		if edu.Id == "" {
+			newEducations = append(newEducations, edu)
+		} else {
+			oldEducations = append(oldEducations, edu)
+		}
+	}
+
+	// Insert new education
+	for i := range newEducations {
+		_, err := s.repo.InsertInstructorEducation(ctx, &newEducations[i], *instructorProfileId)
 
 		if err != nil {
-			return nil, fmt.Errorf("failed to insert education: %w", err)
+			return nil, fmt.Errorf("failed to insert new education: %w", err)
+		}
+	}
+
+	// Update old education
+	for i := range oldEducations {
+		err := s.repo.UpdateInstructorEducation(ctx, *instructorProfileId, &oldEducations[i])
+		if err != nil {
+			return nil, fmt.Errorf("failed to update old education: %w", err)
+		}
+	}
+
+	// Delete education
+	for _, eduId := range deleted_education_ids {
+
+		err = s.repo.DeleteInstructorEducation(ctx, *instructorProfileId, eduId)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -352,7 +451,7 @@ func (s *UserService) GetInstructorProfileProgress(ctx context.Context, userId u
 	return profileProgress, nil
 }
 
-func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID) ([]domain.InstructorAvailability, error) {
+func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID, removedDays []string) ([]domain.InstructorAvailability, error) {
 	profile_id, err := s.repo.GetProfileIdByUserId(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("could not get profile id from user id: %w", err)
@@ -366,11 +465,53 @@ func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabi
 	var inserted []domain.InstructorAvailability
 
 	for _, dayAvailability := range availabilities {
-		record, err := s.repo.InsertInstructorAvailability(ctx, &dayAvailability, *instructor_profile_id)
+
+		exist, err := s.repo.IsAvailable(ctx, *instructor_profile_id, dayAvailability.Day)
 		if err != nil {
-			return nil, fmt.Errorf("failed to insert availability for day %s: %w", dayAvailability.Day, err)
+
+			return nil, err
 		}
-		inserted = append(inserted, *record)
+
+		if !exist {
+			record, err := s.repo.InsertInstructorAvailability(ctx, &dayAvailability, *instructor_profile_id)
+			if err != nil {
+				return nil, fmt.Errorf("failed to insert availability for day %s: %w", dayAvailability.Day, err)
+			}
+
+			inserted = append(inserted, *record)
+		} else {
+			updatedAvailability := domain.InstructorAvailability{
+				Timezone:     dayAvailability.Timezone,
+				Day:          dayAvailability.Day,
+				Availability: dayAvailability.Availability,
+			}
+
+			updateData := &domain.InstructorAvaiabilityWithProfileID{
+				InstructorAvailability: updatedAvailability,
+				TutorID:                *instructor_profile_id,
+			}
+
+			updateData, err = s.repo.UpdateInstructorAvailability(ctx, updateData)
+			if err != nil {
+				return nil, fmt.Errorf("failed to update availability for day %s: %w", dayAvailability.Day, err)
+			}
+
+			newRecord := domain.InstructorAvailability{
+				Id:           updateData.Id,
+				Timezone:     updateData.Timezone,
+				Day:          updateData.Day,
+				Availability: updateData.Availability,
+			}
+
+			inserted = append(inserted, newRecord)
+		}
+	}
+
+	for _, day := range removedDays {
+		err = s.repo.DeleteInstructorAvailabilityByDay(ctx, day)
+		if err != nil {
+			return nil, errors.New("could not remove instructor availability")
+		}
 	}
 
 	var profileProgressData domain.InstructorProfileProgress
