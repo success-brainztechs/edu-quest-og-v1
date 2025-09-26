@@ -21,6 +21,7 @@ type Courses struct {
 	Duration             string    `json:"duration"`
 	EnrolledStudentCount int       `json:"enrolled_student"`
 	AboutTheCourse       []string  `json:"about_the_course"`
+	AdminRemarks         string    `json:"admin_remarks"`
 	Prerequisites        []string  `json:"prerequisites"`
 	CreatedAt            time.Time `json:"created_at"`
 	UpdatedAt            time.Time `json:"updated_at"`

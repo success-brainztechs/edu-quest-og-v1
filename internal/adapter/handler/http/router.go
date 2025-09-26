@@ -48,7 +48,7 @@ func NewRouter(
 	{
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/register", userHandler.RegisterUser)
-		auth.GET("/verify-profile", userHandler.VerifyProfile)
+		auth.POST("/verify-profile", userHandler.VerifyProfile)
 
 	}
 	protected := api.Group("/aws").Use(authMiddleware(token))
@@ -153,6 +153,8 @@ func NewRouter(
 
 	user := api.Group("/users").Use(authMiddleware(token))
 	{
+		user.GET("/create-otp", userHandler.SendOTPForPhoneVerification)
+		user.POST("/verify-phone", userHandler.VerifyPhone)
 		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
 		user.POST("/role", roleHandler.CreateRole)
 		user.GET("/me", userHandler.GetProfile)

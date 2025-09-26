@@ -507,7 +507,7 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 		Set("upload_file", sq.Expr("COALESCE(?, upload_file)", booking.UploadFile)).
 		Set("updated_by", sq.Expr("COALESCE(?, updated_by)", booking.UpdatedBy)).
 		Set("updated_at", sq.Expr("NOW()")).
-		Suffix("RETURNING id, student_id, admin_remarks,status,booked_times").
+		Suffix("RETURNING id, tutor_id,student_id, admin_remarks,status,booked_times").
 		Where(sq.Eq{"id": booking.ID})
 
 	if booking.ApprovedBy != uuid.Nil {
@@ -521,6 +521,7 @@ func (r *SessionRepostory) UpdateSessionBookings(ctx context.Context, booking *d
 	}
 	var booked domain.Bookings
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&booked.ID,
+		&booked.TutorID,
 		&booked.StudentID,
 		&booked.AdminRemarks,
 		&booked.BookingStatus,

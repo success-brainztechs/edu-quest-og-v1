@@ -141,7 +141,7 @@ func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.
 }
 func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error) {
 	var course domain.Courses
-	var duration, status, pricingType sql.NullString
+	var duration, status, adminRemarks, pricingType sql.NullString
 
 	var enrolledStudent sql.NullInt64
 	var price sql.NullFloat64
@@ -159,6 +159,7 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 			"price",
 			"course_duration",
 			"status",
+			"admin_remarks",
 			"about_the_course",
 			"prerequisites",
 			"pricing_type",
@@ -185,11 +186,15 @@ func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUI
 		&price,
 		&duration,
 		&status,
+		&adminRemarks,
 		&course.AboutTheCourse,
 		&course.Prerequisites,
 		&pricingType,
 		&enrolledStudent,
 	)
+	if adminRemarks.Valid {
+		course.AdminRemarks = adminRemarks.String
+	}
 	if price.Valid {
 		course.Price = price.Float64
 	}

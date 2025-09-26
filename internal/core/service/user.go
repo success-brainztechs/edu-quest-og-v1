@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/brainztechs/edu-quest/internal/common/utils"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/util"
@@ -865,6 +866,68 @@ func (s *UserService) VerifyYourEmail(ctx context.Context, userID uuid.UUID) err
 func (s *UserService) UseOTP(ctx context.Context, token string) error {
 	return s.repo.UseOTP(ctx, token)
 }
+func (s *UserService) CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (*domain.OTP, error) {
+
+	//getProfileID from userId
+
+	profile, err := s.repo.GetBasicProfileByUserID(ctx, &userID)
+	if err != nil {
+		return nil, err
+	}
+
+	otp := &domain.OTP{
+		Otp:               utils.GenerateRandomNumber(),
+		CustomerProfileID: profile.ID,
+	}
+
+	otp, err = s.CreateOTP(ctx, otp)
+	if err != nil {
+		fmt.Printf("Error in creating otp : %v\n", err)
+		return nil, err
+	}
+
+	notif := &domain.Notification{
+		Title:      "Phone Verification",
+		Subtitle:   fmt.Sprintf("Verify your Phone, Your OTP code is %s", otp.Otp),
+		Channel:    "sms",
+		EventType:  "phone_verification",
+		Category:   "system",
+		Status:     "unread",
+		ReceiverID: otp.CustomerProfileID,
+		Receiver: domain.MapType{
+			"phone": profile.PhoneNumber,
+		},
+	}
+
+	if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+		return otp, err
+	} else {
+		log.Printf("notification created for user")
+	}
+	return otp, nil
+}
+func (s *UserService) VerifyPhoneByOtp(ctx context.Context, otp string) error {
+
+	ok, err := s.repo.IsOTPValid(ctx, otp)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrExpiredToken
+
+	}
+	err = s.repo.VerifyPhoneByOtp(ctx, otp)
+	if err != nil {
+		return err
+	}
+	err = s.repo.UsePhoneOTP(ctx, otp)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
 
 func (s *UserService) VerifyEmailByToken(ctx context.Context, token string) error {
 
@@ -1054,6 +1117,26 @@ func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid
 	if !verification.EmailVerified && !verification.PhoneNumberVerified {
 		return domain.ErrEmailPhoneNotVerified
 	}
+	go func(id uuid.UUID) {
+		ctx := context.Background()
+		userID, err := s.repo.GetUserIDFromInstructorProfileID(ctx, &profileID)
+		if err != nil {
+			log.Println("notification error:", err)
 
+		}
+
+		notifInAppTutor := &domain.Notification{
+			Title:      "Profile Verified",
+			Subtitle:   "Your profile has been verified by the admin. You can now publish courses.",
+			Channel:    "in-app",
+			EventType:  "profile_verified",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: *userID,
+		}
+		if _, err := s.notificationService.CreateNotification(ctx, notifInAppTutor); err != nil {
+			log.Println("notification error:", err)
+		}
+	}(profileID)
 	return s.repo.UpdateInstructorStatus(ctx, profileID)
 }

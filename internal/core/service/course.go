@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -13,14 +14,15 @@ import (
 )
 
 type CourseService struct {
-	repo              port.CourseRepository
-	enrollmentService port.EnrollmentService
-	AwsService        port.AwsService
-	RatingService     port.RatingsRepository
-	chapterRepo       port.ChaptersRepository
-	lessonRepo        port.LessonRepository
-	quizRepo          port.QuizRepository
-	auditService      port.AuditService
+	repo                port.CourseRepository
+	enrollmentService   port.EnrollmentService
+	AwsService          port.AwsService
+	RatingService       port.RatingsRepository
+	chapterRepo         port.ChaptersRepository
+	lessonRepo          port.LessonRepository
+	quizRepo            port.QuizRepository
+	auditService        port.AuditService
+	notificationService port.NotificationService
 }
 
 func NewCourseService(
@@ -32,16 +34,18 @@ func NewCourseService(
 	lessonRepo port.LessonRepository,
 	quizRepo port.QuizRepository,
 	auditService port.AuditService,
+	notifService port.NotificationService,
 ) *CourseService {
 	return &CourseService{
-		repo:              repo,
-		enrollmentService: eservice,
-		AwsService:        Awssvc,
-		RatingService:     ratingService,
-		chapterRepo:       chapterRepo,
-		lessonRepo:        lessonRepo,
-		quizRepo:          quizRepo,
-		auditService:      auditService,
+		repo:                repo,
+		enrollmentService:   eservice,
+		AwsService:          Awssvc,
+		RatingService:       ratingService,
+		chapterRepo:         chapterRepo,
+		lessonRepo:          lessonRepo,
+		quizRepo:            quizRepo,
+		auditService:        auditService,
+		notificationService: notifService,
 	}
 }
 
@@ -735,6 +739,47 @@ func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *
 			return errors.New("to review a course you must have atleast one published chapter ")
 		}
 	}
+	courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
+	if err != nil {
+		return err
+	}
+	go func(course *domain.Courses) {
+
+		ctx := context.Background()
+
+		notif := &domain.Notification{
+			Title:      "Course Created",
+			Subtitle:   fmt.Sprintf("Your course %s has been created and is pending approval", course.CourseTitle),
+			Channel:    "in-app",
+			EventType:  "course_created",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: course.CreatedBy,
+		}
+		notifAdmin := &domain.Notification{
+			Title:     "Review New Course",
+			Subtitle:  fmt.Sprintf("An instructor created a course %s. Verify the course before publishing.", course.CourseTitle),
+			Channel:   "in-app",
+			EventType: "course_created",
+			Category:  "message",
+			Status:    "unread",
+			Receiver: domain.MapType{
+				"role": "ROLE_ADMIN",
+			},
+		}
+		if _, err := s.notificationService.CreateNotification(ctx, notifAdmin); err != nil {
+			log.Println("notification error:", err)
+		} else {
+			log.Printf("notification for admin created for course %s\n", course.CourseTitle)
+		}
+
+		if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+			log.Println("notification error:", err)
+		} else {
+			log.Printf("notification created for course %s\n", course.CourseTitle)
+		}
+	}(courseDetail)
+
 	c, err := s.repo.GetCourseStatus(ctx, cs.CourseID)
 
 	if err != nil {
@@ -799,6 +844,40 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 			return errors.New("to publish course you must have atleast one published chapter ")
 		}
 	}
+	courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
+	if err != nil {
+		return err
+	}
+	go func(course *domain.Courses) {
+
+		var Title, Subtitle string
+		ctx := context.Background()
+		if course.Status == "published" {
+			Title = "Course Published"
+			Subtitle = fmt.Sprintf("Your course %s is appoved by the admin and is published", course.CourseTitle)
+		} else {
+
+			Title = "Course Rejected"
+			Subtitle = fmt.Sprintf("Your course %s is rejected by the admin due to the following remarks %s", course.CourseTitle, course.AdminRemarks)
+
+		}
+
+		notif := &domain.Notification{
+			Title:      Title,
+			Subtitle:   Subtitle,
+			Channel:    "in-app",
+			EventType:  "course_approved",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: course.CreatedBy,
+		}
+
+		if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+			log.Println("notification error:", err)
+		} else {
+			log.Printf("notification created for course %s\n", course.CourseTitle)
+		}
+	}(courseDetail)
 
 	uc, err := s.repo.UpdateCourseStatusByAdmin(ctx, c)
 	if err != nil {

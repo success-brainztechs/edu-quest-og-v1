@@ -108,6 +108,26 @@ func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *doma
 	if err != nil {
 		return nil, err
 	}
+	go func(booking *domain.Bookings) {
+
+		ctx := context.Background()
+		notifInAdmin := &domain.Notification{
+			Title:     "Session Booking Pending",
+			Subtitle:  "A student has requested a session.Confirm or reject the booking.",
+			Channel:   "in-app",
+			EventType: "session_booking",
+			Category:  "message",
+			Status:    "unread",
+			Receiver: domain.MapType{
+				"role": "ROLE_ADMIN",
+			},
+		}
+
+		if _, err := s.NotificationService.CreateNotification(ctx, notifInAdmin); err != nil {
+			log.Println("notification error:", err)
+		}
+	}(booking)
+
 	return booking, nil
 
 }
@@ -131,16 +151,18 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 
 		ctx := context.Background()
 
-		var Subtitle string
+		var Title, Subtitle string
 
 		if booking.BookingStatus == "rejected" {
+			Title = "Booking Rejected"
 			Subtitle = fmt.Sprintf("Your booking of booking times %s been rejected due to %s", booking.BookedTimes, booking.AdminRemarks)
 		} else if booking.BookingStatus == "confirmed" {
+			Title = "Booking Confirmed"
 			Subtitle = fmt.Sprintf("Your booking of booking times %s been confirmed.Enjoy your session", booking.BookedTimes)
 		}
 
 		notifInAppStudent := &domain.Notification{
-			Title:      "Session Booking Status",
+			Title:      Title,
 			Subtitle:   Subtitle,
 			Channel:    "in-app",
 			EventType:  "session_booking",
@@ -148,7 +170,18 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 			Status:     "unread",
 			ReceiverID: booking.StudentID,
 		}
-
+		notifInAppTutor := &domain.Notification{
+			Title:      Title,
+			Subtitle:   Subtitle,
+			Channel:    "in-app",
+			EventType:  "session_booking",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: booking.TutorID,
+		}
+		if _, err := s.NotificationService.CreateNotification(ctx, notifInAppTutor); err != nil {
+			log.Println("notification error:", err)
+		}
 		if _, err := s.NotificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
 			log.Println("notification error:", err)
 		}

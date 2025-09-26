@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"html/template"
 	"math/rand"
+	"strconv"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,4 +56,14 @@ func GenerateHtmlBody(notification domain.Notification) string {
 	}
 
 	return buf.String()
+}
+
+func GenerateRandomNumber() string {
+	min := 100000
+	max := 999999
+	// The range for IntN is max - min + 1
+	randomNumber := min + rand.Intn(max-min+1)
+
+	return strconv.Itoa(randomNumber)
+
 }

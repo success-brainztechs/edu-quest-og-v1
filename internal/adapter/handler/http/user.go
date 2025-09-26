@@ -2,7 +2,6 @@
 package http
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -99,7 +98,6 @@ func (h *UserHandler) RequestVerifyEmail(ctx *gin.Context) {
 		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
-	fmt.Println("your pay load is ", payload)
 
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
@@ -125,6 +123,50 @@ func (h *UserHandler) VerifyProfile(ctx *gin.Context) {
 		return
 	}
 	err := h.svc.VerifyEmailByToken(ctx, token)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+func (h *UserHandler) SendOTPForPhoneVerification(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	otp, err := h.svc.CreateOtpForPhone(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, otp)
+}
+
+type PhoneVerificationRequest struct {
+	OTP string `json:"otp"`
+}
+
+func (h *UserHandler) VerifyPhone(ctx *gin.Context) {
+	var req PhoneVerificationRequest
+
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	err := h.svc.VerifyPhoneByOtp(ctx, req.OTP)
 	if err != nil {
 		handleError(ctx, err)
 		return

@@ -26,9 +26,9 @@ func NewUserRepository(db *postgres.DB) *UserRepository {
 func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
 	query, args, err := sq.
 		Insert("otp").
-		Columns("token", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at").
-		Values(otp.Token, otp.CustomerProfileID, time.Now().Add(72*time.Hour), nil, time.Now(), time.Now()).
-		Suffix("RETURNING id, token, customer_profile_id, expires_at, used_at, created_at, updated_at").
+		Columns("token", "otp", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at").
+		Values(otp.Token, otp.Otp, otp.CustomerProfileID, time.Now().Add(72*time.Hour), nil, time.Now(), time.Now()).
+		Suffix("RETURNING id, otp,token, customer_profile_id, expires_at, used_at, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -36,6 +36,7 @@ func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*doma
 		return nil, err
 	}
 	err = ur.DB.QueryRow(ctx, query, args...).Scan(&otp.ID,
+		&otp.Otp,
 		&otp.Token,
 		&otp.CustomerProfileID,
 		&otp.ExpiresAt,
@@ -74,10 +75,45 @@ func (ur *UserRepository) GetOtpFromProfileID(ctx context.Context, id uuid.UUID)
 	return token, nil
 
 }
+func (ur *UserRepository) GetOtpCodeForMobileFromProfileID(ctx context.Context, id uuid.UUID) (*string, error) {
+	query, args, err := sq.
+		Select("otp").
+		From("otp").
+		Where(sq.Eq{"customer_profile_id": id}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var token string
+	err = ur.DB.QueryRow(ctx, query, args...).Scan(
+		&token,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("error inserting OTP: %w", err)
+	}
+	return &token, nil
+
+}
 
 func (ur *UserRepository) UseOTP(ctx context.Context, token string) error {
 	query := `DELETE FROM otp WHERE token = $1`
 	_, err := ur.DB.Exec(ctx, query, token)
+
+	// delete otp
+
+	if err != nil {
+		return fmt.Errorf("error updating OTP: %w", err)
+	}
+
+	return nil
+}
+func (ur *UserRepository) UsePhoneOTP(ctx context.Context, otp string) error {
+	query := `DELETE FROM otp WHERE otp = $1`
+	_, err := ur.DB.Exec(ctx, query, otp)
 
 	// delete otp
 
@@ -381,6 +417,32 @@ func (r *UserRepository) GetBasicProfileByUserID(ctx context.Context, id *uuid.U
 	}
 
 	return &profile, nil
+}
+func (r *UserRepository) GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (*uuid.UUID, error) {
+	query, args, err := sq.Select("P.USER_ID").
+		From("INSTRUCTOR_PROFILE IP").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		Where(sq.Eq{"IP.ID": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return nil, err
+	}
+
+	var userID uuid.UUID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&userID,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &userID, nil
 }
 
 func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
@@ -2086,6 +2148,29 @@ func (r *UserRepository) UpdateBasicInstructorInfo(ctx context.Context, profileI
 	}
 	return nil
 }
+func (r *UserRepository) VerifyPhoneByOtp(ctx context.Context, otp string) error {
+	query, args, err := sq.
+		Update("profile").
+		Set("phone_number_verified", true).
+		From("otp").
+		Where(sq.And{
+			sq.Expr("profile.id = otp.customer_profile_id"),
+			sq.Eq{"otp.otp": otp},
+		}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("error building SQL: %w", err)
+	}
+
+	_, execErr := r.DB.Exec(ctx, query, args...)
+	if execErr != nil {
+		return fmt.Errorf("error executing update: %w", execErr)
+	}
+
+	return nil
+}
 
 func (r *UserRepository) VerifyEmailByToken(ctx context.Context, token string) error {
 	query, args, err := sq.
@@ -2109,6 +2194,33 @@ func (r *UserRepository) VerifyEmailByToken(ctx context.Context, token string) e
 	}
 
 	return nil
+}
+func (r *UserRepository) IsOTPValid(ctx context.Context, otp string) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("otp").
+		Where(
+			sq.And{
+				sq.Eq{"otp": otp},
+				sq.GtOrEq{"expires_at": time.Now()},
+			},
+		).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	var exists int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return true, nil
 }
 
 func (r *UserRepository) IsOTPTokenValid(ctx context.Context, token string) (bool, error) {

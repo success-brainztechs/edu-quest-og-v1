@@ -100,7 +100,6 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			},
 			Metadata: domain.MapType{
 				"body": map[string]any{
-					//	"Header":  fmt.Sprintf("You’re enrolled in %s ! Welcome to your new course", courseDetail.CourseTitle),
 					"Message": fmt.Sprintf("Hi %s \n\n ou’re enrolled in %s ! Welcome to your new course.\n\n \n Whats inside the course\n\n %s ", studentProfile.FirstName, courseDetail.CourseTitle, courseDetail.CourseDescription),
 				},
 			},
@@ -116,16 +115,24 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			ReceiverID: studentProfile.ID,
 		}
 
+		notifInAppInstructor := &domain.Notification{
+			Title:      "Great news! Your course has a new student",
+			Subtitle:   fmt.Sprintf("You are enrolled in %s. Start learning now.", courseDetail.CourseTitle),
+			Channel:    "in-app",
+			EventType:  "student_enrolled",
+			Category:   "message",
+			Status:     "unread",
+			ReceiverID: studentProfile.ID,
+		}
 		notifInstructor := &domain.Notification{
 			Title:      "Great news! Your course has a new student",
+			Subtitle:   fmt.Sprintf("Congratulations! A student has just enrolled in your course %s on EduQuest.", instructorDetails.CourseTitle),
 			Channel:    "email",
 			EventType:  "student_enrolled",
 			Category:   "system",
 			Status:     "unread",
 			ReceiverID: instructorDetails.ID,
-			Receiver: domain.MapType{
-				"email": instructorDetails.Instructor.Email,
-			},
+
 			Metadata: domain.MapType{
 				"body": map[string]any{
 					"Message": fmt.Sprintf("Hi %s \n\n Congratulations! A student has just enrolled in your course %s on EduQuest. Each enrollment is a step closer to building your teaching brand and reaching more learners.", instructorDetails.Instructor.FirstName, instructorDetails.CourseTitle),
@@ -141,6 +148,9 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			log.Println("notification error:", err)
 		}
 		if _, err := Ens.notificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
+			log.Println("notification error:", err)
+		}
+		if _, err := Ens.notificationService.CreateNotification(ctx, notifInAppInstructor); err != nil {
 			log.Println("notification error:", err)
 		}
 

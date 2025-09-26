@@ -131,7 +131,7 @@ func main() {
 	EnrollmentService := service.NewEnrollmentService(userService, courseRepo, EnrollmentRepo, EnrollmentLessonRepo, LessonRepo, emailService, ProgressRepo, paymentService, NotificationService)
 	EnrollmentHandler := http.NewEnrollmentHandler(EnrollmentService)
 	chapterRepo := repository.NewChapterRepository(db)
-	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo, auditService)
+	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo, auditService, NotificationService)
 	courseHander := http.NewCourseHandler(courseService)
 
 	LessonService := service.NewLessonService(LessonRepo, awsService, auditService)

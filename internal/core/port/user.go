@@ -124,6 +124,11 @@ type UserRepository interface {
 	CreateEmptyInstructorProfile(ctx context.Context, profile_id uuid.UUID) error
 	DeleteInstructorAvailabilityByDay(ctx context.Context, day string) error
 	GetBasicProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
+	GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (*uuid.UUID, error)
+	GetOtpCodeForMobileFromProfileID(ctx context.Context, id uuid.UUID) (*string, error)
+	VerifyPhoneByOtp(ctx context.Context, otp string) error
+	IsOTPValid(ctx context.Context, otp string) (bool, error)
+	UsePhoneOTP(ctx context.Context, token string) error
 }
 
 type UserService interface {
@@ -180,7 +185,6 @@ type UserService interface {
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
 	VerifyEmailByToken(ctx context.Context, token string) error
-
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
@@ -203,4 +207,6 @@ type UserService interface {
 	//Ths provides list of course with students in it
 	GetStudentsGroupedInCourses(ctx context.Context, instructorID uuid.UUID) ([]*domain.InstructorCourseListWithStudent, error)
 	VerifyYourEmail(ctx context.Context, userID uuid.UUID) error
+	VerifyPhoneByOtp(ctx context.Context, otp string) error
+	CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (*domain.OTP, error)
 }
