@@ -1232,6 +1232,16 @@ func (s *CourseService) GetAllCourseByInstructorID(ctx context.Context, instruct
 	for _, course := range courses {
 		course.Revenue = float64(course.Price * float64(course.EnrolledStudentCount))
 	}
+
+	for i := range courses {
+		if courses[i].CoverImage != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(courses[i].CoverImage)
+			if err != nil {
+				return nil, err
+			}
+			courses[i].CoverImage = presignedURL
+		}
+	}
 	return courses, err
 
 }
