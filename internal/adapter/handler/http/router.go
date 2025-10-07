@@ -154,6 +154,7 @@ func NewRouter(
 	user := api.Group("/users").Use(authMiddleware(token))
 	{
 		user.GET("/create-otp", userHandler.SendOTPForPhoneVerification)
+		//user.GET("/notification", userHandler.GetNotifications)
 		user.POST("/verify-phone", userHandler.VerifyPhone)
 		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
 		user.POST("/role", roleHandler.CreateRole)

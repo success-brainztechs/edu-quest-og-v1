@@ -1717,7 +1717,7 @@ GROUP BY
 	}
 
 	//handling availability
-	if err := json.Unmarshal(availabilityRaw, &profile.Availability); err != nil {
+	if err := json.Unmarshal(availabilityRaw, &profile.Availability.Availability); err != nil {
 		return nil, err
 	}
 
