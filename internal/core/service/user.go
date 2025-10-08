@@ -93,7 +93,7 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 		}
 	}
 
-	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
+	s.JobService.CreateJob("proceess-signu	p-email", domain.JobPayload{
 		Profile: *user,
 	})
 
