@@ -94,7 +94,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			EventType:  "student_enrolled",
 			Category:   "system",
 			Status:     "unread",
-			ReceiverID: studentProfile.ID,
+			ReceiverID: studentProfile.UserID,
 			Receiver: domain.MapType{
 				"email": studentProfile.Email,
 			},
@@ -117,7 +117,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 
 		notifInAppInstructor := &domain.Notification{
 			Title:      "Great news! Your course has a new student",
-			Subtitle:   fmt.Sprintf("You are enrolled in %s. Start learning now.", courseDetail.CourseTitle),
+			Subtitle:   fmt.Sprintf("New student enrolled in %s.", courseDetail.CourseTitle),
 			Channel:    "in-app",
 			EventType:  "student_enrolled",
 			Category:   "message",
