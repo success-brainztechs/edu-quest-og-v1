@@ -6,6 +6,7 @@ import (
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
+	"github.com/google/uuid"
 )
 
 type notificationService struct {
@@ -42,4 +43,10 @@ func (s *notificationService) CreateNotification(ctx context.Context, notificati
 	}
 
 	return notif, nil
+}
+func (s *notificationService) GetNotificationForUser(ctx context.Context, userID uuid.UUID) ([]*domain.Notification, error) {
+	return s.repo.GetNotificationForUser(ctx, userID)
+}
+func (s *notificationService) MarkAsRead(ctx context.Context, id uuid.UUID) error {
+	return s.repo.MarkAsRead(ctx, id)
 }

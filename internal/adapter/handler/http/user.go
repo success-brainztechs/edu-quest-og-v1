@@ -13,16 +13,18 @@ import (
 )
 
 type UserHandler struct {
-	auth_svc   port.AuthService
-	svc        port.UserService
-	awsService port.AwsService
+	auth_svc     port.AuthService
+	svc          port.UserService
+	awsService   port.AwsService
+	notification port.NotificationService
 }
 
-func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService) *UserHandler {
+func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService, notifSer port.NotificationService) *UserHandler {
 	return &UserHandler{
-		svc:        service,
-		auth_svc:   auth_service,
-		awsService: awsService,
+		svc:          service,
+		auth_svc:     auth_service,
+		awsService:   awsService,
+		notification: notifSer,
 	}
 }
 
@@ -151,6 +153,45 @@ func (h *UserHandler) SendOTPForPhoneVerification(ctx *gin.Context) {
 	}
 
 	handleSuccess(ctx, otp)
+}
+func (h *UserHandler) GetNotifications(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	notification, err := h.notification.GetNotificationForUser(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := newNotificationResponse(notification)
+	handleSuccess(ctx, resp)
+}
+func (h *UserHandler) MarkAsRead(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		// Handle invalid UUID
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	err = h.notification.MarkAsRead(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
 }
 
 type PhoneVerificationRequest struct {

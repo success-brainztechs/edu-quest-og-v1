@@ -848,6 +848,10 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 	if err != nil {
 		return err
 	}
+	uc, err := s.repo.UpdateCourseStatusByAdmin(ctx, c)
+	if err != nil {
+		return err
+	}
 	go func(course *domain.Courses) {
 
 		var Title, Subtitle string
@@ -879,10 +883,6 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 		}
 	}(courseDetail)
 
-	uc, err := s.repo.UpdateCourseStatusByAdmin(ctx, c)
-	if err != nil {
-		return err
-	}
 	beforeMap, err := StructToMap(cs)
 	if err != nil {
 		return err

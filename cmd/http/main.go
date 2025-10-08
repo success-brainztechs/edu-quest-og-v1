@@ -112,7 +112,7 @@ func main() {
 
 	authService := service.NewAuthService(userRepo, token)
 
-	userHandler := http.NewUserHandler(userService, authService, awsService)
+	userHandler := http.NewUserHandler(userService, authService, awsService, NotificationService)
 
 	authHandler := http.NewAuthHandler(authService)
 

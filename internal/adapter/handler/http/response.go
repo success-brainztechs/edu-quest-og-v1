@@ -300,6 +300,29 @@ func newSessionBookingResponse(booking *domain.Bookings) NewBooking {
 
 }
 
+type NotificationResponse struct {
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	SubTitle string    `json:"sub_title"`
+	Status   string    `json:"status"`
+}
+
+func newNotificationResponse(notifications []*domain.Notification) []NotificationResponse {
+	var responses []NotificationResponse
+
+	for _, n := range notifications {
+		response := NotificationResponse{
+			ID:       n.ID,
+			Title:    n.Title,
+			SubTitle: n.Subtitle,
+			Status:   n.Status,
+		}
+		responses = append(responses, response)
+	}
+
+	return responses
+}
+
 type CourseCountResponse struct {
 	EnrolledCourse  int `json:"enrolled_course"`
 	ActiveCourse    int `json:"active_course"`
