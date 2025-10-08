@@ -213,13 +213,13 @@ GROUP BY
 	var resp domain.InstructorProfile
 	var langs, cats []string
 	var availabilityRaw, certsRaw, eduRaw []byte
-	var instructorRating sql.NullString
+	var instructorRating, videoUrl sql.NullString
 
 	err := r.DB.QueryRow(ctx, query, profileID).Scan(
 		&resp.ProfileID,
 		&instructorRating,
 		&resp.YearsOfExperience,
-		&resp.IntroductionVideo,
+		&videoUrl,
 		&resp.ProfilePic,
 		&resp.FirstName,
 		&resp.LastName,
@@ -235,8 +235,10 @@ GROUP BY
 	if err != nil {
 		return nil, err
 	}
+	if videoUrl.Valid {
+		resp.IntroductionVideo = videoUrl.String
+	}
 
-	// unmarshal JSON fields
 	if err := json.Unmarshal(availabilityRaw, &resp.Availability); err != nil {
 		return nil, err
 	}
