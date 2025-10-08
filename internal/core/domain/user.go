@@ -167,6 +167,7 @@ type InstructorAboutUpdate struct {
 	AudienceLevels     []string `json:"audience_levels"`
 	TeachingMethods    []string `json:"teaching_methods"`
 	Linkedin           string   `json:"linkedin"`
+	VideoUrl           string   `json:"video_url"`
 }
 
 type InstructorCertificationUpdate struct {

@@ -106,7 +106,7 @@ func main() {
 	paymentService := service.NewPaymentService(paymentRepo)
 
 	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
-	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository)
+	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository, userRepo)
 
 	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService)
 
@@ -115,6 +115,8 @@ func main() {
 	userHandler := http.NewUserHandler(userService, authService, awsService, NotificationService)
 
 	authHandler := http.NewAuthHandler(authService)
+
+	profileProgressHandler := http.NewProfileProgressTrackinghandler(profileProgressTrackingService)
 
 	roleRepo := repository.NewRoleRepository(db)
 	roleService := service.NewRoleService(roleRepo)
@@ -163,7 +165,7 @@ func main() {
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler, *profileProgressHandler)
 	if err != nil {
 		fmt.Println(err)
 

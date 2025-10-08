@@ -1521,6 +1521,7 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 				updateLessonAggregate.Video = &domain.Video{
 					Title:    Lesson.Video.Title,
 					VideoUrl: Lesson.Video.VideoUrl,
+					UploadID: Lesson.Video.UploadId,
 				}
 
 			case "pdf":

@@ -21,4 +21,7 @@ type ProfileProgressTrackingService interface {
 
 	// This helps in accessing profile Progress
 	GetInstructorProfileProgress(ctx context.Context, profileId uuid.UUID) (*domain.InstructorProfileProgress, error)
+
+	//This is just for tracking the progress
+	TrackInstructorProfileProgress(ctx context.Context, profileProgress *domain.InstructorProfileProgress, user_id uuid.UUID) (*domain.InstructorProfileProgress, error)
 }

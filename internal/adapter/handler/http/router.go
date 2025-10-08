@@ -29,6 +29,7 @@ func NewRouter(
 	sessionHandler SessionHandler,
 	muxHandler MuxHandler,
 	AwsHandler AwsHandler,
+	profileProgressHandler ProfileProgressTrackingHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -123,6 +124,7 @@ func NewRouter(
 		instructor.GET("/languages-categories", courseHandler.GetLanguagesAndCategories)
 		instructor.POST("/bio", userHandler.InsertInstructorBio)
 		instructor.POST("/certifications", userHandler.InsertInstructorCertifications)
+		instructor.POST("/track-progress", profileProgressHandler.TrackProfileProgressStep)
 		instructor.POST("/educations", userHandler.InsertInstructorEducations)
 		instructor.POST("/video-intro", userHandler.InsertInstructorVideoUrl)
 		instructor.POST("/availability", userHandler.InsertInstructorAvailability)

@@ -59,6 +59,7 @@ func (s *muxService) CreateUploadURL(ctx context.Context) (*domain.UploadURL, er
 		URL: upload.Data.Url,
 	}, nil
 }
+
 func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 	var event domain.MuxWebhookEvent
 

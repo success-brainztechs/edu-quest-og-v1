@@ -1854,6 +1854,7 @@ func (r *UserRepository) UpdateInstructorSkills(ctx context.Context, instructorP
 		Set("years_of_experience", sq.Expr("COALESCE(?, years_of_experience)", TeachingExperience)).
 		Set("employment_status", sq.Expr("COALESCE(?, employment_status)", EmploymentStatus)).
 		Set("teaching_method", sq.Expr("COALESCE(?, teaching_method)", teachingMethodsJSON)).
+		Set("introduction_video_url", sq.Expr("COALESCE(?, introduction_video_url)", abouts.VideoUrl)).
 		Set("preferred_audience_level", sq.Expr("COALESCE(?, preferred_audience_level)", audienceLevelsJSON)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"ip.id": instructorProfileId}).
