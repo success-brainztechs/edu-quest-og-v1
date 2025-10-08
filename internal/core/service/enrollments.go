@@ -112,7 +112,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			EventType:  "student_enrolled",
 			Category:   "message",
 			Status:     "unread",
-			ReceiverID: studentProfile.ID,
+			ReceiverID: studentProfile.UserID,
 		}
 
 		notifInAppInstructor := &domain.Notification{
@@ -122,7 +122,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			EventType:  "student_enrolled",
 			Category:   "message",
 			Status:     "unread",
-			ReceiverID: studentProfile.ID,
+			ReceiverID: instructorDetails.Instructor.UserID,
 		}
 		notifInstructor := &domain.Notification{
 			Title:      "Great news! Your course has a new student",
@@ -131,7 +131,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			EventType:  "student_enrolled",
 			Category:   "system",
 			Status:     "unread",
-			ReceiverID: instructorDetails.ID,
+			ReceiverID: instructorDetails.Instructor.UserID,
 
 			Metadata: domain.MapType{
 				"body": map[string]any{
