@@ -158,6 +158,7 @@ func NewRouter(
 		user.GET("/create-otp", userHandler.SendOTPForPhoneVerification)
 		user.GET("/notification", userHandler.GetNotifications)
 		user.PUT("/notification/mark-as-read/:id", userHandler.MarkAsRead)
+		user.PUT("/notification/mark-all-as-read", userHandler.MarkAllAsRead)
 		user.POST("/verify-phone", userHandler.VerifyPhone)
 		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
 		user.POST("/role", roleHandler.CreateRole)

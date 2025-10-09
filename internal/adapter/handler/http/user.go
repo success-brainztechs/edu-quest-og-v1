@@ -194,6 +194,29 @@ func (h *UserHandler) MarkAsRead(ctx *gin.Context) {
 	handleSuccess(ctx, nil)
 }
 
+func (h *UserHandler) MarkAllAsRead(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	err := h.notification.MarkAllNotificationAsRead(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
 type PhoneVerificationRequest struct {
 	OTP string `json:"otp"`
 }

@@ -122,3 +122,23 @@ func (nr *NotificationRepository) MarkAsRead(ctx context.Context, id uuid.UUID) 
 	return nil
 
 }
+func (nr *NotificationRepository) MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error {
+
+	query, args, err := sq.
+		Update("NOTIFICATIONS").
+		Set("status", "read").
+		Where(sq.Eq{"RECEIVER_ID": userID}).
+		Where(sq.Eq{"CHANNEL": "in-app"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = nr.db.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}

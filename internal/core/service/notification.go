@@ -50,3 +50,6 @@ func (s *notificationService) GetNotificationForUser(ctx context.Context, userID
 func (s *notificationService) MarkAsRead(ctx context.Context, id uuid.UUID) error {
 	return s.repo.MarkAsRead(ctx, id)
 }
+func (s *notificationService) MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error {
+	return s.repo.MarkAllNotificationAsRead(ctx, userID)
+}

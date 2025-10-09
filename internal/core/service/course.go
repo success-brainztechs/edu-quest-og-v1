@@ -848,23 +848,32 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 	}
 	go func(course *domain.Courses) {
 
-		var Title, Subtitle string
-		ctx := context.Background()
-		if course.Status == "published" {
-			Title = "Course Published"
-			Subtitle = fmt.Sprintf("Your course %s is appoved by the admin and is published", course.CourseTitle)
-		} else {
+		var Title, Subtitle, EventType string
 
+		ctx := context.Background()
+
+		switch course.Status {
+
+		case "published":
+			Title = "Course Published"
+			Subtitle = fmt.Sprintf("Your course %s is approved by the admin and is published", course.CourseTitle)
+			EventType = "course_approved"
+		case "rejected":
 			Title = "Course Rejected"
 			Subtitle = fmt.Sprintf("Your course %s is rejected by the admin due to the following remarks %s", course.CourseTitle, course.AdminRemarks)
+			EventType = "course_rejected"
 
+		}
+		if EventType == "" {
+			log.Printf("no notification created for course %s — unsupported status %s", course.CourseTitle, course.Status)
+			return
 		}
 
 		notif := &domain.Notification{
 			Title:      Title,
 			Subtitle:   Subtitle,
 			Channel:    "in-app",
-			EventType:  "course_approved",
+			EventType:  EventType,
 			Category:   "message",
 			Status:     "unread",
 			ReceiverID: course.CreatedBy,
