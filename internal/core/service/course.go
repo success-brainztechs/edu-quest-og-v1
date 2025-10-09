@@ -846,14 +846,11 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 	if err != nil {
 		return err
 	}
-	go func(course *domain.Courses) {
-
+	go func(course domain.Courses) {
 		var Title, Subtitle, EventType string
-
 		ctx := context.Background()
 
 		switch course.Status {
-
 		case "published":
 			Title = "Course Published"
 			Subtitle = fmt.Sprintf("Your course %s is approved by the admin and is published", course.CourseTitle)
@@ -862,8 +859,8 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 			Title = "Course Rejected"
 			Subtitle = fmt.Sprintf("Your course %s is rejected by the admin due to the following remarks %s", course.CourseTitle, course.AdminRemarks)
 			EventType = "course_rejected"
-
 		}
+
 		if EventType == "" {
 			log.Printf("no notification created for course %s — unsupported status %s", course.CourseTitle, course.Status)
 			return
@@ -884,7 +881,7 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 		} else {
 			log.Printf("notification created for course %s\n", course.CourseTitle)
 		}
-	}(courseDetail)
+	}(*courseDetail)
 
 	beforeMap, err := StructToMap(cs)
 	if err != nil {
@@ -896,7 +893,7 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 	}
 
 	diff := ComputeDiff(beforeMap, afterMap)
-	if diff != nil { // only log if something actually changed
+	if diff != nil {
 		audit := &domain.AuditLog{
 			ActorId:    meta.UserID,
 			ActorRole:  "Admin",
