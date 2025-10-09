@@ -93,6 +93,8 @@ func NewRouter(
 		admin.GET("/list/instructors", userHandler.GetInstructorListForAdmin)
 		admin.GET("/list/instructors/:id", userHandler.GetInstructorDetailsForAdmin)
 		admin.PUT("/list/instructors/:id", userHandler.VerifyInstructor)
+		admin.POST("instructors/verify-email", userHandler.RequestToVerifyEmail)
+		admin.POST("instructors/verify-phone", userHandler.RequestToVerifyPhoneNumber)
 		admin.PUT("/courses/:id/status", courseHandler.UpdateCourseStatusByAdmin)
 		admin.GET("/list/courses", courseHandler.GetCourseListForAdmin)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)

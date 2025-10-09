@@ -1256,3 +1256,48 @@ func (h *UserHandler) VerifyInstructor(ctx *gin.Context) {
 
 	handleSuccess(ctx, nil)
 }
+
+type InstructorEmailVerification struct {
+	ProfileID uuid.UUID `json:"profile_id"`
+}
+
+func (h *UserHandler) RequestToVerifyEmail(ctx *gin.Context) {
+
+	var req InstructorEmailVerification
+
+	// Bind and validate the request
+	err := ctx.ShouldBindJSON(&req)
+	if err != nil {
+
+		handleError(ctx, err)
+	}
+
+	err = h.svc.RequestToVerifyEmail(ctx, req.ProfileID)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+func (h *UserHandler) RequestToVerifyPhoneNumber(ctx *gin.Context) {
+
+	var req InstructorEmailVerification
+
+	// Bind and validate the request
+	err := ctx.ShouldBindJSON(&req)
+	if err != nil {
+
+		handleError(ctx, err)
+	}
+
+	err = h.svc.RequestToVerifyPhoneNumber(ctx, req.ProfileID)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}

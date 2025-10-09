@@ -209,4 +209,6 @@ type UserService interface {
 	VerifyYourEmail(ctx context.Context, userID uuid.UUID) error
 	VerifyPhoneByOtp(ctx context.Context, otp string) error
 	CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (*domain.OTP, error)
+	RequestToVerifyEmail(ctx context.Context, profileId uuid.UUID) error
+	RequestToVerifyPhoneNumber(ctx context.Context, profileId uuid.UUID) error
 }

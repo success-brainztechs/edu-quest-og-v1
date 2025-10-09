@@ -969,7 +969,52 @@ func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.
 	return s.repo.UpdateInstructorRating(ctx, profile.UserID)
 
 }
+func (s *UserService) RequestToVerifyPhoneNumber(ctx context.Context, profileId uuid.UUID) error {
+	userId, err := s.GetUserIdByProfileId(ctx, profileId)
+	if err != nil {
+		return err
+	}
+	notif := &domain.Notification{
+		Title:      "Phone Verification Required",
+		Subtitle:   "You need to verify your phone number to be a verified instructor",
+		Channel:    "in-app",
+		EventType:  "phone_verification",
+		Category:   "system",
+		Status:     "unread",
+		ReceiverID: *userId,
+	}
 
+	if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+		return err
+	} else {
+		log.Printf("notification created for user")
+	}
+	return nil
+
+}
+func (s *UserService) RequestToVerifyEmail(ctx context.Context, profileId uuid.UUID) error {
+	userId, err := s.GetUserIdByProfileId(ctx, profileId)
+	if err != nil {
+		return err
+	}
+	notif := &domain.Notification{
+		Title:      "Email Verification Required",
+		Subtitle:   "You need to verify your email to start publishing course and taking session",
+		Channel:    "in-app",
+		EventType:  "phone_verification",
+		Category:   "system",
+		Status:     "unread",
+		ReceiverID: *userId,
+	}
+
+	if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+		return err
+	} else {
+		log.Printf("notification created for user")
+	}
+	return nil
+
+}
 func (s *UserService) GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	return s.repo.GetUserIdByProfileId(ctx, id)
 }
