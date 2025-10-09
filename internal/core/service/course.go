@@ -158,15 +158,6 @@ func (s *CourseService) UpdateCourse(ctx context.Context, c *domain.Courses, cou
 		return nil, errors.New("empty Data")
 	}
 
-	sameData := c.CourseTitle == existingCourse.CourseTitle &&
-		c.CourseLevel == existingCourse.CourseLevel &&
-		c.CoverImage == existingCourse.CoverImage &&
-		c.Category == existingCourse.Category
-
-	if sameData {
-		return nil, nil
-	}
-
 	c.ID = existingCourse.ID
 
 	updatedCourse, err := s.repo.UpdateCourse(ctx, c)
@@ -372,8 +363,11 @@ func (s *CourseService) AssistOldLessonUpdation(ctx context.Context, lesson *dom
 		}
 
 		lesson.Video.Id = lesson_video.Id
-		lesson.Video.AssetID = lesson_video.AssetID
-		lesson.Video.PlaybackID = lesson_video.PlaybackID
+		if lesson.Video.VideoUrl == "" && lesson.Video.UploadID != "" {
+			lesson.Video.AssetID = lesson_video.AssetID
+			lesson.Video.PlaybackID = lesson_video.PlaybackID
+		}
+
 		updatedLessonVideo, err := s.lessonRepo.UpdateVideo(ctx, lesson.Video)
 		if err != nil {
 			return nil, err
