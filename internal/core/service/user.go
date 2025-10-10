@@ -1154,6 +1154,7 @@ func (s *UserService) GetInstructorDetailsByAdminFromProfileId(ctx context.Conte
 	return profile, nil
 }
 func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid.UUID) error {
+
 	verification, err := s.repo.GetVerificationFromProfileID(ctx, profileID)
 	if err != nil {
 		return err
@@ -1162,13 +1163,18 @@ func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid
 	if !verification.EmailVerified && !verification.PhoneNumberVerified {
 		return domain.ErrEmailPhoneNotVerified
 	}
+
+	err = s.repo.UpdateInstructorStatus(ctx, profileID)
+	if err != nil {
+		return err
+	}
+	userID, err := s.repo.GetUserIDFromInstructorProfileID(ctx, &profileID)
+	if err != nil {
+		return err
+	}
+
 	go func(id uuid.UUID) {
 		ctx := context.Background()
-		userID, err := s.repo.GetUserIDFromInstructorProfileID(ctx, &profileID)
-		if err != nil {
-			log.Println("notification error:", err)
-
-		}
 
 		notifInAppTutor := &domain.Notification{
 			Title:      "Profile Verified",
@@ -1177,11 +1183,11 @@ func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid
 			EventType:  "profile_verified",
 			Category:   "message",
 			Status:     "unread",
-			ReceiverID: *userID,
+			ReceiverID: userID,
 		}
 		if _, err := s.notificationService.CreateNotification(ctx, notifInAppTutor); err != nil {
 			log.Println("notification error:", err)
 		}
-	}(profileID)
-	return s.repo.UpdateInstructorStatus(ctx, profileID)
+	}(userID)
+	return nil
 }

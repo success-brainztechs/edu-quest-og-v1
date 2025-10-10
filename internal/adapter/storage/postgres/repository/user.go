@@ -418,7 +418,7 @@ func (r *UserRepository) GetBasicProfileByUserID(ctx context.Context, id *uuid.U
 
 	return &profile, nil
 }
-func (r *UserRepository) GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (*uuid.UUID, error) {
+func (r *UserRepository) GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.Select("P.USER_ID").
 		From("INSTRUCTOR_PROFILE IP").
 		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
@@ -429,7 +429,7 @@ func (r *UserRepository) GetUserIDFromInstructorProfileID(ctx context.Context, i
 
 	if err != nil {
 
-		return nil, err
+		return uuid.Nil, err
 	}
 
 	var userID uuid.UUID
@@ -439,10 +439,10 @@ func (r *UserRepository) GetUserIDFromInstructorProfileID(ctx context.Context, i
 	)
 
 	if err != nil {
-		return nil, err
+		return uuid.Nil, err
 	}
 
-	return &userID, nil
+	return userID, nil
 }
 
 func (r *UserRepository) GetProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
@@ -1728,7 +1728,7 @@ func (r *UserRepository) UpdateInstructorStatus(ctx context.Context, profileID u
 	query, args, err := sq.Update("instructor_profile ip").
 		Set("is_verified", "true").
 		Set("updated_at", sq.Expr("NOW()")).
-		Where(sq.Eq{"ip.profile_id": profileID}).
+		Where(sq.Eq{"ip.ID": profileID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -1764,8 +1764,9 @@ func (r *UserRepository) GetVerificationFromProfileID(ctx context.Context, profi
 
 	query, args, err := sq.
 		Select("email_verified", "phone_number_verified").
-		From("profile").
-		Where(sq.Eq{"id": profileID}).
+		From("profile p").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
+		Where(sq.Eq{"ip.id": profileID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {

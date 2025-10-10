@@ -124,7 +124,7 @@ type UserRepository interface {
 	CreateEmptyInstructorProfile(ctx context.Context, profile_id uuid.UUID) error
 	DeleteInstructorAvailabilityByDay(ctx context.Context, day string) error
 	GetBasicProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
-	GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (*uuid.UUID, error)
+	GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (uuid.UUID, error)
 	GetOtpCodeForMobileFromProfileID(ctx context.Context, id uuid.UUID) (*string, error)
 	VerifyPhoneByOtp(ctx context.Context, otp string) error
 	IsOTPValid(ctx context.Context, otp string) (bool, error)
