@@ -780,11 +780,12 @@ func (h *CourseHandler) GetInstructorNames(ctx *gin.Context) {
 }
 
 type CourseDetailsForStudent struct {
-	Profile  ProfileResponse             `json:"profile"`
-	Course   CourseReponse               `json:"course"`
-	Chapters []ChapterResponseForStudent `json:"chapters"`
-	Status   string                      `json:"status"`
-	Count    int
+	Profile      ProfileResponse             `json:"profile"`
+	Course       CourseReponse               `json:"course"`
+	Chapters     []ChapterResponseForStudent `json:"chapters"`
+	Status       string                      `json:"status"`
+	ChapterCount int                         `json:"chapter_count "`
+	LessonCount  int                         `json:"lesson_count"`
 }
 
 type ProfileResponse struct {
@@ -875,7 +876,9 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 	convertedFloat := strconv.FormatFloat(courseDetail.Rating, 'f', 2, 64)
 	// Build response
 	response := CourseDetailsForStudent{
-		Count: courseDetail.ChapterCount,
+		ChapterCount: courseDetail.ChapterCount,
+		LessonCount:  courseDetail.LessonCount,
+
 		Profile: ProfileResponse{
 			FirstName:  courseDetail.Profile.FirstName,
 			LastName:   courseDetail.Profile.LastName,

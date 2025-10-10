@@ -65,6 +65,7 @@ type CourseDetailsForStudent struct {
 	User                  *User              `json:"user"`
 	Profile               *Profile           `json:"profile"`
 	ChapterCount          int                `json:"chapter_count"`
+	LessonCount           int                `json:"lesson_count"`
 	Last_viewed_lesson_id uuid.UUID          `json:"last_viewed_lesson_id"`
 	ProgressPercent       float64            `json:"progress_percent"`
 }

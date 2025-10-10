@@ -1670,6 +1670,18 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			AND CH2.DELETED_AT IS NULL
 			AND CH2.STATUS = 'published'
 		) AS TOTAL_CHAPTER_COUNT`,
+		` (
+        SELECT COUNT(*)
+        FROM LESSONS L2
+        WHERE L2.DELETED_AT IS NULL
+          AND L2.CHAPTER_ID IN (
+              SELECT CH3.ID 
+              FROM CHAPTERS CH3
+              WHERE CH3.COURSE_ID = C.ID
+                AND CH3.DELETED_AT IS NULL
+                AND CH3.STATUS = 'published'
+          )
+    ) AS TOTAL_LESSON_COUNT`,
 	).
 		From("COURSES C").
 		Join("USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL").
@@ -1738,6 +1750,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			quizID              uuid.NullUUID
 			quizTitle           sql.NullString
 			totalChapterCount   int
+			totalLessonCount    int
 		)
 
 		if err := rows.Scan(
@@ -1777,6 +1790,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&quizID,
 			&quizTitle,
 			&totalChapterCount,
+			&totalLessonCount,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
@@ -1784,6 +1798,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		if courseDetail == nil {
 			courseDetail = &domain.CourseDetailsForStudent{
 				ChapterCount: totalChapterCount,
+				LessonCount:  totalLessonCount,
 				Profile: &domain.Profile{
 					FirstName:  firstname,
 					LastName:   lastname,
