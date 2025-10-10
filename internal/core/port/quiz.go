@@ -16,8 +16,10 @@ type QuizRepository interface {
 	UpdateQuestion(ctx context.Context, question *domain.QuestionAggregate) (*domain.QuestionAggregate, error)
 	AddAnswersToQuestion(ctx context.Context, answers []domain.Answer, question_id uuid.UUID) ([]domain.Answer, error)
 	GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error)
-	InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds) ([]domain.StudentAnswers, error)
-	QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error)
+	InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds, sessionId uuid.UUID) ([]domain.StudentAnswers, error)
+	GetLastQuizSessionId(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (uuid.UUID, error)
+	CreateQuizSession(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (uuid.UUID, error)
+	QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, sessionId uuid.UUID) (*domain.QuizEvaluation, error)
 	CreateQuiz(ctx context.Context, quiz *domain.QuizAggregate, chapterId uuid.UUID) (*domain.QuizAggregate, error)
 }
 

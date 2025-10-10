@@ -330,14 +330,14 @@ func (qr *QuizRepository) DeleteQuestionById(ctx context.Context, id uuid.UUID) 
 	return err
 }
 
-func (qr *QuizRepository) InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds) ([]domain.StudentAnswers, error) {
+func (qr *QuizRepository) InsertSubmittedAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers domain.QuestionAnswerIds, sessionId uuid.UUID) ([]domain.StudentAnswers, error) {
 	var singleStudentAns domain.StudentAnswers
 	var totalStudentAns []domain.StudentAnswers
 
 	for _, ansId := range QuestionAnswers.AnswerIds {
 
 		columns := []string{
-			"student_id", "quiz_id", "question_id", "answer_id",
+			"student_id", "quiz_id", "question_id", "answer_id", "session_id",
 		}
 
 		values := []any{
@@ -345,6 +345,7 @@ func (qr *QuizRepository) InsertSubmittedAnswers(ctx context.Context, studentId 
 			quizId,
 			QuestionAnswers.QuestionId,
 			ansId,
+			sessionId,
 		}
 
 		query, args, err := sq.
@@ -379,6 +380,43 @@ func (qr *QuizRepository) InsertSubmittedAnswers(ctx context.Context, studentId 
 	}
 
 	return totalStudentAns, nil
+}
+
+func (qr *QuizRepository) CreateQuizSession(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (uuid.UUID, error) {
+	var sessionId uuid.UUID
+
+	columns := []string{
+		"student_id", "quiz_id",
+	}
+
+	values := []any{
+		studentId,
+		quizId,
+	}
+
+	query, args, err := sq.
+		Insert("quiz_sessions").
+		Columns(columns...).
+		Values(values...).
+		Suffix("Returning id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		fmt.Println("Error creating query for quiz session:", err)
+		return uuid.Nil, err
+	}
+
+	err = qr.DB.QueryRow(ctx, query, args...).Scan(
+		&sessionId,
+	)
+
+	if err != nil {
+		fmt.Println("Error creating quiz session:", err)
+		return uuid.Nil, err
+	}
+
+	return sessionId, nil
 }
 
 func (qr *QuizRepository) GetQuizDetailsByLessonID(ctx context.Context, lessonID uuid.UUID) (*domain.QuizAggregate, error) {
@@ -460,10 +498,11 @@ func (qr *QuizRepository) GetQuizDetailsByLessonID(ctx context.Context, lessonID
 
 }
 
-func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error) {
+func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, sessionId uuid.UUID) (*domain.QuizEvaluation, error) {
 	args := []interface{}{
 		studentId,
 		quizId,
+		sessionId,
 	}
 
 	query := `WITH
@@ -473,6 +512,7 @@ func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, 
 		FROM student_answers sa
 		WHERE sa.student_id = $1
 			AND sa.quiz_id = $2
+			AND sa.session_id = $3
 		),
 
 		-- 2. Correct answers from answer table
@@ -570,6 +610,33 @@ func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, 
 	fmt.Println("EVAL-RESULTS", evaluation)
 
 	return &evaluation, nil
+}
+
+func (qr *QuizRepository) GetLastQuizSessionId(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (uuid.UUID, error) {
+	var sessionId uuid.UUID
+
+	query, args, err := sq.
+		Select("id").
+		From("quiz_sessions").
+		Where(sq.Eq{"student_id": studentId}).
+		Where(sq.Eq{"quiz_id": quizId}).
+		OrderBy("created_at DESC").
+		Limit(1).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	err = qr.DB.QueryRow(ctx, query, args...).Scan(
+		&sessionId,
+	)
+	if err != nil {
+		return uuid.Nil, nil
+	}
+
+	return sessionId, nil
 }
 
 func (qr *QuizRepository) CreateQuiz(ctx context.Context, quiz *domain.QuizAggregate, chapterId uuid.UUID) (*domain.QuizAggregate, error) {

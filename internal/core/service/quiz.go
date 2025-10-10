@@ -111,10 +111,16 @@ func (qs *QuizService) GetQuizDetailsByLessonID(ctx context.Context, lessonID uu
 
 func (qs *QuizService) InsertQuizAnswers(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID, QuestionAnswers []domain.QuestionAnswerIds) ([]domain.StudentAnswers, error) {
 
+	//first create session and then retrieve session id from there.
+	sessionId, err := qs.Repo.CreateQuizSession(ctx, studentId, quizId)
+	if err != nil {
+		return nil, err
+	}
+
 	var InsertedStudentAnswers []domain.StudentAnswers
 
 	for _, QnA := range QuestionAnswers {
-		studentAnswers, err := qs.Repo.InsertSubmittedAnswers(ctx, studentId, quizId, QnA)
+		studentAnswers, err := qs.Repo.InsertSubmittedAnswers(ctx, studentId, quizId, QnA, sessionId)
 
 		if err != nil {
 			return nil, err
@@ -127,5 +133,12 @@ func (qs *QuizService) InsertQuizAnswers(ctx context.Context, studentId uuid.UUI
 }
 
 func (qs *QuizService) QuizScoring(ctx context.Context, studentId uuid.UUID, quizId uuid.UUID) (*domain.QuizEvaluation, error) {
-	return qs.Repo.QuizScoring(ctx, studentId, quizId)
+
+	//First find the latest session.
+	sessionId, err := qs.Repo.GetLastQuizSessionId(ctx, studentId, quizId)
+	if err != nil {
+		return nil, err
+	}
+
+	return qs.Repo.QuizScoring(ctx, studentId, quizId, sessionId)
 }

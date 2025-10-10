@@ -197,7 +197,7 @@ func NewRouter(
 		course.DELETE("/:id/chapters/:chapter_id/lessons/:lesson_id", lessonHandler.DeleteLesson)
 	}
 
-	authQuiz := router.Group("/quizzes").Use(authMiddleware(token))
+	authQuiz := api.Group("/quizzes").Use(authMiddleware(token))
 	{
 		authQuiz.POST(":id/questions", quizHandler.CreateQuestion)
 		authQuiz.PUT(":id/questions/:ques_id", quizHandler.UpdateQuestion)
