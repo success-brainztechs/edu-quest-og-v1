@@ -47,7 +47,7 @@ func (er *EnrollmentRepository) InsertEnrolledStudent(ctx context.Context, enrol
 	progressQuery, progressArgs, err := sq.
 		Insert("user_course_progress").
 		Columns("id", "user_id", "course_id", "progress_percentage", "is_completed", "last_accessed_at", "created_at", "updated_at").
-		Values(courseProgress.Id, courseProgress.UserId, courseProgress.CourseID, 5, "false", time.Now(), time.Now(), time.Now()).
+		Values(courseProgress.Id, courseProgress.UserId, courseProgress.CourseID, courseProgress.ProgressPercentage, "false", time.Now(), time.Now(), time.Now()).
 		Suffix("RETURNING id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -200,7 +200,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 			return nil, 0, err
 		}
 		if progressPercent.Valid {
-			course.ProgressPercent = price.Float64
+			course.ProgressPercent = progressPercent.Float64
 		}
 		if price.Valid {
 			course.Price = price.Float64
