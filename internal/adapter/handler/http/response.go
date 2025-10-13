@@ -50,6 +50,7 @@ type profileResponseForStudent struct {
 	Roletype        string    `json:"role_type"`
 	UserID          uuid.UUID `json:"user_id"`
 	IsEmailVerified bool      `json:"is_email_verified"`
+	IsPhoneVerified bool      `json:"is_phone_verified"`
 }
 
 func getDetailsResponseForStudent(profile *domain.ProfileWithRole) profileResponseForStudent {
@@ -67,6 +68,7 @@ func getDetailsResponseForStudent(profile *domain.ProfileWithRole) profileRespon
 		Roletype:        profile.RoleType,
 		UserID:          profile.UserID,
 		IsEmailVerified: profile.IsEmailVerified,
+		IsPhoneVerified: profile.IsPhoneVerified,
 	}
 }
 
