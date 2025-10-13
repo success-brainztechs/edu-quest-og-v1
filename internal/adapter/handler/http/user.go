@@ -47,6 +47,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 		errors := ValidationErrorResponse(err)
 
 		if len(errors) > 0 {
+
 			handleError(ctx, err)
 			return
 		}
@@ -271,7 +272,8 @@ func (h *UserHandler) InsertInstructorBio(ctx *gin.Context) {
 		return
 	}
 	// Check the array types
-	if len(req.Languages) == 0 || len(req.Categories) == 0 || len(req.AudienceLevels) == 0 || len(req.TeachingMethods) == 0 {
+
+	if len(req.Languages) == 0 || len(req.Categories) == 0 || req.Categories == nil || len(req.AudienceLevels) == 0 || len(req.TeachingMethods) == 0 {
 		validationError(ctx, domain.ErrMissingField)
 		return
 	}

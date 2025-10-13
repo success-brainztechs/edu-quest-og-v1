@@ -784,7 +784,7 @@ type CourseDetailsForStudent struct {
 	Course       CourseReponse               `json:"course"`
 	Chapters     []ChapterResponseForStudent `json:"chapters"`
 	Status       string                      `json:"status"`
-	ChapterCount int                         `json:"chapter_count "`
+	ChapterCount int                         `json:"chapter_count"`
 	LessonCount  int                         `json:"lesson_count"`
 }
 

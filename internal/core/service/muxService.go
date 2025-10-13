@@ -80,7 +80,7 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 			Duration:   asset.Duration,
 			PlaybackID: playback.ID,
 		}
-
+		vid.Duration = roundFloat(vid.Duration, 0)
 		video, err := s.lessonService.UpdateMuxData(ctx, vid)
 
 		if err != nil {
