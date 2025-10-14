@@ -291,6 +291,9 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			CoverImage:          courseDetail.CourseAggegate.Courses.CoverImage,
 			Price:               courseDetail.CourseAggegate.Price,
 			Pricing:             courseDetail.CourseAggegate.Pricing,
+			CourseDuration:      courseDetail.Duration,
+			TotalChapterCount:   courseDetail.ChapterCount,
+			TotalLessonCount:    courseDetail.LessonCount,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
@@ -810,6 +813,8 @@ type CourseReponse struct {
 	CourseDuration       string    `json:"course_duration"`
 	Price                float64   `json:"price"`
 	Pricing              string    `json:"pricing"`
+	TotalChapterCount    int       `json:"total_chapter_count"`
+	TotalLessonCount     int       `json:"total_lesson_count"`
 }
 
 // Define a response struct for chapters with only the required fields

@@ -329,6 +329,14 @@ func (s *CourseService) AssistOldLessonUpdation(ctx context.Context, lesson *dom
 		}
 		return nil, err
 	}
+	err = s.lessonRepo.UpdateLessonUpdatedAt(ctx, lesson.Id)
+	if err != nil {
+		return nil, err
+	}
+	err = s.repo.UpdateCourseUpdatedAt(ctx, lesson.CourseID)
+	if err != nil {
+		return nil, err
+	}
 
 	switch lesson.Type {
 	case "pdf":
@@ -461,7 +469,10 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 			if err != nil {
 				return nil, errors.New("error while inserting details of new chapter")
 			}
-
+			err = s.repo.UpdateCourseUpdatedAt(ctx, allChapterAggregate.CourseId)
+			if err != nil {
+				return nil, errors.New("error while updating updated_at")
+			}
 			//Now we are supposed to create lessons
 			for _, lesson := range chapter.Lessons {
 				_, err = s.AssistNewLessonInsertion(ctx, &lesson, chapter.Chapters.ID)
@@ -484,6 +495,7 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 				}
 
 			}
+
 		} else {
 			//This means we are updating an existing chapter.
 			chapterToUpdate := &domain.Chapters{
@@ -655,6 +667,10 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 		if err != nil {
 			return nil, err
 		}
+	}
+	err := s.repo.UpdateCourseUpdatedAt(ctx, allChapterAggregate.CourseId)
+	if err != nil {
+		return nil, errors.New("error while updating course updated_at")
 	}
 
 	return allChapterAggregate, nil
@@ -838,15 +854,16 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 			return errors.New("to publish course you must have atleast one published chapter ")
 		}
 	}
-	courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
-	if err != nil {
-		return err
-	}
+	// courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
+	// if err != nil {
+	// 	return err
+	// }
 	uc, err := s.repo.UpdateCourseStatusByAdmin(ctx, c)
 	if err != nil {
 		return err
 	}
-	go func(course domain.Courses) {
+
+	go func(course *domain.CourseStatus) {
 		var Title, Subtitle, EventType string
 		ctx := context.Background()
 
@@ -881,7 +898,7 @@ func (s *CourseService) UpdateCourseStatusByAdmin(ctx context.Context, c domain.
 		} else {
 			log.Printf("notification created for course %s\n", course.CourseTitle)
 		}
-	}(*courseDetail)
+	}(uc)
 
 	beforeMap, err := StructToMap(cs)
 	if err != nil {
@@ -1271,4 +1288,7 @@ func (s *CourseService) GetReviewAndInstructorStats(ctx context.Context, courseI
 }
 func (s *CourseService) GetCourseListForAdmin(ctx context.Context) ([]*domain.CourseListForAdmin, error) {
 	return s.repo.GetCourseListForAdmin(ctx)
+}
+func (s *CourseService) UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error {
+	return s.repo.UpdateCourseUpdatedAt(ctx, courseID)
 }

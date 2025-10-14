@@ -67,7 +67,12 @@ func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters
 			"after":  afterMap,
 		},
 	}
+
 	err = cs.AduitService.CreateAudit(ctx, audit)
+	if err != nil {
+		return nil, err
+	}
+	err = cs.courserepo.UpdateCourseUpdatedAt(ctx, ch.CourseID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +100,10 @@ func (cs *ChapterService) UpdateChapters(ctx context.Context, chapter *domain.Ch
 	chapter.ID = exisitingChapter.ID
 
 	updatedChapter, err := cs.repo.UpdateChapter(ctx, chapter)
+	if err != nil {
+		return nil, err
+	}
+	err = cs.courserepo.UpdateCourseUpdatedAt(ctx, chapter.CourseID)
 	if err != nil {
 		return nil, err
 	}

@@ -227,7 +227,9 @@ func (cr *CourseRepository) GetCourseListForAdmin(ctx context.Context) ([]*domai
 		From("courses c").
 		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
 		LeftJoin("COURSE_CATEGORY CC ON CC.ID = C.CATEGORY_ID").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
 		Where("C.STATUS IN ('pending_review', 'rejected')").
+		Where("IP.IS_VERIFIED = 'true'").
 		Where("c.deleted_at IS NULL").
 		OrderBy("C.CREATED_AT DESC").
 		PlaceholderFormat(sq.Dollar).
@@ -235,6 +237,7 @@ func (cr *CourseRepository) GetCourseListForAdmin(ctx context.Context) ([]*domai
 	if err != nil {
 		return nil, err
 	}
+
 	rows, err := cr.DB.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute query: %w", err)
@@ -450,6 +453,26 @@ func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, pricing *doma
 	return &result, nil
 
 }
+func (cr *CourseRepository) UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error {
+	query, args, err := sq.
+		Update("courses").
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": courseID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = cr.DB.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
 func (cr *CourseRepository) UpdateCourseRating(ctx context.Context, rating *domain.CourseRating) error {
 	query, args, err := sq.
 		Update("courses").
@@ -535,7 +558,7 @@ func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c dom
 		Set("status", c.Status).
 		Set("admin_remarks", c.AdminRemarks).
 		Where(sq.Eq{"id": c.CourseID}).
-		Suffix("RETURNING status, id,admin_remarks").
+		Suffix("RETURNING status, id,admin_remarks,title,created_by").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -546,7 +569,9 @@ func (cr *CourseRepository) UpdateCourseStatusByAdmin(ctx context.Context, c dom
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(
 		&cs.Status,
 		&cs.CourseID,
-		&adminRemarks)
+		&adminRemarks,
+		&cs.CourseTitle,
+		&cs.CreatedBy)
 	if err != nil {
 		return nil, err
 	}
@@ -595,6 +620,7 @@ WITH
             C.STATUS,
             C.PRICE,
 			C.PRICING_TYPE,
+			C.COURSE_DURATION,
             CAT.NAME AS CATEGORY_NAME,
             CH.ID AS CHAPTER_ID,
             CH.TITLE AS CHAPTER_TITLE,
@@ -612,7 +638,26 @@ WITH
 			V.UPLOAD_ID,
             PDF.ID AS PDF_ID,
             PDF.PDF_URL,
-            PDF.TITLE AS PDF_TITLE
+            PDF.TITLE AS PDF_TITLE,
+			(
+				SELECT COUNT(*)
+				FROM CHAPTERS CH2
+				WHERE CH2.COURSE_ID = C.ID
+				AND CH2.DELETED_AT IS NULL
+				AND CH2.STATUS = 'published'
+			) AS TOTAL_CHAPTER_COUNT,
+			(
+        	SELECT COUNT(*)
+        	FROM LESSONS L2
+        	WHERE L2.DELETED_AT IS NULL
+          	AND L2.CHAPTER_ID IN (
+				SELECT CH3.ID 
+				FROM CHAPTERS CH3
+				WHERE CH3.COURSE_ID = C.ID
+				AND CH3.DELETED_AT IS NULL
+				AND CH3.STATUS = 'published'
+          )
+    ) AS TOTAL_LESSON_COUNT
         FROM
             COURSES C
             JOIN USERS U ON U.ID = C.CREATED_BY AND U.DELETED_AT IS NULL
@@ -693,6 +738,7 @@ FROM
 			courseStatus        string
 			coursePrice         sql.NullFloat64
 			coursePricing       sql.NullString
+			courseDuration      sql.NullString
 			categoryName        sql.NullString
 			chapterID           uuid.NullUUID
 			chapterTitle        sql.NullString
@@ -711,6 +757,8 @@ FROM
 			pdfID               uuid.NullUUID
 			pdfUrl              sql.NullString
 			pdfTitle            sql.NullString
+			totalChapterCount   int
+			totalLessonCount    int
 			quizLessonID        uuid.NullUUID
 			quizID              uuid.NullUUID
 			quizTitle           sql.NullString
@@ -731,6 +779,7 @@ FROM
 			&courseStatus,
 			&coursePrice,
 			&coursePricing,
+			&courseDuration,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
@@ -749,6 +798,8 @@ FROM
 			&pdfID,
 			&pdfUrl,
 			&pdfTitle,
+			&totalLessonCount,
+			&totalChapterCount,
 			&quizLessonID,
 			&quizID,
 			&quizTitle,
@@ -774,6 +825,9 @@ FROM
 						Status:            courseStatus,
 						Price:             coursePrice.Float64,
 						Pricing:           coursePricing.String,
+						Duration:          courseDuration.String,
+						LessonCount:       totalLessonCount,
+						ChapterCount:      totalChapterCount,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName.String,

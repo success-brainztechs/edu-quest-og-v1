@@ -79,6 +79,7 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 }
 
 type UpdateChapterRequest struct {
+	CourseID    uuid.UUID
 	Title       string `json:"title"`
 	Description string `json:"description"`
 }
@@ -90,20 +91,6 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
-	cid := ctx.Param("chapter_id")
-	parsedID, err := uuid.Parse(cid)
-
-	if err != nil {
-		validationError(ctx, err)
-		return
-	}
-
-	chapter := &domain.Chapters{
-		Title:       req.Title,
-		Description: req.Description,
-		ID:          parsedID,
-	}
-
 	payload, exists := ctx.Get("authorization_payload")
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -116,6 +103,29 @@ func (h *ChapterHandler) UpdateChapter(ctx *gin.Context) {
 		return
 	}
 	meta := extractMeta(ctx)
+	id := ctx.Param("id")
+
+	parsedCourseID, err := uuid.Parse(id)
+	if err != nil {
+		// Handle invalid UUID
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	cid := ctx.Param("chapter_id")
+	parsedID, err := uuid.Parse(cid)
+
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	chapter := &domain.Chapters{
+		CourseID:    parsedCourseID,
+		Title:       req.Title,
+		Description: req.Description,
+		ID:          parsedID,
+	}
+
 	meta.UserID = tokenPayload.UserId
 
 	updatedChapter, err := h.svc.UpdateChapters(ctx, chapter, &meta)

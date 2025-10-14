@@ -583,6 +583,25 @@ func (lr *LessonRepository) GetCourseIDFromLessonID(ctx context.Context, LessonI
 
 	return courseID, nil
 }
+func (lr *LessonRepository) UpdateLessonUpdatedAt(ctx context.Context, lessonID uuid.UUID) error {
+
+	query, args, err := lr.DB.QueryBuilder.Update("lessons").
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"id": lessonID}).
+		Where("deleted_at IS NULL").
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	_, err = lr.DB.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
 
 func (lr *LessonRepository) UpdatePdf(ctx context.Context, pdf *domain.Pdf) (*domain.Pdf, error) {
 
@@ -977,6 +996,7 @@ func (lr *LessonRepository) UpdateLessonPreview(ctx context.Context, status bool
 	query, args, err := sq.
 		Update("lessons").
 		Set("preview", status).
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": lessonID}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
@@ -998,6 +1018,7 @@ func (lr *LessonRepository) UpdateChapterStatusToPublish(ctx context.Context, ch
 	query, args, err := sq.
 		Update("chapters").
 		Set("status", "published").
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": chapter_id}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
@@ -1018,6 +1039,7 @@ func (lr *LessonRepository) UpdateChapterStatusToDraft(ctx context.Context, chap
 	query, args, err := sq.
 		Update("chapters").
 		Set("status", "draft").
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": chapter_id}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).

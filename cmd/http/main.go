@@ -136,7 +136,7 @@ func main() {
 	courseService := service.NewCourseService(courseRepo, EnrollmentService, awsService, ratingRepository, chapterRepo, LessonRepo, QuizRepo, auditService, NotificationService)
 	courseHander := http.NewCourseHandler(courseService)
 
-	LessonService := service.NewLessonService(LessonRepo, awsService, auditService)
+	LessonService := service.NewLessonService(LessonRepo, courseRepo, awsService, auditService)
 	LessonHandler := http.NewLessonHandler(LessonService, courseService)
 	muxService := service.NewMuxService(LessonService, courseService)
 	muxHandler := http.NewmuxHandler(muxService)

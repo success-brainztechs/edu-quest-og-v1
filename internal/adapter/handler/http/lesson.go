@@ -262,6 +262,7 @@ func (lh *LessonHandler) UpdateLesson(ctx *gin.Context) {
 	//New
 	updateLessonAggregate := &domain.UpdateLessonAggregate{
 		Id:       parsedLessonID,
+		CourseID: parsedCourseID,
 		Type:     req.Type,
 		Duration: req.Duration,
 		Order:    req.Order,

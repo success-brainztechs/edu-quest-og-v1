@@ -11,14 +11,16 @@ import (
 )
 
 type LessonService struct {
+	CourseRepo   port.CourseRepository
 	Repo         port.LessonRepository
 	AwsService   port.AwsService
 	AuditService port.AuditService
 }
 
-func NewLessonService(repo port.LessonRepository, awsSvc port.AwsService, auditService port.AuditService) *LessonService {
+func NewLessonService(repo port.LessonRepository, courseRepo port.CourseRepository, awsSvc port.AwsService, auditService port.AuditService) *LessonService {
 	return &LessonService{
 		Repo:         repo,
+		CourseRepo:   courseRepo,
 		AwsService:   awsSvc,
 		AuditService: auditService,
 	}
@@ -139,6 +141,14 @@ func (ls *LessonService) UpdateLesson(ctx context.Context, lss *domain.UpdateLes
 		if errors.Is(err, domain.ErrDataNotFound) {
 			return nil, err
 		}
+		return nil, err
+	}
+	err = ls.Repo.UpdateLessonUpdatedAt(ctx, lss.Id)
+	if err != nil {
+		return nil, err
+	}
+	err = ls.CourseRepo.UpdateCourseUpdatedAt(ctx, lss.CourseID)
+	if err != nil {
 		return nil, err
 	}
 	switch lesson.LessonType {

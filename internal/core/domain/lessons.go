@@ -64,6 +64,7 @@ type UpdateQuizAggregate struct {
 
 type UpdateLessonAggregate struct {
 	Id       uuid.UUID            `json:"id,omitempty"`
+	CourseID uuid.UUID            `json:"course_id"`
 	Type     string               `json:"type"`
 	Preview  bool                 `json:"preview"`
 	Duration string               `json:"lesson_duration"`

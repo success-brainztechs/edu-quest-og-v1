@@ -23,6 +23,8 @@ type Courses struct {
 	AboutTheCourse       []string  `json:"about_the_course"`
 	AdminRemarks         string    `json:"admin_remarks"`
 	Prerequisites        []string  `json:"prerequisites"`
+	LessonCount          int       `json:"total_lesson_count"`
+	ChapterCount         int       `json:"total_chapter_count"`
 	CreatedAt            time.Time `json:"created_at"`
 	UpdatedAt            time.Time `json:"updated_at"`
 	DeletedAt            time.Time `json:"deleted_at"`
@@ -149,6 +151,8 @@ type CourseStatus struct {
 	CourseID     uuid.UUID `json:"course_id"`
 	AdminRemarks string    `json:"admin_remarks"`
 	Status       string    `json:"status"`
+	CourseTitle  string    `json:"course_title"`
+	CreatedBy    uuid.UUID `json:"created_by"`
 }
 type CourseStatusByInstructor struct {
 	CourseID uuid.UUID `json:"course_id"`

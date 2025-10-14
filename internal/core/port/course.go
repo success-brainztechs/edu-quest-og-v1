@@ -44,6 +44,7 @@ type CourseRepository interface {
 	UpdateCourseStatus(ctx context.Context, status string, courseID uuid.UUID) (*domain.CourseStatus, error)
 	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) (*domain.CourseStatus, error)
 	GetCourseStatus(ctx context.Context, courseID uuid.UUID) (*domain.CourseStatus, error)
+	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error)
@@ -78,4 +79,5 @@ type CourseService interface {
 	GetCourseDetailsForAdmin(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForAdmin, error)
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price, meta *domain.Meta) error
 	UpdateCourseStatusByInstructor(ctx context.Context, cs *domain.CourseStatusByInstructor, meta *domain.Meta) error
+	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
 }
