@@ -40,6 +40,14 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
+	ok, err := Ens.user.IsEmailVerified(ctx, e.UserID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ok {
+		return nil, nil, domain.ErrEnrollement
+	}
+
 	e.ID = uuid.New()
 	cp.Id = uuid.New()
 

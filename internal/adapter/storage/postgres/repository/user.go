@@ -1788,6 +1788,29 @@ func (r *UserRepository) GetVerificationFromProfileID(ctx context.Context, profi
 
 	return &verification, nil
 }
+func (r *UserRepository) IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error) {
+	var emailVerified sql.NullBool
+
+	query, args, err := sq.
+		Select("email_verified").
+		From("profile p").
+		Where(sq.Eq{"p.user_id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	if err := r.DB.QueryRow(ctx, query, args...).Scan(&emailVerified); err != nil {
+		return false, fmt.Errorf("failed to query email verification for user %s: %w", userID, err)
+	}
+
+	if !emailVerified.Valid {
+		return false, nil
+	}
+
+	return emailVerified.Bool, nil
+}
 
 func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error) {
 

@@ -1191,3 +1191,6 @@ func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid
 	}(userID)
 	return nil
 }
+func (s *UserService) IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return s.repo.IsEmailVerified(ctx, userID)
+}

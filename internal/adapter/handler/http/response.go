@@ -777,6 +777,8 @@ var errorStatusMap = map[error]int{
 	domain.ErrSamePassword:               http.StatusBadRequest,
 	domain.ErrCannotMarkComplete:         http.StatusBadRequest,
 	domain.ErrEmailPhoneNotVerified:      http.StatusBadRequest,
+	domain.ErrEnrollement:                http.StatusBadRequest,
+	domain.ErrSessionBooking:             http.StatusBadRequest,
 }
 
 func handleError(ctx *gin.Context, err error) {

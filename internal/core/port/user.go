@@ -129,6 +129,7 @@ type UserRepository interface {
 	VerifyPhoneByOtp(ctx context.Context, otp string) error
 	IsOTPValid(ctx context.Context, otp string) (bool, error)
 	UsePhoneOTP(ctx context.Context, token string) error
+	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
 type UserService interface {
@@ -211,4 +212,5 @@ type UserService interface {
 	CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (*domain.OTP, error)
 	RequestToVerifyEmail(ctx context.Context, profileId uuid.UUID) error
 	RequestToVerifyPhoneNumber(ctx context.Context, profileId uuid.UUID) error
+	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 }

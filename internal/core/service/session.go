@@ -89,6 +89,14 @@ func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *doma
 
 	booking.SessionPrice = TutorPrice * float64(lenBookTimes)
 
+	ok, err := s.userService.IsEmailVerified(ctx, booking.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, domain.ErrSessionBooking
+	}
+
 	_, err = s.repo.CreateSessionBooking(ctx, booking)
 	if err != nil {
 		return nil, err
