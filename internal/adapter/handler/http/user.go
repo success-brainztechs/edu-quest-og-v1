@@ -57,8 +57,10 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 
 	user := domain.User{
 		UserName: strings.ToLower(req.Email),
-		Password: req.Password,
+		Password: strings.TrimSpace(req.Password),
 	}
+
+	trimmedLowerCaseEmail := strings.ToLower(strings.TrimSpace(req.Email))
 
 	userAggregate := domain.UserAggregate{
 		User:     user,
@@ -67,7 +69,7 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 			FirstName:   req.FirstName,
 			MiddleName:  req.MiddleName,
 			LastName:    req.LastName,
-			Email:       req.Email,
+			Email:       trimmedLowerCaseEmail,
 			PhoneNumber: req.PhoneNumber,
 		},
 	}
@@ -79,14 +81,6 @@ func (h *UserHandler) RegisterUser(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-
-	token, err := h.auth_svc.Login(ctx, req.Email, req.Password)
-	if err != nil {
-		handleError(ctx, err)
-		return
-	}
-
-	userAggregate.Token = token
 
 	rsp := newUserResponse(&userAggregate)
 
