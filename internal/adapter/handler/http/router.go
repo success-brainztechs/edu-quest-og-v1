@@ -151,8 +151,7 @@ func NewRouter(
 	}
 	rating := api.Group("/review-rating")
 	{
-		rating.POST("", ratingHandler.RateCourse)
-		rating.GET("", ratingHandler.RateCourse)
+		rating.POST("", ratingHandler.RateCourseAndInstructor)
 	}
 
 	user := api.Group("/users").Use(authMiddleware(token))

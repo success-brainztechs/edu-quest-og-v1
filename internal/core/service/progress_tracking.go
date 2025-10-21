@@ -131,11 +131,25 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 	}
 	if ucp.ProgressPercentage == 100.00 {
 
-		ratings := &domain.Rating{
+		rating := &domain.CourseRatings{
 			UserID:   ucp.UserId,
 			CourseID: ucp.CourseID,
 		}
-		_, err = lp.RatingService.CreateRatings(ctx, ratings)
+		cRating, err := lp.RatingService.CreateCourseRating(ctx, rating)
+		if err != nil {
+			return nil, err
+		}
+
+		InstructorId, err := lp.UserService.GetInstructorProfileIDFromCourseID(ctx, ucp.CourseID)
+		if err != nil {
+			return nil, err
+		}
+		instructorRating := &domain.InstructorRating{
+			StudentID:    ucp.UserId,
+			RatingToken:  cRating.RatingToken,
+			InstructorID: InstructorId,
+		}
+		_, err = lp.RatingService.CreateInstructorRating(ctx, instructorRating)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +159,7 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 			return nil, err
 		}
 
-		go func(rating *domain.Rating, email string) {
+		go func(rating *domain.CourseRatings, email string) {
 
 			ctx := context.Background()
 			courseDetail, err := lp.CourseService.GetCourseByID(ctx, rating.CourseID)
@@ -166,7 +180,7 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 				},
 				Metadata: domain.MapType{
 					"body": map[string]any{
-						"Message": fmt.Sprintf("Thanks for completing %s course! Please share your feedback here:\n\nhttp://192.168.1.76:8081/api/review-rating?token=%s", courseDetail.CourseTitle, rating.RatingToken),
+						"Message": fmt.Sprintf("Thanks for completing %s course! Please share your feedback here \n rating token=%s", courseDetail.CourseTitle, rating.RatingToken),
 					},
 				},
 			}
@@ -185,7 +199,7 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 			if _, err := lp.notificationService.CreateNotification(ctx, notifInAppStudent); err != nil {
 				log.Println("notification in-app error:", err)
 			}
-		}(ratings, email)
+		}(rating, email)
 
 		err = lp.repo.UpdateCourseToCompleted(ctx, ucp)
 		if err != nil {

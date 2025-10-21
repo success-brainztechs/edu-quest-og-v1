@@ -25,6 +25,7 @@ type UserService struct {
 	PaymentService                 port.PaymentService
 	ProfileProgressTrackingService port.ProfileProgressTrackingService
 	notificationService            port.NotificationService
+	RatingsRepo                    port.RatingsRepository
 }
 
 func NewUserService(repo port.UserRepository,
@@ -34,7 +35,8 @@ func NewUserService(repo port.UserRepository,
 	awsService port.AwsService,
 	paymentService port.PaymentService,
 	profileProgressTrackingService port.ProfileProgressTrackingService,
-	notificationSer port.NotificationService) *UserService {
+	notificationSer port.NotificationService,
+	ratingRepo port.RatingsRepository) *UserService {
 	return &UserService{
 		repo:                           repo,
 		emailService:                   es,
@@ -44,6 +46,7 @@ func NewUserService(repo port.UserRepository,
 		PaymentService:                 paymentService,
 		ProfileProgressTrackingService: profileProgressTrackingService,
 		notificationService:            notificationSer,
+		RatingsRepo:                    ratingRepo,
 	}
 }
 
@@ -960,15 +963,6 @@ func (s *UserService) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uu
 	return s.repo.GetOtpFromProfileID(ctx, id)
 }
 
-func (s *UserService) UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error {
-
-	profile, err := s.course.GetInstructorDetailByCourseID(ctx, CourseID)
-	if err != nil {
-		return err
-	}
-	return s.repo.UpdateInstructorRating(ctx, profile.UserID)
-
-}
 func (s *UserService) RequestToVerifyPhoneNumber(ctx context.Context, profileId uuid.UUID) error {
 	userId, err := s.GetUserIdByProfileId(ctx, profileId)
 	if err != nil {
@@ -1193,4 +1187,27 @@ func (s *UserService) UpdateInstructorStatus(ctx context.Context, profileID uuid
 }
 func (s *UserService) IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error) {
 	return s.repo.IsEmailVerified(ctx, userID)
+}
+func (s *UserService) GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
+	return s.repo.GetInstructorProfileIDFromCourseID(ctx, courseID)
+}
+func (s *UserService) UpdateInstructorOverallRating(ctx context.Context) error {
+
+	instructorRating, err := s.RatingsRepo.GetInstructorRating(ctx)
+
+	if err != nil {
+
+		return err
+	}
+	for _, ir := range instructorRating {
+
+		err = s.repo.UpdateInstructorRating(ctx, ir)
+		if err != nil {
+			return err
+		}
+
+	}
+
+	return nil
+
 }

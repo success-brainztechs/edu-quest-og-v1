@@ -8,18 +8,35 @@ import (
 )
 
 type RatingsRepository interface {
-	CreateRatings(ctx context.Context, ratings *domain.Rating) (*domain.Rating, error)
 	UpdateRatings(ctx context.Context, ratings *domain.Rating) error
 	DeleteRatingsToken(ctx context.Context, id uuid.UUID) error
 	GetCourseIDFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (uuid.UUID, error)
 	GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error)
 	GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error)
+	CreateCourseRating(ctx context.Context, rating *domain.CourseRatings) (*domain.CourseRatings, error)
+	CreateInstructorRating(ctx context.Context, rating *domain.InstructorRating) (*domain.InstructorRating, error)
+	UpdateCourseRating(ctx context.Context, rating *domain.CourseRatings) error
+	GetCourseIDFromCourseRatingToken(ctx context.Context, token uuid.UUID) (uuid.UUID, error)
+	GetCourseRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.CourseRatings, bool, error)
+	UpdateInstructorRating(ctx context.Context, rating *domain.InstructorRating) error
+	IsInstructorRatingTokenValid(ctx context.Context, token uuid.UUID) (bool, error)
+	DeleteInstructorRatingsToken(ctx context.Context, rating uuid.UUID) error
+	DeleteCourseRatingToken(ctx context.Context, token uuid.UUID) error
+	GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error)
 }
 type RatingService interface {
-	CreateRatings(ctx context.Context, ratings *domain.Rating) (*domain.Rating, error)
 	UpdateRatings(ctx context.Context, ratings *domain.Rating) error
 	DeleteRatingsToken(ctx context.Context, id uuid.UUID) error
 	GetCourseIDFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (uuid.UUID, error)
 	GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error)
 	GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error)
+	CreateCourseRating(ctx context.Context, rating *domain.CourseRatings) (*domain.CourseRatings, error)
+	CreateInstructorRating(ctx context.Context, rating *domain.InstructorRating) (*domain.InstructorRating, error)
+	UpdateCourseRating(ctx context.Context, rating *domain.CourseRatings) error
+	GetCourseIDFromCourseRatingToken(ctx context.Context, token uuid.UUID) (uuid.UUID, error)
+	GetCourseRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.CourseRatings, bool, error)
+	UpdateInstructorRating(ctx context.Context, rating *domain.InstructorRating) error
+	GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error)
+
+	UpdateInstructorAndCourseRating(ctx context.Context, rating *domain.RatingAggregate) error
 }

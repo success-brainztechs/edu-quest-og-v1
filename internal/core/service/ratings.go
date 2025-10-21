@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"html/template"
+	"log"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -9,27 +12,26 @@ import (
 )
 
 type RatingsService struct {
-	repo          port.RatingsRepository
-	courseService port.CourseService
-	EmailService  port.EmailService
+	repo                port.RatingsRepository
+	courseService       port.CourseService
+	notificationService port.NotificationService
 }
 
-func NewRatingsService(repo port.RatingsRepository, cs port.CourseService, es port.EmailService) *RatingsService {
+func NewRatingsService(repo port.RatingsRepository, cs port.CourseService, ns port.NotificationService) *RatingsService {
 	return &RatingsService{
-		repo:          repo,
-		courseService: cs,
-		EmailService:  es,
+		repo:                repo,
+		courseService:       cs,
+		notificationService: ns,
 	}
 }
 
-func (s *RatingsService) CreateRatings(ctx context.Context, ratings *domain.Rating) (*domain.Rating, error) {
+func (s *RatingsService) CreateCourseRating(ctx context.Context, rating *domain.CourseRatings) (*domain.CourseRatings, error) {
 
-	Newtoken := uuid.New()
+	return s.repo.CreateCourseRating(ctx, rating)
 
-	ratings.RatingToken = Newtoken
-
-	return s.repo.CreateRatings(ctx, ratings)
-
+}
+func (s *RatingsService) CreateInstructorRating(ctx context.Context, rating *domain.InstructorRating) (*domain.InstructorRating, error) {
+	return s.repo.CreateInstructorRating(ctx, rating)
 }
 func (s *RatingsService) GetRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.Rating, bool, error) {
 	return s.repo.GetRatingByTokenIfValid(ctx, token)
@@ -57,17 +59,6 @@ func (s *RatingsService) UpdateRatings(ctx context.Context, ratings *domain.Rati
 		return err
 	}
 
-	coursewithInstructorDetail, err := s.courseService.GetCourseWithInstructorByID(ctx, ratings.CourseID)
-	if err != nil {
-		return err
-	}
-
-	err = s.EmailService.RatingEmailForInstructor(coursewithInstructorDetail, *ratings)
-	if err != nil {
-
-		return err
-	}
-
 	err = s.repo.DeleteRatingsToken(ctx, ratings.RatingToken)
 	if err != nil {
 		return err
@@ -79,4 +70,173 @@ func (s *RatingsService) DeleteRatingsToken(ctx context.Context, id uuid.UUID) e
 }
 func (s *RatingsService) GetCourseRating(ctx context.Context) ([]*domain.CourseRating, error) {
 	return s.repo.GetCourseRating(ctx)
+}
+
+func (s *RatingsService) UpdateInstructorAndCourseRating(ctx context.Context, rating *domain.RatingAggregate) error {
+	r, ok, err := s.repo.GetCourseRatingByTokenIfValid(ctx, rating.RatingToken)
+	if !ok {
+		return domain.ErrExpiredToken
+	}
+	if err != nil {
+		return err
+	}
+	rating.CourseID = r.CourseID
+	rating.UserID = r.UserID
+
+	overAllrating := float64(rating.ContentQuality+rating.CourseDifficulty+rating.CourseOrganization+rating.PracticalValue+rating.ValueForMoney) / 5
+	rating.Overall = overAllrating
+	//send email
+	err = s.repo.UpdateCourseRating(ctx, &rating.CourseRatings)
+	if err != nil {
+		return err
+	}
+	err = s.repo.DeleteCourseRatingToken(ctx, rating.RatingToken)
+	if err != nil {
+		return err
+	}
+
+	valid, err := s.repo.IsInstructorRatingTokenValid(ctx, rating.InstructorRating.RatingToken)
+	if !valid {
+		return domain.ErrExpiredToken
+	}
+	if err != nil {
+		return err
+	}
+	overAllInstructorating := float64(rating.InstructorRating.Communication+rating.InstructorRating.Engagement+rating.InstructorRating.Responsiveness+rating.InstructorRating.Support+rating.InstructorRating.TeachingQuality) / 5
+	rating.InstructorRating.Overall = overAllInstructorating
+
+	err = s.repo.UpdateInstructorRating(ctx, &rating.InstructorRating)
+	if err != nil {
+		return err
+	}
+
+	err = s.repo.DeleteInstructorRatingsToken(ctx, rating.RatingToken)
+	if err != nil {
+		return err
+	}
+	courseWithInstructorDetail, err := s.courseService.GetCourseWithInstructorByID(ctx, rating.CourseID)
+
+	if err != nil {
+
+		return err
+	}
+
+	go func(rating *domain.RatingAggregate, courseDetails *domain.CourseWithInstructor) {
+		bctx := context.Background()
+
+		message := fmt.Sprintf(
+			"Course Ratings:\n"+
+				" - Content Quality: %d / 5\n"+
+				" - Course Difficulty: %d / 5\n"+
+				" - Practical Value: %d / 5\n"+
+				" - Course Organization: %d / 5\n"+
+				" - Value for Money: %d / 5\n"+
+				" - Course Comment: %s\n\n"+
+				"Instructor Ratings:\n"+
+				" - Teaching Quality: %d / 5\n"+
+				" - Engagement: %d / 5\n"+
+				" - Responsiveness: %d / 5\n"+
+				" - Support: %d / 5\n"+
+				" - Communication: %d / 5\n"+
+				" - Instructor Comment: %s",
+			rating.ContentQuality,
+			rating.CourseDifficulty,
+			rating.PracticalValue,
+			rating.CourseOrganization,
+			rating.ValueForMoney,
+			rating.CourseComment,
+			rating.InstructorRating.TeachingQuality,
+			rating.InstructorRating.Engagement,
+			rating.InstructorRating.Responsiveness,
+			rating.InstructorRating.Support,
+			rating.InstructorRating.Communication,
+			rating.InstructorRating.InstructorComment,
+		)
+
+		notif := &domain.Notification{
+			Title:      "New Rating Alert",
+			Channel:    "email",
+			EventType:  "course_rating",
+			Category:   "message",
+			ReceiverID: courseDetails.Instructor.UserID,
+			Receiver: domain.MapType{
+				"email": courseDetails.Instructor.Email,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					"Header":  fmt.Sprintf("Your course <strong>%s</strong> has received a new rating", courseDetails.CourseTitle),
+					"Message": template.HTML(message),
+				},
+			},
+		}
+
+		if _, err := s.notificationService.CreateNotification(bctx, notif); err != nil {
+			log.Println("notification error:", err)
+		} else {
+			log.Printf("notification created for course %s\n", courseDetails.CourseTitle)
+		}
+	}(rating, courseWithInstructorDetail)
+
+	return nil
+
+}
+func (s *RatingsService) UpdateCourseRating(ctx context.Context, rating *domain.CourseRatings) error {
+
+	r, ok, err := s.repo.GetCourseRatingByTokenIfValid(ctx, rating.RatingToken)
+	if !ok {
+		return domain.ErrExpiredToken
+	}
+	if err != nil {
+		return err
+	}
+	rating.CourseID = r.CourseID
+	rating.UserID = r.UserID
+
+	overAllrating := float64(rating.ContentQuality+rating.CourseDifficulty+rating.CourseOrganization+rating.PracticalValue+rating.ValueForMoney) / 5
+	rating.Overall = overAllrating
+	//send email
+	err = s.repo.UpdateCourseRating(ctx, rating)
+	if err != nil {
+		return err
+	}
+	err = s.repo.DeleteCourseRatingToken(ctx, rating.RatingToken)
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+func (s *RatingsService) GetCourseRatingByTokenIfValid(ctx context.Context, token uuid.UUID) (*domain.CourseRatings, bool, error) {
+
+	return s.repo.GetCourseRatingByTokenIfValid(ctx, token)
+}
+func (s *RatingsService) GetCourseIDFromCourseRatingToken(ctx context.Context, token uuid.UUID) (uuid.UUID, error) {
+	return s.repo.GetCourseIDFromCourseRatingToken(ctx, token)
+}
+func (s *RatingsService) UpdateInstructorRating(ctx context.Context, rating *domain.InstructorRating) error {
+
+	valid, err := s.repo.IsInstructorRatingTokenValid(ctx, rating.RatingToken)
+	if !valid {
+		return domain.ErrExpiredToken
+	}
+	if err != nil {
+		return err
+	}
+	overAllrating := float64(rating.Communication+rating.Engagement+rating.Responsiveness+rating.Support+rating.TeachingQuality) / 5
+	rating.Overall = overAllrating
+
+	err = s.repo.UpdateInstructorRating(ctx, rating)
+	if err != nil {
+		return err
+	}
+
+	err = s.repo.DeleteInstructorRatingsToken(ctx, rating.RatingToken)
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+func (s *RatingsService) GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error) {
+	return s.repo.GetInstructorRating(ctx)
 }

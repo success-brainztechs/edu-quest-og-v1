@@ -100,7 +100,7 @@ type UserRepository interface {
 	IsOTPTokenValid(ctx context.Context, token string) (bool, error)
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
-	UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error
+
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
@@ -130,6 +130,8 @@ type UserRepository interface {
 	IsOTPValid(ctx context.Context, otp string) (bool, error)
 	UsePhoneOTP(ctx context.Context, token string) error
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
+	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
+	UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error
 }
 
 type UserService interface {
@@ -188,7 +190,6 @@ type UserService interface {
 	VerifyEmailByToken(ctx context.Context, token string) error
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
-	UpdateInstructorRating(ctx context.Context, CourseID uuid.UUID) error
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
 	GetProfile(ctx context.Context, userID *uuid.UUID) (*domain.ProfileWithRole, error)
@@ -213,4 +214,6 @@ type UserService interface {
 	RequestToVerifyEmail(ctx context.Context, profileId uuid.UUID) error
 	RequestToVerifyPhoneNumber(ctx context.Context, profileId uuid.UUID) error
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
+	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
+	UpdateInstructorOverallRating(ctx context.Context) error
 }

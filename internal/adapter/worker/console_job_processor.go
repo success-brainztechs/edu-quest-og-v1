@@ -178,7 +178,7 @@ func (p *ConsoleJobProcessor) processUpdateInstructorRating(job domain.Job) erro
 
 	ctx := context.Background()
 
-	err := p.UserService.UpdateInstructorRating(ctx, job.Payload.CourseID)
+	err := p.UserService.UpdateInstructorOverallRating(ctx)
 	if err != nil {
 		fmt.Printf("Error update-instructor-rating: %v\n", err)
 		return err

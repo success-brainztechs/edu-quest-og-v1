@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -545,6 +546,32 @@ func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id 
 
 	return profileId, err
 }
+func (r *UserRepository) GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Select("IP.id").
+		From("instructor_profile IP").
+		LeftJoin("profile P ON P.id = IP.profile_id").
+		LeftJoin("users U ON U.id = P.user_id").
+		LeftJoin("courses C ON C.created_by = U.id").
+		Where(squirrel.Eq{"C.id": courseID}).
+		PlaceholderFormat(squirrel.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	var instructorProfileID uuid.UUID
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&instructorProfileID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return uuid.Nil, fmt.Errorf("no instructor profile found for course_id: %s", courseID)
+		}
+		return uuid.Nil, fmt.Errorf("failed to fetch instructor profile id: %w", err)
+	}
+
+	return instructorProfileID, nil
+}
 
 func (r *UserRepository) CompleteBasicProfile(ctx context.Context, instructor *domain.InstructorBioAggregate, profileId *uuid.UUID) (*domain.InstructorBioAggregate, error) {
 	query, args, err := sq.
@@ -812,27 +839,26 @@ func (r *UserRepository) InsertInstructorPricing(ctx context.Context, pricing *d
 	return pricing, nil
 }
 
-func (r *UserRepository) UpdateInstructorRating(ctx context.Context, UserID uuid.UUID) error {
-	query := `
-		UPDATE instructor_profile ip
-		SET instructor_rating = sub.avg_course_rating
-		FROM profile p
-		JOIN users u ON u.id = p.user_id
-		JOIN (
-			SELECT created_by, AVG(course_rating) AS avg_course_rating
-			FROM courses
-			GROUP BY created_by
-		) sub ON sub.created_by = u.id
-		WHERE ip.profile_id = p.id
-		  AND u.id = $1;
-	`
+func (r *UserRepository) UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error {
+	query, args, err := sq.
+		Update("instructor_profile").
+		Set("instructor_rating", rating.AvgInstructorRating).
+		Where(sq.Eq{"id": rating.InstructorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
 
-	_, err := r.DB.Exec(ctx, query, UserID)
 	if err != nil {
-		return fmt.Errorf("failed to update instructor rating: %w", err)
-	}
 
+		return err
+	}
+	_, execErr := r.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+
+		return execErr
+	}
 	return nil
+
 }
 
 func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error) {

@@ -6,12 +6,13 @@ import (
 
 // JobPayload represents the structured payload for job processing.
 type JobPayload struct {
-	UserID    uuid.UUID     `json:"user_id"`
-	LessonID  uuid.UUID     `json:"lesson_id"`
-	CourseID  uuid.UUID     `json:"course_id"`
-	ChapterID uuid.UUID     `json:"chapter_id"`
-	Profile   UserAggregate `json:"customer_profile"`
-	Token     uuid.UUID     `json:"token"`
+	UserID           uuid.UUID     `json:"user_id"`
+	InstructorRating uuid.UUID     `json:"instructor_id"`
+	LessonID         uuid.UUID     `json:"lesson_id"`
+	CourseID         uuid.UUID     `json:"course_id"`
+	ChapterID        uuid.UUID     `json:"chapter_id"`
+	Profile          UserAggregate `json:"customer_profile"`
+	Token            uuid.UUID     `json:"token"`
 }
 
 // Job represents a background job event with an associated event name.

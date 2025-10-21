@@ -18,16 +18,22 @@ func NewRatingHandler(service port.RatingService, js port.JobService) *RatingHan
 		JobService: js}
 }
 
-type RateCourseRequest struct {
-	Clarity       int     `json:"clarity_of_course"`
-	TeachingStyle int     `json:"teaching_style"`
-	Engagement    int     `json:"engagement"`
-	Usefullness   int     `json:"usefullness"`
-	ValueForMoney int     `json:"value_for_money"`
-	Comment       *string `json:"comment"`
+type RatingRequest struct {
+	ContentQuality     int    `json:"content_quality,omitempty"`
+	CourseDifficulty   int    `json:"course_difficulty,omitempty"`
+	PracticalValue     int    `json:"practical_value,omitempty"`
+	CourseOrganization int    `json:"course_organization,omitempty"`
+	ValueForMoney      int    `json:"value_for_money,omitempty"`
+	CourseComment      string `json:"course_comment,omitempty"`
+	TeachingQuality    int    `json:"teaching_quality,omitempty"`
+	Engagement         int    `json:"engagement,omitempty"`
+	Responsiveness     int    `json:"responsiveness,omitempty"`
+	Support            int    `json:"support,omitempty"`
+	Communication      int    `json:"communication,omitempty"`
+	InstructorComment  string `json:"instructor_comment,omitempty"`
 }
 
-func (h *RatingHandler) RateCourse(ctx *gin.Context) {
+func (h *RatingHandler) RateCourseAndInstructor(ctx *gin.Context) {
 
 	token := ctx.Query("token")
 
@@ -41,40 +47,42 @@ func (h *RatingHandler) RateCourse(ctx *gin.Context) {
 		return
 	}
 
-	var req RateCourseRequest
+	var req RatingRequest
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		validationError(ctx, err)
 	}
 
-	rating := &domain.Rating{
-		RatingToken:   parsedToken,
-		Clarity:       req.Clarity,
-		TeachingStyle: req.TeachingStyle,
-		Engagement:    req.Engagement,
-		Usefulness:    req.Usefullness,
-		ValueForMoney: req.ValueForMoney,
-		Comment:       req.Comment,
+	courseRating := &domain.CourseRatings{
+		RatingToken:        parsedToken,
+		ContentQuality:     req.ContentQuality,
+		CourseDifficulty:   req.CourseDifficulty,
+		PracticalValue:     req.PracticalValue,
+		CourseOrganization: req.CourseOrganization,
+		ValueForMoney:      req.ValueForMoney,
+		CourseComment:      req.CourseComment,
 	}
-	courseId, err := h.Service.GetCourseIDFromRatingToken(ctx, parsedToken)
-	if err != nil {
+	instructorRating := &domain.InstructorRating{
+		RatingToken:       parsedToken,
+		TeachingQuality:   req.TeachingQuality,
+		Engagement:        req.Engagement,
+		Responsiveness:    req.Responsiveness,
+		Support:           req.Support,
+		Communication:     req.Communication,
+		InstructorComment: req.InstructorComment,
+	}
+	ratingAgg := &domain.RatingAggregate{
+		CourseRatings:    *courseRating,
+		InstructorRating: *instructorRating,
+	}
 
-		handleError(ctx, err)
-		return
-	}
-	job := domain.JobPayload{
-		CourseID: courseId,
-	}
-	err = h.Service.UpdateRatings(ctx, rating)
+	err = h.Service.UpdateInstructorAndCourseRating(ctx, ratingAgg)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
 	h.JobService.CreateJob("process-update-course-rating", domain.JobPayload{})
-
-	h.JobService.CreateJob("process-update-course-rating", domain.JobPayload{})
-
-	h.JobService.CreateJob("process-update-instructor-rating", job)
+	h.JobService.CreateJob("process-update-instructor-rating", domain.JobPayload{})
 
 	handleSuccess(ctx, nil)
 }

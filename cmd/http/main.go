@@ -103,12 +103,13 @@ func main() {
 	emailService := service.NewEmailService()
 
 	paymentRepo := repository.NewPaymentRepository(db)
+	ratingRepository := repository.NewRatingsRepository(db)
 	paymentService := service.NewPaymentService(paymentRepo)
 
 	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
 	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository, userRepo)
 
-	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService)
+	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService, ratingRepository)
 
 	authService := service.NewAuthService(userRepo, token)
 
@@ -123,7 +124,6 @@ func main() {
 	roleHandler := http.NewRoleHandler(roleService)
 
 	EnrollmentLessonRepo := repository.NewEnrollmentLessonRepository(db)
-	ratingRepository := repository.NewRatingsRepository(db)
 
 	EnrollmentRepo := repository.NewEnrollmentRepository(db)
 
@@ -140,7 +140,8 @@ func main() {
 	LessonHandler := http.NewLessonHandler(LessonService, courseService)
 	muxService := service.NewMuxService(LessonService, courseService)
 	muxHandler := http.NewmuxHandler(muxService)
-	ratingService := service.NewRatingsService(ratingRepository, courseService, emailService)
+
+	ratingService := service.NewRatingsService(ratingRepository, courseService, NotificationService)
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
 	chapterService := service.NewChapterService(chapterRepo, courseRepo, auditService)
