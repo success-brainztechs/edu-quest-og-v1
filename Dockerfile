@@ -22,7 +22,8 @@ WORKDIR /root/
 
 # Copy the binary only — no .env files
 COPY --from=builder /app/main .
-
+COPY --from=builder /app/docs/* ./docs/
+COPY --from=builder /app/templates/* ./templates/
 EXPOSE 8080
 
 CMD ["./main"]
