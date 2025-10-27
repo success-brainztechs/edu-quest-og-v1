@@ -290,8 +290,7 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 		Where("C.DELETED_AT IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	fmt.Println(query)
-	fmt.Println(args...)
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}

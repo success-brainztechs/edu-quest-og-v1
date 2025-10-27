@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"os"
 	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -180,7 +181,7 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 				},
 				Metadata: domain.MapType{
 					"body": map[string]any{
-						"ButtonURL":  fmt.Sprintf("http://localhost:3000/review-rating?token=%s", rating.RatingToken),
+						"ButtonURL":  fmt.Sprintf("%s/review-rating?token=%s", os.Getenv("URL"), rating.RatingToken),
 						"ButtonText": "Rate The Course",
 						"Message":    fmt.Sprintf("Thanks for completing %s course!!", courseDetail.CourseTitle),
 					},
