@@ -6,11 +6,11 @@ CREATE TABLE "course_rating" (
     course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     rating_token UUID DEFAULT gen_random_uuid(),
 
-    content_quality INT CHECK (content_quality BETWEEN 1 AND 5),
-    course_difficulty INT CHECK (course_difficulty BETWEEN 1 AND 5),
-    practical_value INT CHECK (practical_value BETWEEN 1 AND 5),
-    course_organization INT CHECK (course_organization BETWEEN 1 AND 5),
-    value_for_money INT CHECK (value_for_money BETWEEN 1 AND 5),
+    content_quality FLOAT CHECK (content_quality BETWEEN 1 AND 5),
+    course_difficulty FLOAT CHECK (course_difficulty BETWEEN 1 AND 5),
+    practical_value FLOAT CHECK (practical_value BETWEEN 1 AND 5),
+    course_organization FLOAT CHECK (course_organization BETWEEN 1 AND 5),
+    value_for_money FLOAT CHECK (value_for_money BETWEEN 1 AND 5),
 
     overall FLOAT CHECK (overall BETWEEN 1 AND 5),
     course_comment TEXT,

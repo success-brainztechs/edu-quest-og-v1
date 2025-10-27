@@ -46,6 +46,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
 		LeftJoin("COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID").
+		Where("P.deleted_at IS NULL").
 		InnerJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
 		GroupBy(
 			"IP.PROFILE_ID",
@@ -196,7 +197,8 @@ FROM
 	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
 	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
 WHERE
-	IP.PROFILE_ID = $1
+	IP.PROFILE_ID = $1 AND 
+	P.deleted_at IS NULL
 GROUP BY
 	IP.PROFILE_ID,
 	IP.INSTRUCTOR_RATING,
@@ -306,6 +308,7 @@ func (r *SessionRepostory) GetInstructorPriceFromProfileID(ctx context.Context, 
 		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = PR.INSTRUCTOR_PROFILE_ID").
 		LeftJoin("PROFILE P ON P.ID =IP.PROFILE_ID ").
 		Where(sq.Eq{"p.id": profileID}).
+		Where("P.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -340,6 +343,8 @@ func (r *SessionRepostory) GetAllSessionBookingList(ctx context.Context) ([]doma
 			LEFT JOIN INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID
 			LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
 			LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
+		WHERE
+			P.DELETED_AT IS NULL
 		GROUP BY
 			P.FIRSTNAME,
 			P.LASTNAME,
@@ -360,6 +365,8 @@ func (r *SessionRepostory) GetAllSessionBookingList(ctx context.Context) ([]doma
 			SESSION_BOOKINGS S
 			LEFT JOIN USERS U ON U.ID = S.STUDENT_ID
 			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+		WHERE
+			P.DELETED_AT IS NULL
 	)
 SELECT
 	S.ID,
@@ -438,6 +445,8 @@ func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID 
 			LEFT JOIN INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID
 			LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
 			LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
+		WHERE
+			P.DELETED_AT IS NULL
 		GROUP BY
 			P.FIRSTNAME,
 			P.LASTNAME,
@@ -458,6 +467,8 @@ func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID 
 			SESSION_BOOKINGS S
 			LEFT JOIN USERS U ON U.ID = S.STUDENT_ID
 			LEFT JOIN PROFILE P ON P.USER_ID = U.ID
+		WHERE
+			P.DELETED_AT IS NULL
 	)
 SELECT
 	S.ID,
@@ -732,7 +743,8 @@ func (r *SessionRepostory) GetStudentSessionBookings(ctx context.Context, studen
 		LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
 		LEFT JOIN COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID
 	WHERE
-		S.STUDENT_ID = $1
+		S.STUDENT_ID = $1 AND
+		P.DELETED_AT IS NULL
 	GROUP BY
 		S.ID,
 		S.SESSION_PRICE,

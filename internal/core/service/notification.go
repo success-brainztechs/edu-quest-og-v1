@@ -53,3 +53,6 @@ func (s *notificationService) MarkAsRead(ctx context.Context, id uuid.UUID) erro
 func (s *notificationService) MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error {
 	return s.repo.MarkAllNotificationAsRead(ctx, userID)
 }
+func (s *notificationService) GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error) {
+	return s.repo.GetNotificationsForAdmin(ctx)
+}

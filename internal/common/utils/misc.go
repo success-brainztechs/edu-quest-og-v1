@@ -7,7 +7,6 @@ import (
 	"math/rand"
 	"strconv"
 
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -28,12 +27,7 @@ func GenerateFilename(prefix, originalFilename string) string {
 	return fmt.Sprintf("%s/%d_%s%s", prefix, randomNumber, safeBase, ext)
 }
 func GenerateHtmlBody(notification domain.Notification) string {
-	tmplBytes, err := os.ReadFile("templates/email.html")
-	if err != nil {
-		return notification.Subtitle
-	}
-
-	tmpl, err := template.New("email").Parse(string(tmplBytes))
+	tmpl, err := template.ParseFiles("templates/email.html")
 	if err != nil {
 		return notification.Subtitle
 	}

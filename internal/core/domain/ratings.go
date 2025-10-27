@@ -36,11 +36,11 @@ type CourseRatings struct {
 	UserID             uuid.UUID `json:"user_id"`
 	CourseID           uuid.UUID `json:"course_id"`
 	RatingToken        uuid.UUID `json:"rating_token,omitempty"`
-	ContentQuality     int       `json:"content_quality,omitempty"`
-	CourseDifficulty   int       `json:"course_difficulty,omitempty"`
-	PracticalValue     int       `json:"practical_value,omitempty"`
-	CourseOrganization int       `json:"course_organization,omitempty"`
-	ValueForMoney      int       `json:"value_for_money,omitempty"`
+	ContentQuality     float64   `json:"content_quality,omitempty"`
+	CourseDifficulty   float64   `json:"course_difficulty,omitempty"`
+	PracticalValue     float64   `json:"practical_value,omitempty"`
+	CourseOrganization float64   `json:"course_organization,omitempty"`
+	ValueForMoney      float64   `json:"value_for_money,omitempty"`
 	Overall            float64   `json:"overall,omitempty"`
 	CourseComment      string    `json:"course_comment,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
@@ -51,11 +51,11 @@ type InstructorRating struct {
 	InstructorID      uuid.UUID `json:"instructor_id"`
 	StudentID         uuid.UUID `json:"student_id"`
 	RatingToken       uuid.UUID `json:"rating_token,omitempty"`
-	TeachingQuality   int       `json:"teaching_quality,omitempty"`
-	Engagement        int       `json:"engagement,omitempty"`
-	Responsiveness    int       `json:"responsiveness,omitempty"`
-	Support           int       `json:"support,omitempty"`
-	Communication     int       `json:"communication,omitempty"`
+	TeachingQuality   float64   `json:"teaching_quality,omitempty"`
+	Engagement        float64   `json:"engagement,omitempty"`
+	Responsiveness    float64   `json:"responsiveness,omitempty"`
+	Support           float64   `json:"support,omitempty"`
+	Communication     float64   `json:"communication,omitempty"`
 	Overall           float64   `json:"overall,omitempty"`
 	InstructorComment string    `json:"instructor_comment,omitempty"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -65,4 +65,9 @@ type InstructorRating struct {
 type RatingAggregate struct {
 	CourseRatings
 	InstructorRating InstructorRating
+}
+type CourseInfo struct {
+	CourseTitle         string `json:"course_title"`
+	InstructorFirstName string `json:"instructor_first_name"`
+	InstructorLastName  string `json:"instructor_last_name"`
 }

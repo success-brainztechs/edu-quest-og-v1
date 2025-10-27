@@ -103,6 +103,47 @@ func (nr *NotificationRepository) GetNotificationForUser(ctx context.Context, us
 	return notificationList, nil
 
 }
+func (nr *NotificationRepository) GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error) {
+
+	query, args, err := sq.
+		Select("ID", "TITLE", "SUBTITLE", "STATUS").
+		From("NOTIFICATIONS").
+		Where(sq.Eq{"CHANNEL": "in-app"}).
+		Where(sq.Expr("(RECEIVER ->> 'role') = ?", "ROLE_ADMIN")).
+		OrderBy("CREATED_AT DESC").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build query: %w", err)
+	}
+
+	rows, err := nr.db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var notificationList []*domain.Notification
+
+	for rows.Next() {
+		var notify domain.Notification
+
+		err := rows.Scan(
+			&notify.ID,
+			&notify.Title,
+			&notify.Subtitle,
+			&notify.Status,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+
+		notificationList = append(notificationList, &notify)
+	}
+
+	return notificationList, nil
+}
+
 func (nr *NotificationRepository) MarkAsRead(ctx context.Context, id uuid.UUID) error {
 
 	query, args, err := sq.

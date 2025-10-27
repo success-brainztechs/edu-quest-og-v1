@@ -126,18 +126,18 @@ func (s *RatingsService) UpdateInstructorAndCourseRating(ctx context.Context, ra
 
 		message := fmt.Sprintf(
 			"Course Ratings:\n"+
-				" - Content Quality: %d / 5\n"+
-				" - Course Difficulty: %d / 5\n"+
-				" - Practical Value: %d / 5\n"+
-				" - Course Organization: %d / 5\n"+
-				" - Value for Money: %d / 5\n"+
+				" - Content Quality: %.1f / 5\n"+
+				" - Course Difficulty: %.1f / 5\n"+
+				" - Practical Value: %.1f / 5\n"+
+				" - Course Organization: %.1f / 5\n"+
+				" - Value for Money: %.1f / 5\n"+
 				" - Course Comment: %s\n\n"+
 				"Instructor Ratings:\n"+
-				" - Teaching Quality: %d / 5\n"+
-				" - Engagement: %d / 5\n"+
-				" - Responsiveness: %d / 5\n"+
-				" - Support: %d / 5\n"+
-				" - Communication: %d / 5\n"+
+				" - Teaching Quality: %.1f / 5\n"+
+				" - Engagement: %.1f / 5\n"+
+				" - Responsiveness: %.1f / 5\n"+
+				" - Support: %.1f / 5\n"+
+				" - Communication: %.1f / 5\n"+
 				" - Instructor Comment: %s",
 			rating.ContentQuality,
 			rating.CourseDifficulty,
@@ -239,4 +239,7 @@ func (s *RatingsService) UpdateInstructorRating(ctx context.Context, rating *dom
 }
 func (s *RatingsService) GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error) {
 	return s.repo.GetInstructorRating(ctx)
+}
+func (s *RatingsService) GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error) {
+	return s.repo.GetCourseInfoFromCourseRatingToken(ctx, token)
 }

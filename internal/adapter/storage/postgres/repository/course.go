@@ -69,7 +69,7 @@ func (cr *CourseRepository) IsCourseTitleExists(ctx context.Context, title strin
 		Where(sq.And{
 			sq.Eq{"title": title},
 			sq.Eq{"created_by": createdBy},
-			sq.Expr("deleted_at IS NULL"), // Ensure only active courses are checked
+			sq.Expr("deleted_at IS NULL"),
 		}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

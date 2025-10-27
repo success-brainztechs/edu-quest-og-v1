@@ -170,6 +170,33 @@ func (h *UserHandler) GetNotifications(ctx *gin.Context) {
 	resp := newNotificationResponse(notification)
 	handleSuccess(ctx, resp)
 }
+func (h *UserHandler) GetNotificationsForAdmin(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	if userPayload.RoleName == "ROLE_ADMIN" {
+		notification, err := h.notification.GetNotificationsForAdmin(ctx)
+		if err != nil {
+			handleError(ctx, err)
+			return
+		}
+		resp := newNotificationResponse(notification)
+		handleSuccess(ctx, resp)
+		return
+
+	}
+	handleError(ctx, domain.ErrUnauthorized)
+
+}
 func (h *UserHandler) MarkAsRead(ctx *gin.Context) {
 
 	id := ctx.Param("id")

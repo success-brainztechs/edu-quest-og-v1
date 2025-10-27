@@ -93,6 +93,7 @@ func (er *EnrollmentRepository) GetEnrollmentIdByCourseIdAndUserID(ctx context.C
 		From("enrollments").
 		Where(sq.Eq{"course_id": CourseId}).
 		Where(sq.Eq{"user_id": userID}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -139,7 +140,7 @@ func (er *EnrollmentRepository) GetCourseListOfEnrolledCourses(ctx context.Conte
 		LeftJoin("users AS u ON u.id = c.created_by").
 		LeftJoin("profile AS p ON p.user_id = u.id").
 		Where(sq.Eq{"e.user_id": userID}).
-		Where("e.deleted_at IS NULL").
+		Where("p.deleted_at IS NULL").
 		GroupBy(
 			"e.user_id",
 			"c.id",
@@ -246,7 +247,6 @@ func (er *EnrollmentRepository) GetCountOfEnrolledCourse(ctx context.Context, us
 		Select("Count(*)").
 		From("ENROLLMENTS").
 		Where(sq.Eq{"user_id": userId}).
-		Where("deleted_at is NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {

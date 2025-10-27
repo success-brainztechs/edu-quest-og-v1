@@ -406,3 +406,25 @@ func (r *RatingsRepository) GetInstructorRating(ctx context.Context) ([]*domain.
 
 	return ratings, nil
 }
+func (r *RatingsRepository) GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error) {
+	query, args, err := sq.
+		Select("C.TITLE", "P.FIRSTNAME", "P.LASTNAME").
+		From("COURSES C").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		LeftJoin("COURSE_RATING CR ON CR.COURSE_ID = C.ID").
+		Where(sq.Eq{"CR.RATING_TOKEN": token}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var courseInfo domain.CourseInfo
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&courseInfo.CourseTitle,
+		&courseInfo.InstructorFirstName,
+		&courseInfo.InstructorLastName)
+	if err != nil {
+		return nil, err
+	}
+	return &courseInfo, nil
+}

@@ -180,7 +180,9 @@ func (lp *ProgressTrackingService) GetProgressPercentage(ctx context.Context, uc
 				},
 				Metadata: domain.MapType{
 					"body": map[string]any{
-						"Message": fmt.Sprintf("Thanks for completing %s course! Please share your feedback here \n rating token=%s", courseDetail.CourseTitle, rating.RatingToken),
+						"ButtonURL":  fmt.Sprintf("http://localhost:3000/review-rating?token=%s", rating.RatingToken),
+						"ButtonText": "Rate The Course",
+						"Message":    fmt.Sprintf("Thanks for completing %s course!!", courseDetail.CourseTitle),
 					},
 				},
 			}

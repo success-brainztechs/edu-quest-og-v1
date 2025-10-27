@@ -10,6 +10,7 @@ import (
 type NotificationRepository interface {
 	CreateNotification(ctx context.Context, notification *domain.Notification) (*domain.Notification, error)
 	GetNotificationForUser(ctx context.Context, userID uuid.UUID) ([]*domain.Notification, error)
+	GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error)
 	MarkAsRead(ctx context.Context, id uuid.UUID) error
 	MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error
 }
@@ -18,6 +19,7 @@ type NotificationRepository interface {
 type NotificationService interface {
 	CreateNotification(ctx context.Context, notification *domain.Notification) (*domain.Notification, error)
 	GetNotificationForUser(ctx context.Context, userID uuid.UUID) ([]*domain.Notification, error)
+	GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error)
 	MarkAsRead(ctx context.Context, id uuid.UUID) error
 	MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error
 }

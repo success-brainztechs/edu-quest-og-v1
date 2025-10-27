@@ -98,6 +98,7 @@ func NewRouter(
 		admin.PUT("/courses/:id/status", courseHandler.UpdateCourseStatusByAdmin)
 		admin.GET("/list/courses", courseHandler.GetCourseListForAdmin)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
+		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
@@ -152,6 +153,8 @@ func NewRouter(
 	rating := api.Group("/review-rating")
 	{
 		rating.POST("", ratingHandler.RateCourseAndInstructor)
+		rating.GET("course-info", ratingHandler.GetCoursInfoFromRatingToken)
+
 	}
 
 	user := api.Group("/users").Use(authMiddleware(token))

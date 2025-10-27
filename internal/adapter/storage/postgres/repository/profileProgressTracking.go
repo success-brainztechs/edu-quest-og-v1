@@ -50,8 +50,9 @@ func (r *ProfileProgressTrackingRepository) GetInstructorProfileProgress(ctx con
 
 	query, args, err := sq.
 		Select("id, feature, step").
-		From("instructor_profile_progress").
+		From("instructor_profile_progress ip").
 		Where(sq.Eq{"profile_id": profileId}).
+		Where("ip.deleted_at IS NULL").
 		OrderBy("updated_at DESC"). // corrected to DESC
 		Limit(1).
 		PlaceholderFormat(sq.Dollar).

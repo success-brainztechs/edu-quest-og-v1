@@ -214,7 +214,10 @@ func (pt *ProgressTrackingRepository) InsertIntoChapterProgress(ctx context.Cont
 func (pr *ProgressTrackingRepository) GetCourseIDFromLessonID(ctx context.Context, LessonId uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.
 		Select("cousre_id").
-		From("user_lesson_progress").Where(sq.Eq{"lesson_id": LessonId}).PlaceholderFormat(sq.Dollar).ToSql()
+		From("user_lesson_progress").
+		Where(sq.Eq{"lesson_id": LessonId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
 
 	if err != nil {
 		return uuid.Nil, err

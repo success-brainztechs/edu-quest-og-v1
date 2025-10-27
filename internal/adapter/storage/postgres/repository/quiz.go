@@ -607,7 +607,6 @@ func (qr *QuizRepository) QuizScoring(ctx context.Context, studentId uuid.UUID, 
 			return nil, fmt.Errorf("failed to unmarshal questions:%w", err)
 		}
 	}
-	fmt.Println("EVAL-RESULTS", evaluation)
 
 	return &evaluation, nil
 }

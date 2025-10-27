@@ -271,12 +271,14 @@ func (ur *UserRepository) CreateEmptyInstructorProfile(ctx context.Context, prof
 
 func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*domain.User, error) {
 	query, args, err := sq.
-		Select("users.id", "users.username", "users.password", "users.role_id", "role.role_type").
-		From("users").
-		Join("role ON users.role_id = role.id").
-		Where(sq.Eq{"users.username": email}).
+		Select("U.ID", "U.USERNAME", "U.PASSWORD", "U.ROLE_ID", "ROLE.ROLE_TYPE").
+		From("users u").
+		Join("role ON u.role_id = role.id").
+		Where(sq.Eq{"u.username": email}).
+		Where("u.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
 		return nil, err
 	}
@@ -496,7 +498,8 @@ func (r *UserRepository) GetUserIdByProfileId(ctx context.Context, id uuid.UUID)
 }
 
 func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
-	query, args, err := sq.Select("EMAIL").
+	query, args, err := sq.
+		Select("EMAIL").
 		From("PROFILE AS P").
 		Where(sq.Eq{"P.user_id": id}).
 		Where("p.deleted_at IS NULL").
@@ -520,8 +523,8 @@ func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (
 }
 
 func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
-	query, args, err := sq.Select(
-		"ip.id").
+	query, args, err := sq.
+		Select("ip.id").
 		From("instructor_profile AS ip").
 		Join("profile p ON p.id=ip.profile_id").
 		Join("users u ON u.id=p.user_id").
@@ -553,6 +556,7 @@ func (r *UserRepository) GetInstructorProfileIDFromCourseID(ctx context.Context,
 		LeftJoin("profile P ON P.id = IP.profile_id").
 		LeftJoin("users U ON U.id = P.user_id").
 		LeftJoin("courses C ON C.created_by = U.id").
+		Where("IP.deleted_at IS NULL").
 		Where(squirrel.Eq{"C.id": courseID}).
 		PlaceholderFormat(squirrel.Dollar).
 		ToSql()
@@ -908,6 +912,7 @@ func (r *UserRepository) GetAvailibilityFromProfileID(ctx context.Context, profi
 		From("availability").
 		Where(sq.Eq{"instructor_profile_id": profileID}).
 		Where(sq.Eq{"day": day}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -1793,6 +1798,7 @@ func (r *UserRepository) GetVerificationFromProfileID(ctx context.Context, profi
 		From("profile p").
 		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
 		Where(sq.Eq{"ip.id": profileID}).
+		Where("p.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -1821,6 +1827,7 @@ func (r *UserRepository) IsEmailVerified(ctx context.Context, userID uuid.UUID) 
 		Select("email_verified").
 		From("profile p").
 		Where(sq.Eq{"p.user_id": userID}).
+		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -2483,7 +2490,8 @@ func (r *UserRepository) GetUserStatsForAdmin(ctx context.Context) (*domain.Admi
 		From("	USERS U").
 		LeftJoin("ROLE R ON R.ID = U.ROLE_ID").
 		LeftJoin("PROFILE P ON P.USER_ID = U.ID").
-		Where("U.DELETED_AT IS NULL;").
+		Where("U.DELETED_AT IS NULL").
+		Where("p.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -2519,6 +2527,7 @@ func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*doma
 		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID AND P.DELETED_AT IS NULL").
 		LeftJoin("INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("COURSE_CATEGORY CC ON CC.ID = ICC.COURSE_CATEGORY_ID").
+		Where("IP.deleted_at IS NULL").
 		GroupBy("IP.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,IP.CREATED_AT,IP.IS_VERIFIED").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -2568,6 +2577,7 @@ func (r *UserRepository) GetStudentListForInstructor(ctx context.Context, instru
 		LeftJoin("ENROLLMENTS E ON E.USER_ID = U.ID").
 		LeftJoin("COURSES C ON C.ID = E.COURSE_ID").
 		Where(sq.Eq{"C.CREATED_BY": instructorID}).
+		Where("p.deleted_at IS NULL").
 		GroupBy("U.ID,P.FIRSTNAME,P.LASTNAME,P.EMAIL,P.PROFILE_PIC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -2622,6 +2632,7 @@ func (r *UserRepository) GetStudentsGroupedInCourses(ctx context.Context, instru
 		LEFT JOIN USER_COURSE_PROGRESS UCP ON UCP.USER_ID = U.ID AND UCP.COURSE_ID = C.ID
 	WHERE
 		C.CREATED_BY = $1
+		AND p.deleted_at IS NULL
 	GROUP BY
 		C.ID, C.TITLE;
 	`

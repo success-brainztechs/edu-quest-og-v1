@@ -568,6 +568,7 @@ func (lr *LessonRepository) GetCourseIDFromLessonID(ctx context.Context, LessonI
 		From("chapters c").
 		LeftJoin("lessons l on l.chapter_id= c.id").
 		Where(sq.Eq{"l.id": LessonId}).
+		Where("c.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
