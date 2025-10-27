@@ -4,17 +4,20 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
 )
 
 type AuthHandler struct {
-	Service port.AuthService
+	Service       port.AuthService
+	loginTracking port.LoginTrackingService
 }
 
-func NewAuthHandler(svc port.AuthService) *AuthHandler {
+func NewAuthHandler(svc port.AuthService, loginService port.LoginTrackingService) *AuthHandler {
 	return &AuthHandler{
 		svc,
+		loginService,
 	}
 }
 
@@ -40,7 +43,20 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 
 	email := strings.ToLower(req.Email)
 
-	token, err := ah.Service.Login(ctx, email, req.Password)
+	login := domain.Login{
+		Email:    email,
+		Password: req.Password,
+	}
+
+	meta := extractMeta(ctx)
+
+	tracking := domain.LoginTracking{
+		IPAddress: meta.IPAddress,
+		UserAgent: meta.UserAgent,
+		Method:    "password",
+	}
+
+	token, err := ah.Service.Login(ctx, &login, &tracking)
 	if err != nil {
 		handleError(ctx, err)
 		return

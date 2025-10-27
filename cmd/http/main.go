@@ -99,6 +99,9 @@ func main() {
 	awsHandler := http.NewAwsHandler(awsService)
 
 	courseRepo := repository.NewCourseRepository(db)
+	loginTrackingRepo := repository.NewLoginTrackingRepository(db)
+	loginTrackingService := service.NewLoginTrackingService(loginTrackingRepo)
+
 	userRepo := repository.NewUserRepository(db)
 	emailService := service.NewEmailService()
 
@@ -111,11 +114,11 @@ func main() {
 
 	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService, ratingRepository)
 
-	authService := service.NewAuthService(userRepo, token)
+	authService := service.NewAuthService(userRepo, token, loginTrackingService)
 
 	userHandler := http.NewUserHandler(userService, authService, awsService, NotificationService)
 
-	authHandler := http.NewAuthHandler(authService)
+	authHandler := http.NewAuthHandler(authService, loginTrackingService)
 
 	profileProgressHandler := http.NewProfileProgressTrackinghandler(profileProgressTrackingService)
 
