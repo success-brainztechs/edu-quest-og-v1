@@ -1,6 +1,7 @@
 package http
 
 import (
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -671,6 +672,56 @@ func (h *CourseHandler) GetSingleDetailOfCourse(ctx *gin.Context) {
 	handleSuccess(ctx, res)
 
 }
+func (h *CourseHandler) GetAllCourseCursor(ctx *gin.Context) {
+
+	category := ctx.Query("category_id")
+
+	userID := ctx.Query("instructor_id")
+
+	searchString := ctx.Query("search")
+
+	cursor := ctx.Query("cursor")
+
+	limitStr := ctx.DefaultQuery("limit", "3")
+
+	limit, err := strconv.ParseUint(limitStr, 10, 64)
+	if err != nil || limit == 0 {
+		limit = 9
+	}
+
+	resp, err := h.svc.GetAllCourseCursor(ctx, category, userID, searchString, cursor, limit)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	var items []CourseSummaryResponse
+	for _, c := range resp.Courses {
+		items = append(items, CourseSummaryResponse{
+			CourseID:        c.ID,
+			CourseDuration:  c.Duration,
+			Firstname:       c.FirstName,
+			LastName:        c.Lastname,
+			CourseLevel:     c.CourseLevel,
+			EnrolledStudent: c.EnrolledStudentCount,
+			Title:           c.CourseTitle,
+			Price:           c.Price,
+			Rating:          c.Rating,
+			Image:           c.CoverImage,
+			Category:        c.Category,
+		})
+	}
+
+	response := gin.H{
+		"courses":         items,
+		"cursor_next":     resp.NextURL,
+		"cursor_previous": resp.PreviousURL,
+		"limit":           limit,
+		"hasMore":         resp.HasMore,
+	}
+
+	handleSuccess(ctx, response)
+}
 
 func (h *CourseHandler) GetAllCourse(ctx *gin.Context) {
 
@@ -1145,6 +1196,17 @@ func (h *CourseHandler) GetLanguagesAndCategories(ctx *gin.Context) {
 	handleSuccess(ctx, resp)
 
 }
+func (h *CourseHandler) GetCourseCategories(ctx *gin.Context) {
+	cat, err := h.svc.GetCourseCategories(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := newCategoryListResponse(cat)
+	handleSuccess(ctx, resp)
+
+}
 
 func (h *CourseHandler) GetCourseListForAdmin(ctx *gin.Context) {
 
@@ -1162,6 +1224,31 @@ func (h *CourseHandler) GetCourseListForAdmin(ctx *gin.Context) {
 	handleSuccess(ctx, responseData)
 
 }
+func (h *CourseHandler) GetCourseListForAdminPagination(ctx *gin.Context) {
+	pageParam := ctx.DefaultQuery("page", "1")
+	sizeParam := ctx.DefaultQuery("size", "10")
+	searchTerm := ctx.DefaultQuery("search", "")
+
+	page, err := strconv.ParseUint(pageParam, 10, 64)
+	if err != nil || page == 0 {
+		page = 1
+	}
+	size, err := strconv.ParseUint(sizeParam, 10, 64)
+	if err != nil || size == 0 {
+		size = 10
+	}
+
+	courses, total, err := h.svc.GetCourseListForAdminPagination(ctx, searchTerm, page, size)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := NewPaginatedCourseListForAdminResponse(courses, page, size, total)
+	ctx.JSON(http.StatusOK, resp)
+
+}
+
 func (h *CourseHandler) GetCourseDetailsForAdmin(ctx *gin.Context) {
 
 	id := ctx.Param("course_id")
@@ -1682,7 +1769,15 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 	meta := extractMeta(ctx)
 	meta.UserID = userID
 
-	err = h.svc.UpdateCompleteCourse(ctx, &Course, req.BasicData.Category, updateAllChapterAggregate, &price, userID, req.StatusData.Status, parsedCourseID, &meta)
+	err = h.svc.UpdateCompleteCourse(ctx,
+		&Course,
+		req.BasicData.Category,
+		updateAllChapterAggregate,
+		&price,
+		userID,
+		req.StatusData.Status,
+		parsedCourseID,
+		&meta)
 
 	if err != nil {
 		handleError(ctx, err)

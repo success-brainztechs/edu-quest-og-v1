@@ -2,9 +2,12 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -264,8 +267,106 @@ func (s *SessionService) GetTutorStats(ctx context.Context, tutorID uuid.UUID) (
 func (s *SessionService) GetSessionSummary(ctx context.Context) (*domain.BookingStats, error) {
 	return s.repo.GetSessionSummary(ctx)
 }
-func (s *SessionService) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
-	return s.repo.GetInstructors(ctx)
+func (s *SessionService) GetInstructorsCursor(ctx context.Context, search string, cursor string, limit uint64) (*domain.PaginatedInstructorsResponse, error) {
+
+	// Sanitize search input
+	search = strings.TrimSpace(search)
+
+	// Parse cursor
+	var cursorCreatedAt string
+	var cursorID string
+	if cursor != "" {
+		decoded, err := base64.StdEncoding.DecodeString(cursor)
+		if err != nil {
+			return nil, fmt.Errorf("invalid cursor format: %w", err)
+		}
+
+		var cursorData domain.InstructorCursorPagination
+		if err := json.Unmarshal(decoded, &cursorData); err != nil {
+			return nil, fmt.Errorf("invalid cursor data: %w", err)
+		}
+
+		cursorCreatedAt = cursorData.CreatedAt.Format(time.RFC3339Nano)
+		cursorID = cursorData.ID.String()
+	}
+
+	fetchLimit := limit + 1
+	instructors, err := s.repo.GetInstructorsCursor(ctx, search, fetchLimit, cursorCreatedAt, cursorID)
+	if err != nil {
+		return nil, err
+	}
+
+	hasMore := len(instructors) > int(limit)
+	if hasMore {
+		instructors = instructors[:limit]
+	}
+
+	for i := range instructors {
+		if instructors[i].ProfilePic != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(instructors[i].ProfilePic)
+			if err != nil {
+				return nil, err
+			}
+			instructors[i].ProfilePic = presignedURL
+		}
+
+		if instructors[i].IntroductionVideo != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(instructors[i].IntroductionVideo)
+			if err != nil {
+				return nil, err
+			}
+			instructors[i].IntroductionVideo = presignedURL
+		}
+	}
+
+	resp := &domain.PaginatedInstructorsResponse{
+		Instructors: instructors,
+		HasMore:     hasMore,
+	}
+	last := instructors[len(instructors)-1]
+
+	if hasMore {
+		nextCursorData, err := json.Marshal(map[string]any{
+			"created_at": last.CreatedAt,
+			"id":         last.ID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal next cursor: %w", err)
+		}
+		nextCursor := base64.StdEncoding.EncodeToString(nextCursorData)
+		resp.NextURL = nextCursor
+	}
+
+	if cursor != "" {
+		first := instructors[0]
+		prevCursorData, err := json.Marshal(map[string]any{
+			"created_at": first.CreatedAt,
+			"id":         first.ID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal prev cursor: %w", err)
+		}
+		prevCursor := base64.StdEncoding.EncodeToString(prevCursorData)
+		resp.PreviousURL = prevCursor
+	}
+
+	return resp, nil
+}
+func (s *SessionService) GetInstructors(ctx context.Context, search string) ([]domain.InstructorProfile, error) {
+	instructor, err := s.repo.GetInstructors(ctx, search)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range instructor {
+		presignedURL, err := s.AwsService.GetPreSignedURLRead(instructor[i].ProfilePic)
+		if err != nil {
+			return nil, err
+		}
+		instructor[i].ProfilePic = presignedURL
+	}
+
+	return instructor, nil
 }
 func (s *SessionService) GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error) {
 	bookings, err := s.repo.GetStudentSessionBookings(ctx, studentID)

@@ -89,6 +89,17 @@ type CourseList struct {
 	TotalCount           int     `json:"total_count"`
 	Revenue              float64 `json:"revenue"`
 }
+type PaginatedCoursesResponse struct {
+	Courses     []*CourseList `json:"courses"`
+	NextURL     string        `json:"next_url,omitempty"`
+	PreviousURL string        `json:"previous_url,omitempty"`
+	HasMore     bool          `json:"has_more"`
+}
+type CursorPagination struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
 type CourseListForEnrolledStudent struct {
 	Courses
 	Profile         string  `json:"instructor"`

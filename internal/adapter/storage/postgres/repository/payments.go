@@ -83,3 +83,40 @@ func (r *PaymentRepository) GetTotalRevenue(ctx context.Context, userID uuid.UUI
 
 	return totalRevenue, nil
 }
+func (r *PaymentRepository) CreateBankRecord(ctx context.Context, bankDetails *domain.BankRecord) (uuid.UUID, error) {
+
+	query, args, err := sq.Insert("instructor_bank_accounts").
+		Columns("instructor_profile_id", "account_holder_name", "bank_name", "account_number", "account_type").
+		Values(bankDetails.InstructorProfileId, bankDetails.AccountHolderName, bankDetails.BankName, bankDetails.AccountNumber, bankDetails.AccountType).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	var insertedID uuid.UUID
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&insertedID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return insertedID, nil
+}
+func (r *PaymentRepository) CreateWithdrawalRequest(ctx context.Context, w *domain.WithdrawalRequest) error {
+	query, args, err := sq.
+		Insert("withdrawal_requests").
+		Columns("instructor_profile_id", "gross_amount", "platform_fee", "tax_withholding", "processing_fee",
+			"net_amount", "payment_method", "notes", "status").
+		Values(w.InstructorProfileID, w.GrossAmount, w.PlatformFee, w.TaxWithholding, w.ProcessingFee,
+			w.NetAmount, w.PaymentMethod, w.Notes, w.Status).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}

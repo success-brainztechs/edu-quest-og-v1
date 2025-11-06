@@ -69,9 +69,11 @@ func NewRouter(
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
+		public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)
 		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 		public.GET("/reviews/:course_id", courseHandler.GetReviewAndInstructorStats)
 		public.GET("/session-booking", sessionHandler.GetInstructorProfile)
+		public.GET("/session-booking-cursor", sessionHandler.GetInstructorProfileCursor)
 
 		courses := public.Group("/courses")
 		{
@@ -90,13 +92,13 @@ func NewRouter(
 		admin.GET("list/users", userHandler.GetAllUsers)
 		admin.GET("list/users/:id", userHandler.GetAllUsersFromID)
 		admin.GET("admin-stats", userHandler.GetUserStatsForAdmin)
-		admin.GET("/list/instructors", userHandler.GetInstructorListForAdmin)
+		admin.GET("/list/instructors", userHandler.GetInstructorsListForAdmin)
 		admin.GET("/list/instructors/:id", userHandler.GetInstructorDetailsForAdmin)
 		admin.PUT("/list/instructors/:id", userHandler.VerifyInstructor)
 		admin.POST("instructors/verify-email", userHandler.RequestToVerifyEmail)
 		admin.POST("instructors/verify-phone", userHandler.RequestToVerifyPhoneNumber)
 		admin.PUT("/courses/:id/status", courseHandler.UpdateCourseStatusByAdmin)
-		admin.GET("/list/courses", courseHandler.GetCourseListForAdmin)
+		admin.GET("/list/courses", courseHandler.GetCourseListForAdminPagination)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
 		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
 
@@ -125,6 +127,7 @@ func NewRouter(
 	instructor := api.Group("/instructor").Use(authMiddleware(token), instructorMiddleware())
 	{
 		instructor.GET("/languages-categories", courseHandler.GetLanguagesAndCategories)
+		instructor.GET("/categories", courseHandler.GetCourseCategories)
 		instructor.POST("/bio", userHandler.InsertInstructorBio)
 		instructor.POST("/certifications", userHandler.InsertInstructorCertifications)
 		instructor.POST("/track-progress", profileProgressHandler.TrackProfileProgressStep)
@@ -149,6 +152,10 @@ func NewRouter(
 		instructor.GET("/tutor-stats", sessionHandler.GetTutorStats)
 		instructor.GET("/list/students", userHandler.GetStudentListForInstructor)
 		instructor.GET("/list/student-by-course", userHandler.GetStudentsGroupedInCourses)
+		instructor.POST("/create/bank-record", userHandler.CreateBankRecord)
+		instructor.GET("/withdrawals/calculate", userHandler.CalculateWithdrawal)
+		instructor.POST("/withdrawals", userHandler.RequestWithdrawal)
+
 	}
 	rating := api.Group("/review-rating")
 	{

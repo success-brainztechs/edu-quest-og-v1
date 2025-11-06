@@ -1,6 +1,8 @@
 package http
 
 import (
+	"strconv"
+
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/gin-gonic/gin"
@@ -16,20 +18,43 @@ func NewSessionHandler(service port.SessionService) *SessionHandler {
 }
 
 func (h *SessionHandler) GetInstructorProfile(ctx *gin.Context) {
-	c, err := h.Service.GetInstructors(ctx)
+	// Get search query parameter
+	search := ctx.Query("search")
+
+	c, err := h.Service.GetInstructors(ctx, search)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
+
 	var list []instructorProfileData
 	for i := range c {
-
 		resp := InstructorProfileResponse(c[i])
 		list = append(list, resp)
-
 	}
-	handleSuccess(ctx, list)
 
+	handleSuccess(ctx, list)
+}
+func (h *SessionHandler) GetInstructorProfileCursor(ctx *gin.Context) {
+	// Get query parameters
+	search := ctx.Query("search")
+	cursor := ctx.Query("cursor")
+	limitStr := ctx.DefaultQuery("limit", "4")
+
+	// Parse limit
+	limit, err := strconv.ParseUint(limitStr, 10, 64)
+	if err != nil || limit == 0 || limit > 100 {
+		limit = 10 // Default limit
+	}
+
+	// Get instructors
+	result, err := h.Service.GetInstructorsCursor(ctx, search, cursor, limit)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, result)
 }
 
 func (h *SessionHandler) GetInstructorProfileDetails(ctx *gin.Context) {

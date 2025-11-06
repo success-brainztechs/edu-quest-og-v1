@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Masterminds/squirrel"
@@ -1581,7 +1582,6 @@ GROUP BY
 	var teachingMethodsRaw sql.NullString
 	var linkedinUrl sql.NullString
 	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
-	//var availabilityRaw sql.NullString
 	var introVideoURL, profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
@@ -2357,6 +2357,7 @@ func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uu
 
 	var stats domain.InstructorStats
 	sqlStr, args, err := query.ToSql()
+
 	if err != nil {
 		return nil, err
 
@@ -2397,52 +2398,90 @@ func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uu
 
 	return &stats, nil
 }
-func (r *UserRepository) GetAllUsers(ctx context.Context) ([]*domain.UserList, error) {
-
-	sqlStr, args, err := sq.
+func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error) {
+	query := sq.
 		Select(
 			"P.ID",
-			"FIRSTNAME",
-			"LASTNAME",
-			"EMAIL",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
 			"R.ROLE_TYPE",
 			"P.STATUS",
-			"P.CREATED_AT").
+			"P.CREATED_AT",
+		).
 		From("PROFILE P").
 		LeftJoin("USERS U ON U.ID = P.USER_ID").
 		LeftJoin("ROLE R ON R.ID = U.ROLE_ID").
 		Where("P.DELETED_AT IS NULL").
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
+		OrderBy("P.CREATED_AT DESC").
+		Limit(size).
+		Offset((page - 1) * size)
 
+	// --- Filter by role type ---
+	if roleType != "" {
+		query = query.Where(sq.Expr("R.ROLE_TYPE = ?", roleType))
+	}
+
+	// --- Search by name or role using Soundex + Trigrams ---
+	if searchTerm != "" {
+		ilikePattern := "%" + searchTerm + "%"
+		safeTerm := strings.ReplaceAll(searchTerm, "'", "''")
+
+		query = query.Where(
+			sq.Or{
+				// Normal ILIKE match
+				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
+				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
+				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
+
+				// SOUNDEX similarity
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.FIRSTNAME) = SOUNDEX('%s')", safeTerm)),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.LASTNAME) = SOUNDEX('%s')", safeTerm)),
+
+				// Trigram similarity
+				sq.Expr(fmt.Sprintf("SIMILARITY(P.FIRSTNAME, '%s') > 0.3", safeTerm)),
+				sq.Expr(fmt.Sprintf("SIMILARITY(P.LASTNAME, '%s') > 0.3", safeTerm)),
+			},
+		)
+	}
+
+	sqlStr, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
 	if err != nil {
 		return nil, err
 	}
+
 	rows, err := r.DB.Query(ctx, sqlStr, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var profiles []*domain.UserList
+	var users []*domain.UserList
+
 	for rows.Next() {
-		var p domain.UserList
-		err := rows.Scan(&p.ID,
-			&p.FirstName,
-			&p.LastName,
-			&p.Email,
-			&p.Role,
-			&p.Status,
-			&p.Joined)
+		var u domain.UserList
+		err := rows.Scan(
+			&u.ID,
+			&u.FirstName,
+			&u.LastName,
+			&u.Email,
+			&u.Role,
+			&u.Status,
+			&u.Joined,
+		)
 		if err != nil {
 			return nil, err
 		}
-
-		profiles = append(profiles, &p)
+		users = append(users, &u)
 	}
-	return profiles, err
 
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return users, nil
 }
+
 func (r *UserRepository) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {
 
 	sqlStr, args, err := sq.
@@ -2510,6 +2549,88 @@ func (r *UserRepository) GetUserStatsForAdmin(ctx context.Context) (*domain.Admi
 		return nil, err
 	}
 	return &stats, nil
+}
+func (r *UserRepository) GetInstructorsForAdminPaginated(
+	ctx context.Context,
+	searchTerm string,
+	page, size uint64,
+) ([]*domain.AdminInstructorList, int, error) {
+
+	offset := (page - 1) * size
+
+	// Base query
+	query := sq.
+		Select(
+			"IP.ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+			"IP.CREATED_AT",
+			"IP.IS_VERIFIED",
+			"COUNT(*) OVER() AS TOTAL_COUNT",
+		).
+		From("INSTRUCTOR_PROFILE IP").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID AND P.DELETED_AT IS NULL").
+		Where(sq.Eq{"IP.DELETED_AT": nil}).
+		OrderBy("IP.CREATED_AT DESC").
+		Limit(size).
+		Offset(offset).
+		PlaceholderFormat(sq.Dollar)
+
+	if searchTerm != "" {
+		searchPattern := "%" + searchTerm + "%"
+		query = query.Where(
+			sq.Or{
+				sq.Expr("P.FIRSTNAME ILIKE ?", searchPattern),
+				sq.Expr("P.LASTNAME ILIKE ?", searchPattern),
+			},
+		)
+	}
+
+	query = query.Where(
+		sq.Expr(`
+			EXISTS (SELECT 1 FROM INSTRUCTOR_LANGUAGES IL WHERE IL.INSTRUCTOR_PROFILE_ID = IP.ID)
+			AND EXISTS (SELECT 1 FROM EDUCATION E WHERE E.INSTRUCTOR_PROFILE_ID = IP.ID)
+			AND EXISTS (SELECT 1 FROM INSTRUCTOR_COURSE_CATEGORIES ICC WHERE ICC.INSTRUCTOR_PROFILE_ID = IP.ID)
+		`),
+	)
+
+	sqlStr, args, err := query.ToSql()
+	if err != nil {
+		return nil, 0, err
+	}
+
+	rows, err := r.DB.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var instructors []*domain.AdminInstructorList
+	var totalCount int
+
+	for rows.Next() {
+		var i domain.AdminInstructorList
+		var total sql.NullInt64
+
+		err = rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.Submitted,
+			&i.IsVerifed,
+			&total,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		instructors = append(instructors, &i)
+		totalCount = int(total.Int64)
+	}
+
+	return instructors, totalCount, nil
 }
 
 func (r *UserRepository) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {

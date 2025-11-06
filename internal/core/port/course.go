@@ -45,6 +45,8 @@ type CourseRepository interface {
 	UpdateCourseStatusByAdmin(ctx context.Context, c domain.CourseStatus) (*domain.CourseStatus, error)
 	GetCourseStatus(ctx context.Context, courseID uuid.UUID) (*domain.CourseStatus, error)
 	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
+	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
+	GetAllCourseCursor(ctx context.Context, categoryIDs []string, usersIDs []string, limit uint64, searchTerm, cursorCreatedAt string, cursorID string) ([]*domain.CourseList, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error)
@@ -80,4 +82,7 @@ type CourseService interface {
 	UpdateCoursePrice(ctx context.Context, pricing *domain.Price, meta *domain.Meta) error
 	UpdateCourseStatusByInstructor(ctx context.Context, cs *domain.CourseStatusByInstructor, meta *domain.Meta) error
 	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
+	GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error)
+	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
+	GetAllCourseCursor(ctx context.Context, categoryParam, userParam, searchTerm, cursor string, limit uint64) (*domain.PaginatedCoursesResponse, error)
 }

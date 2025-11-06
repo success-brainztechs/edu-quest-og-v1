@@ -23,9 +23,10 @@ type EnrollmentService struct {
 	ProgressTrackingRepo port.ProgressTrackingRepository
 	PaymentService       port.PaymentService
 	notificationService  port.NotificationService
+	AwsService           port.AwsService
 }
 
-func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository, ps port.PaymentService, notifSer port.NotificationService) *EnrollmentService {
+func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Repo port.EnrollmentRepository, lrepo port.EnrollmentLessonRepository, lsvc port.LessonRepository, es port.EmailService, psv port.ProgressTrackingRepository, ps port.PaymentService, notifSer port.NotificationService, awsService port.AwsService) *EnrollmentService {
 	return &EnrollmentService{
 		user:                 us,
 		courseRepo:           Course,
@@ -35,7 +36,9 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 		EmailService:         es,
 		ProgressTrackingRepo: psv,
 		PaymentService:       ps,
-		notificationService:  notifSer}
+		notificationService:  notifSer,
+		AwsService:           awsService,
+	}
 }
 
 func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
@@ -210,6 +213,14 @@ func (Ens *EnrollmentService) GetAllCourseListforEnrolledStudent(ctx context.Con
 	if err != nil {
 		return nil, 0, err
 	}
+	for i := range courses {
+		presignedURL, err := Ens.AwsService.GetPreSignedURLRead(courses[i].CoverImage)
+		if err != nil {
+			return nil, 0, err
+		}
+		courses[i].CoverImage = presignedURL
+	}
+
 	for _, course := range courses {
 
 		courseDuration, err := Ens.courseRepo.GetCourseDurationFromCourseID(ctx, course.ID)

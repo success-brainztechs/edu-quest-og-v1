@@ -194,7 +194,7 @@ type AdminInstructorList struct {
 	FirstName        string    `json:"first_name"`
 	LastName         string    `json:"last_name"`
 	Email            string    `json:"email"`
-	CourseCategories []string  `json:"course_categories"`
+	CourseCategories []string  `json:"course_categoy"`
 	Submitted        time.Time `json:"submitted"`
 	IsVerifed        bool      `json:"is_verified"`
 }

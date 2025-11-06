@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -266,6 +267,84 @@ func (cr *CourseRepository) GetCourseListForAdmin(ctx context.Context) ([]*domai
 
 	return courseList, nil
 
+}
+func (cr *CourseRepository) GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error) {
+	offset := (page - 1) * size
+
+	query := sq.
+		Select(
+			"C.ID",
+			"C.TITLE",
+			"C.STATUS",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"CC.NAME",
+			"C.UPDATED_AT",
+			"COUNT(*) OVER() AS TOTAL_COUNT",
+		).
+		From("COURSES C").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		LeftJoin("COURSE_CATEGORY CC ON CC.ID = C.CATEGORY_ID").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
+		Where(sq.Expr("C.STATUS IN ('pending_review', 'rejected','published')")).
+		Where(sq.Expr("IP.IS_VERIFIED = TRUE")).
+		Where(sq.Expr("C.DELETED_AT IS NULL")).
+		OrderBy("C.CREATED_AT DESC").
+		Limit(size).
+		Offset(offset).
+		PlaceholderFormat(sq.Dollar)
+
+	if searchTerm != "" {
+		ilikePattern := "%" + searchTerm + "%"
+		safeTerm := strings.ReplaceAll(searchTerm, "'", "''")
+
+		query = query.Where(
+			sq.Or{
+				sq.Expr("C.TITLE ILIKE ?", ilikePattern),
+				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
+				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
+				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.FIRSTNAME) = SOUNDEX('%s')", safeTerm)),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.LASTNAME) = SOUNDEX('%s')", safeTerm)),
+			},
+		)
+	}
+
+	sqlStr, args, err := query.ToSql()
+	if err != nil {
+		return nil, 0, err
+	}
+	fmt.Println(sqlStr)
+	fmt.Println(args...)
+
+	rows, err := cr.DB.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var courseList []*domain.CourseListForAdmin
+	var total int
+
+	for rows.Next() {
+		var c domain.CourseListForAdmin
+		err := rows.Scan(
+			&c.ID,
+			&c.Title,
+			&c.Status,
+			&c.FirstName,
+			&c.LastName,
+			&c.Category,
+			&c.UpdatedAt,
+			&total,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan row: %w", err)
+		}
+		courseList = append(courseList, &c)
+	}
+
+	return courseList, total, nil
 }
 
 func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, courseID uuid.UUID) (*domain.CourseWithInstructor, error) {
@@ -1214,6 +1293,121 @@ func (r *CourseRepository) GetAllCourseByInstructorID(ctx context.Context, instr
 
 	return courses, nil
 }
+func (cr *CourseRepository) GetAllCourseCursor(ctx context.Context, categoryIDs []string, usersIDs []string, limit uint64, searchTerm, cursorCreatedAt string, cursorID string) ([]*domain.CourseList, error) {
+	var rating sql.NullFloat64
+	var price sql.NullFloat64
+	var enrolleStudent sql.NullInt16
+
+	query := sq.
+		Select(
+			"C.ID",
+			"C.TITLE",
+			"C.PRICE",
+			"C.LEVEL",
+			"C.COVER_IMAGE",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"CC.NAME",
+			"C.COURSE_DURATION",
+			"C.COURSE_RATING AS COURSE_RATING",
+			"C.ENROLLED_STUDENT",
+			"C.CREATED_AT",
+		).
+		From("COURSES C").
+		LeftJoin("COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID").
+		LeftJoin("USERS AS U ON U.ID = C.CREATED_BY").
+		LeftJoin("PROFILE AS P ON P.USER_ID = U.ID").
+		Where(sq.Eq{"C.STATUS": "published"}).
+		Where(sq.Expr("C.DELETED_AT IS NULL"))
+
+	if len(categoryIDs) > 0 {
+		query = query.Where(sq.Eq{"C.CATEGORY_ID": categoryIDs})
+	}
+	if len(usersIDs) > 0 {
+		query = query.Where(sq.Eq{"C.CREATED_BY": usersIDs})
+	}
+	if searchTerm != "" {
+		ilikePattern := "%" + searchTerm + "%"
+		safeTerm := strings.ReplaceAll(searchTerm, "'", "''")
+
+		query = query.Where(
+			sq.Or{
+				sq.Expr("C.TITLE ILIKE ?", ilikePattern),
+				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
+				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
+				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.FIRSTNAME) = SOUNDEX('%s')", safeTerm)),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.LASTNAME) = SOUNDEX('%s')", safeTerm)),
+			},
+		)
+	}
+
+	if cursorCreatedAt != "" && cursorID != "" {
+		query = query.Where(sq.Expr("(C.CREATED_AT, C.ID) < (?, ?)", cursorCreatedAt, cursorID))
+	}
+
+	query = query.
+		GroupBy(
+			"C.ID",
+			"C.TITLE",
+			"C.PRICE",
+			"C.LEVEL",
+			"C.COVER_IMAGE",
+			"C.COURSE_RATING",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"CC.NAME",
+			"C.COURSE_DURATION",
+			"C.CREATED_AT",
+		).
+		OrderBy("C.CREATED_AT DESC", "C.ID DESC").
+		Limit(limit)
+
+	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var courseList []*domain.CourseList
+	for rows.Next() {
+		var course domain.CourseList
+		err := rows.Scan(
+			&course.ID,
+			&course.CourseTitle,
+			&price,
+			&course.CourseLevel,
+			&course.CoverImage,
+			&course.FirstName,
+			&course.Lastname,
+			&course.Category,
+			&course.Duration,
+			&rating,
+			&enrolleStudent,
+			&course.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		if enrolleStudent.Valid {
+			course.EnrolledStudentCount = int(enrolleStudent.Int16)
+		}
+		if price.Valid {
+			course.Price = price.Float64
+		}
+		if rating.Valid {
+			course.Rating = rating.Float64
+		}
+		courseList = append(courseList, &course)
+	}
+
+	return courseList, nil
+}
 
 func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []string, usersIDs []string, page, size uint64, searchTerm string) ([]*domain.CourseList, int, error) {
 	var rating sql.NullFloat64
@@ -1266,10 +1460,17 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 		query = query.Where(sq.Eq{"c.created_by": usersIDs})
 	}
 	if searchTerm != "" {
+		ilikePattern := "%" + searchTerm + "%"
+		safeTerm := strings.ReplaceAll(searchTerm, "'", "''")
+
 		query = query.Where(
 			sq.Or{
-				sq.Expr("c.title ILIKE ?", "%"+searchTerm+"%"),
-				sq.Expr("soundex(c.title) = soundex(?)", searchTerm),
+				sq.Expr("C.TITLE ILIKE ?", ilikePattern),
+				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
+				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
+				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.FIRSTNAME) = SOUNDEX('%s')", safeTerm)),
+				sq.Expr(fmt.Sprintf("SOUNDEX(P.LASTNAME) = SOUNDEX('%s')", safeTerm)),
 			},
 		)
 	}
@@ -1279,6 +1480,8 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	if err != nil {
 		return nil, 0, err
 	}
+	fmt.Println(sqlQuery)
+	fmt.Println(args...)
 	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
 
 	if err != nil {
@@ -1331,6 +1534,132 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	return courseList, totalCount, nil
 
 }
+
+// func (cr *CourseRepository) GetAllCourse1(ctx context.Context, categoryIDs []string, usersIDs []string, cursor *time.Time, size uint64, searchTerm string) ([]*domain.CourseList, *time.Time, error) {
+// 	var rating sql.NullFloat64
+// 	var price sql.NullFloat64
+// 	var enrolleStudent sql.NullInt16
+
+// 	query := sq.
+// 		Select(
+// 			"C.ID",
+// 			"C.TITLE",
+// 			"C.PRICE",
+// 			"C.LEVEL",
+// 			"C.COVER_IMAGE",
+// 			"P.FIRSTNAME",
+// 			"P.LASTNAME",
+// 			"CC.NAME",
+// 			"C.COURSE_DURATION",
+// 			"C.COURSE_RATING AS COURSE_RATING",
+// 			"C.ENROLLED_STUDENT",
+// 			"C.CREATED_AT",
+// 		).
+// 		From("COURSES C").
+// 		LeftJoin("COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID").
+// 		LeftJoin("USERS AS U ON U.ID = C.CREATED_BY").
+// 		LeftJoin("PROFILE AS P ON P.USER_ID = U.ID").
+// 		LeftJoin("RATINGS AS R ON R.COURSE_ID = C.ID").
+// 		Where(sq.Eq{"C.STATUS": "published"}).
+// 		Where(sq.Expr("C.DELETED_AT IS NULL")).
+// 		GroupBy(
+// 			"C.ID",
+// 			"C.TITLE",
+// 			"C.PRICE",
+// 			"C.LEVEL",
+// 			"C.COVER_IMAGE",
+// 			"C.COURSE_RATING",
+// 			"P.FIRSTNAME",
+// 			"P.LASTNAME",
+// 			"CC.NAME",
+// 			"C.COURSE_DURATION",
+// 			"C.CREATED_AT",
+// 		).
+// 		OrderBy("C.CREATED_AT DESC").
+// 		Limit(size)
+
+// 	if len(categoryIDs) > 0 {
+// 		query = query.Where(sq.Eq{"C.CATEGORY_ID": categoryIDs})
+// 	}
+// 	if len(usersIDs) > 0 {
+// 		query = query.Where(sq.Eq{"C.CREATED_BY": usersIDs})
+// 	}
+
+// 	if cursor != nil {
+// 		query = query.Where(sq.Lt{"C.CREATED_AT": *cursor})
+// 	}
+
+// 	if searchTerm != "" {
+// 		ilikePattern := "%" + searchTerm + "%"
+// 		safeTerm := strings.ReplaceAll(searchTerm, "'", "''")
+// 		query = query.Where(
+// 			sq.Or{
+// 				sq.Expr("C.TITLE ILIKE ?", ilikePattern),
+// 				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
+// 				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
+// 				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
+// 				sq.Expr(fmt.Sprintf("SOUNDEX(P.FIRSTNAME) = SOUNDEX('%s')", safeTerm)),
+// 				sq.Expr(fmt.Sprintf("SOUNDEX(P.LASTNAME) = SOUNDEX('%s')", safeTerm)),
+// 			},
+// 		)
+// 	}
+
+// 	sqlQuery, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
+// 	if err != nil {
+// 		return nil, nil, err
+// 	}
+
+// 	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
+// 	if err != nil {
+// 		return nil, nil, err
+// 	}
+// 	defer rows.Close()
+
+// 	var courseList []*domain.CourseList
+// 	var lastCursor *time.Time
+
+// 	for rows.Next() {
+// 		var course domain.CourseList
+// 		var createdAt time.Time
+
+// 		err := rows.Scan(
+// 			&course.ID,
+// 			&course.CourseTitle,
+// 			&price,
+// 			&course.CourseLevel,
+// 			&course.CoverImage,
+// 			&course.FirstName,
+// 			&course.Lastname,
+// 			&course.Category,
+// 			&course.Duration,
+// 			&rating,
+// 			&enrolleStudent,
+// 			&createdAt,
+// 		)
+// 		if err != nil {
+// 			return nil, nil, err
+// 		}
+
+// 		if enrolleStudent.Valid {
+// 			course.EnrolledStudentCount = int(enrolleStudent.Int16)
+// 		}
+// 		if price.Valid {
+// 			course.Price = price.Float64
+// 		}
+// 		if rating.Valid {
+// 			course.Rating = rating.Float64
+// 		}
+
+// 		courseList = append(courseList, &course)
+// 		lastCursor = &createdAt // 🔹 track last cursor
+// 	}
+
+// 	if err = rows.Err(); err != nil {
+// 		return nil, nil, err
+// 	}
+
+// 	return courseList, lastCursor, nil
+// }
 
 func (cr *CourseRepository) GetInstructorDetailByCourseID(ctx context.Context, courseID uuid.UUID) (*domain.Profile, error) {
 	query, args, err := sq.

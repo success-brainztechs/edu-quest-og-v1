@@ -112,7 +112,6 @@ type UserRepository interface {
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
 	UpdateInsertInstructorAvailability(ctx context.Context, availability *domain.InstructorAvaiabilityWithProfileID) (*domain.InstructorAvaiabilityWithProfileID, error)
-	GetAllUsers(ctx context.Context) ([]*domain.UserList, error)
 	GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error)
 	GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error)
 	GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error)
@@ -132,6 +131,8 @@ type UserRepository interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error
+	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
+	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 }
 
 type UserService interface {
@@ -197,7 +198,7 @@ type UserService interface {
 	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID, removedDays []string) ([]domain.InstructorAvailability, error)
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
-	GetAllUsers(ctx context.Context) ([]*domain.UserList, error)
+
 	GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error)
 	GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error)
 	GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error)
@@ -216,4 +217,7 @@ type UserService interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorOverallRating(ctx context.Context) error
+	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
+	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
+	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 }

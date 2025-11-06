@@ -22,9 +22,160 @@ type SessionRepostory struct {
 func NewSessionRepository(db *postgres.DB) *SessionRepostory {
 	return &SessionRepostory{DB: db}
 }
+func (r *SessionRepostory) GetInstructorsCursor(ctx context.Context, search string, limit uint64, cursorCreatedAt string, cursorID string) ([]domain.InstructorProfile, error) {
 
-func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.InstructorProfile, error) {
-	query, args, err := sq.
+	queryBuilder := sq.
+		Select(
+			"IP.ID",
+			"IP.PROFILE_ID",
+			"IP.INSTRUCTOR_RATING",
+			"IP.YEARS_OF_EXPERIENCE",
+			"IP.INTRODUCTION_VIDEO_URL",
+			"IP.CREATED_AT",
+			"P.PROFILE_PIC",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.BIO",
+			"P.COUNTRY",
+			"CASE WHEN COUNT(L.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT L.NAME), NULL), ',') END AS languages",
+			"CASE WHEN COUNT(CAT.NAME) = 0 THEN '{}' ELSE ARRAY_TO_STRING(ARRAY_REMOVE(ARRAY_AGG(DISTINCT CAT.NAME), NULL), ',') END AS categories",
+			"PR.HOURLY_BASE_RATE",
+		).
+		From("INSTRUCTOR_PROFILE IP").
+		LeftJoin("PROFILE P ON IP.PROFILE_ID = P.ID").
+		LeftJoin("INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID").
+		LeftJoin("INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID").
+		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
+		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
+		LeftJoin("COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID").
+		InnerJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
+		Where("P.deleted_at IS NULL")
+
+	if search != "" {
+		search = strings.TrimSpace(search)
+		ilikePattern := "%" + search + "%"
+
+		searchCondition := sq.Or{
+
+			sq.ILike{"P.FIRSTNAME": search},
+			sq.ILike{"P.LASTNAME": search},
+			sq.ILike{"CAT.NAME": search},
+
+			sq.ILike{"P.FIRSTNAME": ilikePattern},
+			sq.ILike{"P.LASTNAME": ilikePattern},
+			sq.ILike{"CAT.NAME": ilikePattern},
+
+			sq.Expr("similarity(P.FIRSTNAME, ?) > 0.3", search),
+			sq.Expr("similarity(P.LASTNAME, ?) > 0.3", search),
+			sq.Expr("similarity(CAT.NAME, ?) > 0.3", search),
+
+			sq.Expr("soundex(P.FIRSTNAME) = soundex(?)", search),
+			sq.Expr("soundex(P.LASTNAME) = soundex(?)", search),
+			sq.Expr("soundex(CAT.NAME) = soundex(?)", search),
+		}
+		queryBuilder = queryBuilder.Where(searchCondition)
+	}
+
+	if cursorCreatedAt != "" && cursorID != "" {
+		queryBuilder = queryBuilder.Where(
+			sq.Expr("(IP.CREATED_AT, IP.ID) < (?, ?)", cursorCreatedAt, cursorID),
+		)
+	}
+
+	query, args, err := queryBuilder.
+		GroupBy(
+			"IP.ID",
+			"IP.PROFILE_ID",
+			"IP.INSTRUCTOR_RATING",
+			"IP.YEARS_OF_EXPERIENCE",
+			"IP.INTRODUCTION_VIDEO_URL",
+			"IP.CREATED_AT",
+			"P.PROFILE_PIC",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.BIO",
+			"P.COUNTRY",
+			"PR.HOURLY_BASE_RATE",
+		).
+		OrderBy("IP.CREATED_AT DESC", "IP.ID DESC").
+		Limit(limit).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL: %w", err)
+	}
+
+	fmt.Println("Query:", query)
+	fmt.Println("Args:", args)
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+	defer rows.Close()
+
+	var instructors []domain.InstructorProfile
+
+	for rows.Next() {
+		var instructor domain.InstructorProfile
+		var languagesStr, videoURL sql.NullString
+		var categoriesStr sql.NullString
+		var rating sql.NullFloat64
+		var hourlyRate sql.NullFloat64
+
+		err = rows.Scan(
+			&instructor.ID,
+			&instructor.ProfileID,
+			&rating,
+			&instructor.YearsOfExperience,
+			&videoURL,
+			&instructor.CreatedAt,
+			&instructor.ProfilePic,
+			&instructor.FirstName,
+			&instructor.LastName,
+			&instructor.Bio,
+			&instructor.Country,
+			&languagesStr,
+			&categoriesStr,
+			&hourlyRate,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+
+		if videoURL.Valid {
+			instructor.IntroductionVideo = videoURL.String
+		}
+		if rating.Valid {
+			instructor.InstructorRating = rating.Float64
+		}
+		if hourlyRate.Valid {
+			instructor.HourlyBaseRate = hourlyRate.Float64
+		}
+		if languagesStr.Valid && languagesStr.String != "" {
+			instructor.Languages = strings.Split(languagesStr.String, ",")
+		} else {
+			instructor.Languages = []string{}
+		}
+		if categoriesStr.Valid && categoriesStr.String != "" {
+			instructor.Categories = strings.Split(categoriesStr.String, ",")
+		} else {
+			instructor.Categories = []string{}
+		}
+
+		instructors = append(instructors, instructor)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("row iteration error: %w", err)
+	}
+
+	return instructors, nil
+}
+
+func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([]domain.InstructorProfile, error) {
+	queryBuilder := sq.
 		Select(
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
@@ -46,8 +197,32 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
 		LeftJoin("COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID").
-		Where("P.deleted_at IS NULL").
 		InnerJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
+		Where("P.deleted_at IS NULL")
+
+	if search != "" {
+		searchCondition := sq.Or{
+
+			sq.ILike{"P.FIRSTNAME": search},
+			sq.ILike{"P.LASTNAME": search},
+			sq.ILike{"CAT.NAME": search},
+
+			sq.ILike{"P.FIRSTNAME": "%" + search + "%"},
+			sq.ILike{"P.LASTNAME": "%" + search + "%"},
+			sq.ILike{"CAT.NAME": "%" + search + "%"},
+
+			sq.Expr("similarity(P.FIRSTNAME, ?) > 0.3", search),
+			sq.Expr("similarity(P.LASTNAME, ?) > 0.3", search),
+			sq.Expr("similarity(CAT.NAME, ?) > 0.3", search),
+
+			sq.Expr("soundex(P.FIRSTNAME) = soundex(?)", search),
+			sq.Expr("soundex(P.LASTNAME) = soundex(?)", search),
+			sq.Expr("soundex(CAT.NAME) = soundex(?)", search),
+		}
+		queryBuilder = queryBuilder.Where(searchCondition)
+	}
+
+	query, args, err := queryBuilder.
 		GroupBy(
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
@@ -62,6 +237,9 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 		).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
+	fmt.Println(query)
+	fmt.Println(args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}
@@ -130,7 +308,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context) ([]domain.Instruc
 
 	return instructors, nil
 }
-
 func (r *SessionRepostory) GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
 	query := `
 		SELECT

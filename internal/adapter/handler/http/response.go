@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"time"
 
@@ -825,4 +826,151 @@ func newLoginResponse(success bool, message string, accessToken any) response {
 func loginSuccess(ctx *gin.Context, accessToken any) {
 	rsp := newLoginResponse(true, "Successfully logged in", accessToken)
 	ctx.JSON(http.StatusOK, rsp)
+}
+
+type UserListResponse struct {
+	ID        string `json:"id"`
+	FirstName string `json:"firstname"`
+	LastName  string `json:"lastname"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
+	Status    string `json:"status"`
+	Joined    string `json:"joined_at"`
+}
+
+type Pagination struct {
+	Page       uint64 `json:"page"`
+	Size       uint64 `json:"size"`
+	TotalCount int    `json:"total_count,omitempty"`
+	TotalPages int    `json:"total_pages,omitempty"`
+}
+
+type PaginatedUsersResponse struct {
+	Message    string             `json:"message"`
+	Success    bool               `json:"success"`
+	Data       []UserListResponse `json:"data"`
+	Pagination Pagination         `json:"pagination"`
+}
+
+func NewPaginatedUsersResponse(users []*domain.UserList, page, size uint64) PaginatedUsersResponse {
+	var list []UserListResponse
+
+	for _, u := range users {
+		list = append(list, UserListResponse{
+			ID:        u.ID.String(),
+			FirstName: u.FirstName,
+			LastName:  u.LastName,
+			Email:     u.Email,
+			Role:      u.Role,
+			Status:    u.Status,
+			Joined:    u.Joined.Format("2006-01-02"),
+		})
+	}
+
+	pagination := Pagination{
+		Page: page,
+		Size: size,
+	}
+	result := PaginatedUsersResponse{
+		Success:    true,
+		Message:    "Success",
+		Data:       list,
+		Pagination: pagination,
+	}
+
+	return result
+}
+
+type AdminInstructorListResponse struct {
+	ID               string    `json:"id"`
+	FirstName        string    `json:"first_name"`
+	LastName         string    `json:"last_name"`
+	Email            string    `json:"email"`
+	CourseCategories []string  `json:"course_categories"`
+	Submitted        time.Time `json:"submitted"`
+	IsVerified       bool      `json:"is_verified"`
+}
+
+type PaginationForInstructorList struct {
+	Page       uint64 `json:"page"`
+	Size       uint64 `json:"size"`
+	TotalCount int    `json:"total_count"`
+	TotalPages int    `json:"total_pages"`
+}
+
+type PaginatedAdminInstructorListResponse struct {
+	Message    string                        `json:"message"`
+	Success    bool                          `json:"success"`
+	Data       []AdminInstructorListResponse `json:"data"`
+	Pagination PaginationForInstructorList   `json:"pagination"`
+}
+
+func NewPaginatedAdminInstructorListResponse(instructors []*domain.AdminInstructorList, page, size uint64, total int) PaginatedAdminInstructorListResponse {
+	var list []AdminInstructorListResponse
+	for _, i := range instructors {
+		list = append(list, AdminInstructorListResponse{
+			ID:         i.ID.String(),
+			FirstName:  i.FirstName,
+			LastName:   i.LastName,
+			Email:      i.Email,
+			Submitted:  i.Submitted,
+			IsVerified: i.IsVerifed,
+		})
+	}
+
+	return PaginatedAdminInstructorListResponse{
+		Success: true,
+		Message: "Success",
+		Data:    list,
+		Pagination: PaginationForInstructorList{
+			Page:       page,
+			Size:       size,
+			TotalCount: total,
+			TotalPages: int(math.Ceil(float64(total) / float64(size))),
+		},
+	}
+}
+
+type CourseListForAdminResponse struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	FirstName string    `json:"firstname"`
+	LastName  string    `json:"lastname"`
+	Category  string    `json:"category"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type PaginatedCourseListForAdminResponse struct {
+	Success    bool                         `json:"success"`
+	Message    string                       `json:"message"`
+	Data       []CourseListForAdminResponse `json:"data"`
+	Pagination Pagination                   `json:"pagination"`
+}
+
+func NewPaginatedCourseListForAdminResponse(courses []*domain.CourseListForAdmin, page, size uint64, total int) PaginatedCourseListForAdminResponse {
+	var list []CourseListForAdminResponse
+	for _, c := range courses {
+		list = append(list, CourseListForAdminResponse{
+			ID:        c.ID.String(),
+			Title:     c.Title,
+			Status:    c.Status,
+			FirstName: c.FirstName,
+			LastName:  c.LastName,
+			Category:  c.Category,
+			UpdatedAt: c.UpdatedAt,
+		})
+	}
+
+	return PaginatedCourseListForAdminResponse{
+		Success: true,
+		Message: "Success",
+		Data:    list,
+		Pagination: Pagination{
+			Page:       page,
+			Size:       size,
+			TotalCount: total,
+			TotalPages: int(math.Ceil(float64(total) / float64(size))),
+		},
+	}
 }

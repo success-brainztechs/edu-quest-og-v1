@@ -35,11 +35,13 @@ type Edu struct {
 }
 
 type InstructorProfile struct {
+	ID                uuid.UUID         `json:"id"`
 	ProfileID         uuid.UUID         `json:"profile_id"`
 	InstructorRating  float64           `json:"instructor_rating"`
 	YearsOfExperience string            `json:"years_of_experience"`
 	IntroductionVideo string            `json:"introduction_video_url"`
 	ProfilePic        string            `json:"profile_pic"`
+	CreatedAt         time.Time         `json:"created_at"`
 	FirstName         string            `json:"firstname"`
 	LastName          string            `json:"lastname"`
 	Bio               string            `json:"bio"`
@@ -148,4 +150,15 @@ type AdminStats struct {
 	AdminStaff    int `json:"admin_users"`
 	PlatformUsers int `json:"platform_users"`
 	ActiveUsers   int `json:"active_users"`
+}
+type InstructorCursorPagination struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
+type PaginatedInstructorsResponse struct {
+	Instructors []InstructorProfile `json:"instructors"`
+	HasMore     bool                `json:"has_more"`
+	PreviousURL string              `json:"previous_cursor,omitempty"`
+	NextURL     string              `json:"next_cursor,omitempty"`
 }

@@ -89,18 +89,6 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 		return nil, err
 	}
 
-	// Create additional (empty) Instructor Profile if role is instructor
-	if user.RoleType == "ROLE_INSTRUCTOR" {
-		err = s.repo.CreateEmptyInstructorProfile(ctx, user.Profile.ID)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	s.JobService.CreateJob("proceess-signup-email", domain.JobPayload{
-		Profile: *user,
-	})
-
 	go func(s *UserService, u *domain.UserAggregate) {
 
 		ctx := context.Background()
@@ -142,6 +130,13 @@ func (s *UserService) Register(ctx context.Context, user *domain.UserAggregate) 
 			log.Printf("notification created for user %s\n", u.User.UserName)
 		}
 	}(s, user)
+	// Create additional (empty) Instructor Profile if role is instructor
+	if user.RoleType == "ROLE_INSTRUCTOR" {
+		err = s.repo.CreateEmptyInstructorProfile(ctx, user.Profile.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return user, nil
 }
 
@@ -1071,8 +1066,8 @@ func (s *UserService) GetInstructorAvailability(ctx context.Context, tutorID uui
 func (s *UserService) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
 	return s.repo.DeleteInstructorAvailability(ctx, ID)
 }
-func (s *UserService) GetAllUsers(ctx context.Context) ([]*domain.UserList, error) {
-	return s.repo.GetAllUsers(ctx)
+func (s *UserService) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error) {
+	return s.repo.GetAllUsers(ctx, page, size, searchTerm, roleType)
 }
 func (s *UserService) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {
 	return s.repo.GetUsersDetailsFromID(ctx, id)
@@ -1080,6 +1075,11 @@ func (s *UserService) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (
 func (s *UserService) GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error) {
 	return s.repo.GetUserStatsForAdmin(ctx)
 }
+func (s *UserService) GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error) {
+
+	return s.repo.GetInstructorsForAdminPaginated(ctx, searchTerm, page, size)
+}
+
 func (s *UserService) GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error) {
 	return s.repo.GetInstructorListForAdmin(ctx)
 }
@@ -1191,6 +1191,9 @@ func (s *UserService) IsEmailVerified(ctx context.Context, userID uuid.UUID) (bo
 }
 func (s *UserService) GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
 	return s.repo.GetInstructorProfileIDFromCourseID(ctx, courseID)
+}
+func (s *UserService) GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	return s.repo.GetInstructorProfileIdByUserId(ctx, id)
 }
 func (s *UserService) UpdateInstructorOverallRating(ctx context.Context) error {
 

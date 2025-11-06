@@ -10,9 +10,14 @@ import (
 type PaymentRepository interface {
 	CreatePaymentRecord(ctx context.Context, payment *domain.Payment) (uuid.UUID, error)
 	GetTotalRevenue(ctx context.Context, userID uuid.UUID) (float64, error)
+	CreateBankRecord(ctx context.Context, bankDetails *domain.BankRecord) (uuid.UUID, error)
+	CreateWithdrawalRequest(ctx context.Context, w *domain.WithdrawalRequest) error
 }
 
 type PaymentService interface {
 	CreatePaymentRecord(ctx context.Context, payment *domain.Payment) (uuid.UUID, error)
 	GetTotalRevenue(ctx context.Context, userID uuid.UUID) (float64, error)
+	CreateBankRecord(ctx context.Context, bank *domain.BankRecord) (uuid.UUID, error)
+	CalculateWithdrawal(ctx context.Context, instructorID uuid.UUID, amount float64) (*domain.WithdrawalCalculation, error)
+	RequestWithdrawal(ctx context.Context, input *domain.RequestWithdrawalInput) error
 }

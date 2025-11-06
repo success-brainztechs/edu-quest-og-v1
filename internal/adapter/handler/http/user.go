@@ -2,7 +2,9 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -13,18 +15,20 @@ import (
 )
 
 type UserHandler struct {
-	auth_svc     port.AuthService
-	svc          port.UserService
-	awsService   port.AwsService
-	notification port.NotificationService
+	auth_svc       port.AuthService
+	svc            port.UserService
+	awsService     port.AwsService
+	notification   port.NotificationService
+	paymentService port.PaymentService
 }
 
-func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService, notifSer port.NotificationService) *UserHandler {
+func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService, notifSer port.NotificationService, paymentService port.PaymentService) *UserHandler {
 	return &UserHandler{
-		svc:          service,
-		auth_svc:     auth_service,
-		awsService:   awsService,
-		notification: notifSer,
+		svc:            service,
+		auth_svc:       auth_service,
+		awsService:     awsService,
+		notification:   notifSer,
+		paymentService: paymentService,
 	}
 }
 
@@ -1151,14 +1155,27 @@ func (h *UserHandler) DeleteUser(ctx *gin.Context) {
 
 }
 func (h *UserHandler) GetAllUsers(ctx *gin.Context) {
+	pageParam := ctx.DefaultQuery("page", "1")
+	sizeParam := ctx.DefaultQuery("size", "10")
+	searchTerm := ctx.DefaultQuery("searchTerm", "")
+	roleType := ctx.DefaultQuery("role_type", "")
+	page, err := strconv.ParseUint(pageParam, 10, 64)
+	if err != nil || page == 0 {
+		page = 1
+	}
 
-	users, err := h.svc.GetAllUsers(ctx)
+	size, err := strconv.ParseUint(sizeParam, 10, 64)
+	if err != nil || size == 0 {
+		size = 3
+	}
+	users, err := h.svc.GetAllUsers(ctx, page, size, searchTerm, roleType)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
+	data := NewPaginatedUsersResponse(users, page, size)
 
-	handleSuccess(ctx, users)
+	ctx.JSON(http.StatusOK, data)
 }
 func (h *UserHandler) GetAllUsersFromID(ctx *gin.Context) {
 	id := ctx.Param("id")
@@ -1196,6 +1213,29 @@ func (h *UserHandler) GetInstructorListForAdmin(ctx *gin.Context) {
 	}
 
 	handleSuccess(ctx, list)
+}
+func (h *UserHandler) GetInstructorsListForAdmin(ctx *gin.Context) {
+	pageParam := ctx.DefaultQuery("page", "1")
+	sizeParam := ctx.DefaultQuery("size", "10")
+	searchTerm := ctx.DefaultQuery("search", "")
+
+	page, err := strconv.ParseUint(pageParam, 10, 64)
+	if err != nil || page == 0 {
+		page = 1
+	}
+	size, err := strconv.ParseUint(sizeParam, 10, 64)
+	if err != nil || size == 0 {
+		size = 10
+	}
+
+	instructors, total, err := h.svc.GetInstructorsForAdminPaginated(ctx, searchTerm, page, size)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := NewPaginatedAdminInstructorListResponse(instructors, page, size, total)
+	ctx.JSON(http.StatusOK, resp)
 }
 
 func (h *UserHandler) GetStudentListForInstructor(ctx *gin.Context) {
@@ -1312,11 +1352,123 @@ func (h *UserHandler) RequestToVerifyPhoneNumber(ctx *gin.Context) {
 	err := ctx.ShouldBindJSON(&req)
 	if err != nil {
 
-		handleError(ctx, err)
+		validationError(ctx, err)
+		return
 	}
 
 	err = h.svc.RequestToVerifyPhoneNumber(ctx, req.ProfileID)
 
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+type BankRequest struct {
+	AccountHolderName string `json:"account_holder_name"`
+	BankName          string `json:"bank_name"`
+	AccountNumber     string `json:"account_number"`
+	AccountType       string `json:"account_type"`
+}
+
+func (h *UserHandler) CreateBankRecord(ctx *gin.Context) {
+	var req BankRequest
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	err := ctx.BindJSON(&req)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+	bankrequest := &domain.BankRecord{
+		AccountHolderName:   req.AccountHolderName,
+		BankName:            req.BankName,
+		AccountNumber:       req.AccountNumber,
+		AccountType:         req.AccountType,
+		InstructorProfileId: userPayload.UserId,
+	}
+	Id, err := h.paymentService.CreateBankRecord(ctx, bankrequest)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, Id)
+
+}
+func (h *UserHandler) CalculateWithdrawal(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	amountParam := ctx.Query("amount")
+
+	var amount float64
+	_, err := fmt.Sscanf(amountParam, "%f", &amount)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	result, err := h.paymentService.CalculateWithdrawal(ctx, userPayload.UserId, amount)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, result)
+}
+
+type WithdrawalInputRequest struct {
+	Amount        float64 `json:"amount" binding:"required"`
+	PaymentMethod string  `json:"payment_method" binding:"required"`
+	Notes         string  `json:"notes"`
+}
+
+func (h *UserHandler) RequestWithdrawal(ctx *gin.Context) {
+	var req WithdrawalInputRequest
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		handleError(ctx, err)
+		return
+	}
+	input := domain.RequestWithdrawalInput{
+		InstructorProfileID: userPayload.UserId,
+		Amount:              req.Amount,
+		PaymentMethod:       req.PaymentMethod,
+		Notes:               req.Notes,
+	}
+
+	err := h.paymentService.RequestWithdrawal(ctx, &input)
 	if err != nil {
 		handleError(ctx, err)
 		return

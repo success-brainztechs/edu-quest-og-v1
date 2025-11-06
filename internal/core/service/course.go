@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -1058,6 +1060,91 @@ func (s *CourseService) GetAllCourse(ctx context.Context, categoryParam, userPar
 	return receivedCourses, count, nil
 
 }
+func (s *CourseService) GetAllCourseCursor(ctx context.Context, categoryParam, userParam, searchTerm, cursor string, limit uint64) (*domain.PaginatedCoursesResponse, error) {
+
+	var categoryIDs []string
+	var userIDs []string
+
+	if categoryParam != "" {
+		categoryIDs = strings.Split(categoryParam, ",")
+	}
+	if userParam != "" {
+		userIDs = strings.Split(userParam, ",")
+	}
+
+	var cursorCreatedAt string
+	var cursorID string
+	if cursor != "" {
+		decoded, err := base64.StdEncoding.DecodeString(cursor)
+		if err != nil {
+			return nil, fmt.Errorf("invalid cursor format: %w", err)
+		}
+		var cursorData domain.CursorPagination
+		if err := json.Unmarshal(decoded, &cursorData); err != nil {
+			return nil, fmt.Errorf("invalid cursor data: %w", err)
+		}
+		cursorCreatedAt = cursorData.CreatedAt.Format(time.RFC3339Nano)
+		cursorID = cursorData.ID.String()
+	}
+
+	fetchLimit := limit + 1
+	courses, err := s.repo.GetAllCourseCursor(ctx, categoryIDs, userIDs, fetchLimit, searchTerm, cursorCreatedAt, cursorID)
+	if err != nil {
+		return nil, err
+	}
+
+	hasMore := len(courses) > int(limit)
+	if hasMore {
+
+		courses = courses[:limit]
+	}
+
+	for i := range courses {
+		if courses[i].CoverImage != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(courses[i].CoverImage)
+			if err != nil {
+				return nil, err
+			}
+			courses[i].CoverImage = presignedURL
+		}
+	}
+
+	resp := &domain.PaginatedCoursesResponse{
+		Courses: courses,
+		HasMore: hasMore,
+	}
+
+	if len(courses) > 0 {
+		last := courses[len(courses)-1]
+
+		if hasMore {
+			nextCursorData, err := json.Marshal(map[string]any{
+				"created_at": last.CreatedAt,
+				"id":         last.ID,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("failed to marshal next cursor: %w", err)
+			}
+			nextCursor := base64.StdEncoding.EncodeToString(nextCursorData)
+			resp.NextURL = nextCursor
+		}
+
+		if cursor != "" {
+			first := courses[0]
+			prevCursorData, err := json.Marshal(map[string]any{
+				"created_at": first.CreatedAt,
+				"id":         first.ID,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("failed to marshal prev cursor: %w", err)
+			}
+			prevCursor := base64.StdEncoding.EncodeToString(prevCursorData)
+			resp.PreviousURL = prevCursor
+		}
+	}
+
+	return resp, nil
+}
 func (s *CourseService) GetCourseDetailsForStudent(ctx context.Context, courseID uuid.UUID) (*domain.CourseDetailsForStudent, error) {
 
 	receivedCourse, err := s.repo.GetCourseDetailsForStudent(ctx, courseID)
@@ -1239,6 +1326,15 @@ func (s *CourseService) GetLanguagesAndCategories(ctx context.Context) ([]*domai
 
 	return langs, cats, nil
 }
+func (s *CourseService) GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error) {
+
+	cats, err := s.repo.GetCourseCategories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return cats, nil
+
+}
 
 func (s *CourseService) GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error) {
 
@@ -1291,4 +1387,7 @@ func (s *CourseService) GetCourseListForAdmin(ctx context.Context) ([]*domain.Co
 }
 func (s *CourseService) UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error {
 	return s.repo.UpdateCourseUpdatedAt(ctx, courseID)
+}
+func (s *CourseService) GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error) {
+	return s.repo.GetCourseListForAdminPagination(ctx, searchTerm, page, size)
 }

@@ -22,3 +22,48 @@ type Payment struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 	DeletedAt     time.Time `json:"deleted_at,omitempty"`
 }
+type BankRecord struct {
+	Id                  uuid.UUID `json:"id"`
+	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
+	AccountHolderName   string    `json:"account_holder_name"`
+	BankName            string    `json:"bank_name"`
+	AccountNumber       string    `json:"account_number"`
+	AccountType         string    `json:"account_type"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+	DeletedAt           time.Time `json:"deleted_at"`
+}
+
+type WithdrawalRequest struct {
+	ID                  uuid.UUID `json:"id"`
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	GrossAmount         float64   `json:"gross_amount"`
+	PlatformFee         float64   `json:"platform_fee"`
+	TaxWithholding      float64   `json:"tax_withholding"`
+	ProcessingFee       float64   `json:"processing_fee"`
+	NetAmount           float64   `json:"net_amount"`
+	PaymentMethod       string    `json:"payment_method"`
+	Notes               string    `json:"notes"`
+	Status              string    `json:"status"`
+	RequestedAmount     float64   `json:"requested_amount"`
+	RequestedAt         time.Time `json:"requested_at"`
+	ProcessedAt         time.Time `json:"processed_at"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+type WithdrawalCalculation struct {
+	GrossAmount      float64 `json:"gross_amount"`
+	PlatformFee      float64 `json:"platform_fee"`
+	TaxWithholding   float64 `json:"tax_withholding"`
+	ProcessingFee    float64 `json:"processing_fee"`
+	NetAmount        float64 `json:"net_amount"`
+	AvailableBalance float64 `json:"available_balance"`
+}
+
+type RequestWithdrawalInput struct {
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	Amount              float64   `json:"amount" binding:"required"`
+	PaymentMethod       string    `json:"payment_method" binding:"required"`
+	Notes               string    `json:"notes"`
+}
