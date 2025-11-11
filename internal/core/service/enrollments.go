@@ -78,14 +78,28 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	if err != nil {
 		return nil, nil, err
 	}
-	err = Ens.courseRepo.UpdateEnrolledStudents(ctx, e.CourseID)
-	if err != nil {
-		return nil, nil, err
-	}
 	courseWithInstructorDetail, err := Ens.courseRepo.GetCourseWithInstructorByID(ctx, cp.CourseID)
 	if err != nil {
 		return nil, nil, err
 	}
+	UpdateRevenue := domain.UpdateRevenueAmount{
+		InstructorProfileID: courseWithInstructorDetail.InstructorProfileID,
+		Amount:              *price,
+	}
+	err = Ens.PaymentService.AddAvailableRevenue(ctx, &UpdateRevenue)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = Ens.PaymentService.AddToTotalRevenue(ctx, &UpdateRevenue)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	err = Ens.courseRepo.UpdateEnrolledStudents(ctx, e.CourseID)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	courseDetail, err := Ens.courseRepo.GetCourseByID(ctx, cp.CourseID)
 	if err != nil {
 		return nil, nil, err
@@ -111,7 +125,7 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 			},
 			Metadata: domain.MapType{
 				"body": map[string]any{
-					"Message": fmt.Sprintf("Hi %s \n\n ou’re enrolled in %s ! Welcome to your new course.\n\n \n Whats inside the course\n\n %s ", studentProfile.FirstName, courseDetail.CourseTitle, courseDetail.CourseDescription),
+					"Message": fmt.Sprintf("Hi %s \n\n you’re enrolled in %s ! Welcome to your new course.\n\n \n Whats inside the course\n\n %s ", studentProfile.FirstName, courseDetail.CourseTitle, courseDetail.CourseDescription),
 				},
 			},
 		}

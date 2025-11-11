@@ -22,6 +22,7 @@ var (
 	ErrExisitingEmail        = errors.New("email already exists")
 	ErrBadVideoRequest       = errors.New("video_request is required for type 'video' and type video")
 	ErrBadPdfRequest         = errors.New("video_request is required for type 'pdf' and type pdf")
+	ErrHasPaymentRequest     = errors.New("user has an existing withdrawal request. you canot request when you have an active withdrawal request")
 	ErrEnrollement           = errors.New("email should be verified to enroll to any course")
 	ErrSessionBooking        = errors.New("email should be verified to book a session")
 	ErrEmailPhoneNotVerified = errors.New("email or phone should be verified")

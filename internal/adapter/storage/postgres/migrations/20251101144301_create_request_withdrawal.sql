@@ -15,6 +15,7 @@ CREATE TABLE withdrawal_requests (
     status VARCHAR(50) NOT NULL DEFAULT 'pending',
     requested_at TIMESTAMP NOT NULL DEFAULT NOW(),
     processed_at TIMESTAMP,
+    processed_by UUID,
     
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),

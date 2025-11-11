@@ -67,3 +67,27 @@ type RequestWithdrawalInput struct {
 	PaymentMethod       string    `json:"payment_method" binding:"required"`
 	Notes               string    `json:"notes"`
 }
+type UpdateRevenueAmount struct {
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	Amount              float64   `json:"amount" binding:"required"`
+}
+type WithdrawalRequestDetails struct {
+	ID                  uuid.UUID `json:"id"`
+	GrossAmount         float64   `json:"gross_amount"`
+	PlatformFee         float64   `json:"platform_fee"`
+	TaxWithholding      float64   `json:"tax_withholding"`
+	ProcessingFee       float64   `json:"processing_fee"`
+	NetAmount           float64   `json:"net_amount"`
+	Status              string    `json:"status"`
+	RequestedAt         time.Time `json:"requested_at"`
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	Email               string    `json:"email"`
+}
+type UpdatewithdrawalRequest struct {
+	RequestedAmount     float64   `json:"requested_amount"`
+	AdminID             uuid.UUID `json:"admin_id"`
+	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
+	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
+}

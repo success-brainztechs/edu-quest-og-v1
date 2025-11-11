@@ -81,10 +81,12 @@ func (s *SessionService) GetInstructorProfileFromProfileID(ctx context.Context, 
 func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *domain.Bookings) (*domain.Bookings, error) {
 	TutorPrice, err := s.repo.GetInstructorPriceFromProfileID(ctx, booking.TutorID)
 	if err != nil {
+
 		return nil, err
 	}
 	TutorUserID, err := s.userService.GetUserIdByProfileId(ctx, booking.TutorID)
 	if err != nil {
+
 		return nil, err
 	}
 	booking.TutorID = *TutorUserID
@@ -94,14 +96,35 @@ func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *doma
 
 	ok, err := s.userService.IsEmailVerified(ctx, booking.StudentID)
 	if err != nil {
+
 		return nil, err
 	}
 	if !ok {
 		return nil, domain.ErrSessionBooking
 	}
 
+	InstructorProfileId, err := s.userService.GetInstructorProfileIdByUserId(ctx, *TutorUserID)
+	if err != nil {
+
+		return nil, err
+	}
+	UpdateRevenue := &domain.UpdateRevenueAmount{
+		InstructorProfileID: *InstructorProfileId,
+		Amount:              booking.SessionPrice}
+
+	err = s.PaymentService.AddAvailableRevenue(ctx, UpdateRevenue)
+	if err != nil {
+
+		return nil, err
+	}
+	err = s.PaymentService.AddToTotalRevenue(ctx, UpdateRevenue)
+	if err != nil {
+		return nil, err
+	}
+
 	_, err = s.repo.CreateSessionBooking(ctx, booking)
 	if err != nil {
+
 		return nil, err
 	}
 
@@ -117,6 +140,7 @@ func (s *SessionService) CreateSessionBooking(ctx context.Context, booking *doma
 
 	_, err = s.PaymentService.CreatePaymentRecord(ctx, &payment)
 	if err != nil {
+
 		return nil, err
 	}
 	go func(booking *domain.Bookings) {
@@ -269,10 +293,8 @@ func (s *SessionService) GetSessionSummary(ctx context.Context) (*domain.Booking
 }
 func (s *SessionService) GetInstructorsCursor(ctx context.Context, search string, cursor string, limit uint64) (*domain.PaginatedInstructorsResponse, error) {
 
-	// Sanitize search input
 	search = strings.TrimSpace(search)
 
-	// Parse cursor
 	var cursorCreatedAt string
 	var cursorID string
 	if cursor != "" {

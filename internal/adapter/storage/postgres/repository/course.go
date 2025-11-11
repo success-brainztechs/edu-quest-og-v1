@@ -314,8 +314,6 @@ func (cr *CourseRepository) GetCourseListForAdminPagination(ctx context.Context,
 	if err != nil {
 		return nil, 0, err
 	}
-	fmt.Println(sqlStr)
-	fmt.Println(args...)
 
 	rows, err := cr.DB.Query(ctx, sqlStr, args...)
 	if err != nil {
@@ -362,9 +360,11 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 			"P.EMAIL",
 			"P.PHONENUMBER",
 			"P.USER_ID",
+			"IP.ID",
 		).
 		From("COURSES AS C").
 		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
 		Where(sq.Eq{"C.ID": courseID}).
 		Where("C.DELETED_AT IS NULL").
 		PlaceholderFormat(sq.Dollar).
@@ -389,6 +389,7 @@ func (cr *CourseRepository) GetCourseWithInstructorByID(ctx context.Context, cou
 		&course.Instructor.Email,
 		&course.Instructor.PhoneNumber,
 		&course.Instructor.UserID,
+		&course.InstructorProfileID,
 	)
 
 	if err != nil {
@@ -1480,8 +1481,7 @@ func (cr *CourseRepository) GetAllCourse(ctx context.Context, categoryIDs []stri
 	if err != nil {
 		return nil, 0, err
 	}
-	fmt.Println(sqlQuery)
-	fmt.Println(args...)
+
 	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
 
 	if err != nil {
@@ -2042,6 +2042,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"V.ID",
 		"V.TITLE AS VIDEO_TITLE",
 		"CASE WHEN L.PREVIEW = TRUE THEN V.VIDEO_URL ELSE NULL END AS VIDEO_URL",
+		"CASE WHEN L.PREVIEW = TRUE THEN V.PLAYBACK_ID ELSE NULL END AS VIDEO_PLAYBACK_ID",
 		"PDF.ID",
 		"PDF.TITLE AS PDF_TITLE",
 		"Q.ID AS QUIZ_ID",
@@ -2087,6 +2088,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 	}
 
 	rows, err := cr.DB.Query(ctx, query, args...)
+
 	if err != nil {
 		return nil, err
 	}
@@ -2128,6 +2130,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			videoID             uuid.NullUUID
 			videoTitle          sql.NullString
 			videoURL            sql.NullString
+			videoPlayBackId     sql.NullString
 			pdfID               uuid.NullUUID
 			pdfTitle            sql.NullString
 			quizID              uuid.NullUUID
@@ -2168,6 +2171,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&videoID,
 			&videoTitle,
 			&videoURL,
+			&videoPlayBackId,
 			&pdfID,
 			&pdfTitle,
 			&quizID,
@@ -2240,9 +2244,10 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 
 				if videoID.Valid {
 					lessonAgg.Video = &domain.Video{
-						Id:       videoID.UUID,
-						Title:    videoTitle.String,
-						VideoUrl: videoURL.String,
+						Id:         videoID.UUID,
+						Title:      videoTitle.String,
+						VideoUrl:   videoURL.String,
+						PlaybackID: videoPlayBackId.String,
 					}
 				}
 				if pdfID.Valid {
@@ -2721,6 +2726,7 @@ COURSE_DETAIL AS (
         V.ID AS VIDEO_ID,
         V.TITLE AS VIDEO_TITLE,
         V.VIDEO_URL,
+		V.PLAYBACK_ID,
         PDF.ID AS PDF_ID,
         PDF.TITLE AS PDF_TITLE,
         PDF.PDF_URL
@@ -2775,6 +2781,7 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 	if err != nil {
 		return nil, err
 	}
+
 	defer rows.Close()
 
 	courseMap := make(map[uuid.UUID]*domain.CourseDetailsForAdmin)
@@ -2810,6 +2817,7 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			videoID            uuid.NullUUID
 			videoTitle         sql.NullString
 			videoUrl           sql.NullString
+			videoPlaybackID    sql.NullString
 			pdfID              uuid.NullUUID
 			pdfTitle           sql.NullString
 			pdfUrl             sql.NullString
@@ -2846,6 +2854,7 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			&videoID,
 			&videoTitle,
 			&videoUrl,
+			&videoPlaybackID,
 			&pdfID,
 			&pdfTitle,
 			&pdfUrl,
@@ -2918,9 +2927,10 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 
 				if videoID.Valid {
 					lessonAgg.Video = &domain.Video{
-						Id:       videoID.UUID,
-						Title:    videoTitle.String,
-						VideoUrl: videoUrl.String,
+						Id:         videoID.UUID,
+						Title:      videoTitle.String,
+						VideoUrl:   videoUrl.String,
+						PlaybackID: videoPlaybackID.String,
 					}
 				}
 

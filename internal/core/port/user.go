@@ -100,7 +100,7 @@ type UserRepository interface {
 	IsOTPTokenValid(ctx context.Context, token string) (bool, error)
 	GetUnverifiedProfiles(ctx context.Context) ([]domain.Profile, error)
 	GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
-
+	GetInstructorRevenuefromInstructorProfileId(ctx context.Context, id uuid.UUID) (*float64, error)
 	GetUserIdByProfileId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
@@ -198,7 +198,6 @@ type UserService interface {
 	InsertInstructorAvailability(ctx context.Context, availabilities []domain.InstructorAvailability, userID uuid.UUID, removedDays []string) ([]domain.InstructorAvailability, error)
 	GetInstructorAvailability(ctx context.Context, tutorID uuid.UUID) ([]*domain.InstructorAvaiabilityWithProfileID, error)
 	DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error
-
 	GetUserStatsForAdmin(ctx context.Context) (*domain.AdminStats, error)
 	GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error)
 	GetInstructorListForAdmin(ctx context.Context) ([]*domain.AdminInstructorList, error)

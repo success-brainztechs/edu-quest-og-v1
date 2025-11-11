@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -104,6 +106,144 @@ func (r *PaymentRepository) CreateBankRecord(ctx context.Context, bankDetails *d
 
 	return insertedID, nil
 }
+
+func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("WITHDRAWAL_REQUESTS").
+		Where(sq.Eq{
+			"INSTRUCTOR_PROFILE_ID": instructorProfileID,
+			"STATUS":                "pending",
+		}).
+		PlaceholderFormat(squirrel.Dollar).
+		Limit(1).
+		ToSql()
+	if err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
+	if err != nil {
+
+		if err.Error() == "no rows in result set" {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return true, nil
+}
+func (r *PaymentRepository) GetWithdrawalRequestsForAdmin(ctx context.Context) ([]*domain.WithdrawalRequestDetails, error) {
+	query, args, err := sq.
+		Select(
+			"W.ID",
+			"W.GROSS_AMOUNT",
+			"W.PLATFORM_FEE",
+			"W.TAX_WITHHOLDING",
+			"W.PROCESSING_FEE",
+			"W.NET_AMOUNT",
+			"W.STATUS",
+			"W.REQUESTED_AT",
+			"W.INSTRUCTOR_PROFILE_ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+		).
+		From("WITHDRAWAL_REQUESTS W").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var withdrawals []*domain.WithdrawalRequestDetails
+	for rows.Next() {
+		var w domain.WithdrawalRequestDetails
+		err := rows.Scan(
+			&w.ID,
+			&w.GrossAmount,
+			&w.PlatformFee,
+			&w.TaxWithholding,
+			&w.ProcessingFee,
+			&w.NetAmount,
+			&w.Status,
+			&w.RequestedAt,
+			&w.InstructorProfileID,
+			&w.FirstName,
+			&w.LastName,
+			&w.Email,
+		)
+		if err != nil {
+			return nil, err
+		}
+		withdrawals = append(withdrawals, &w)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return withdrawals, nil
+}
+func (r *PaymentRepository) GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error) {
+	query, args, err := sq.
+		Select(
+			"W.ID",
+			"W.GROSS_AMOUNT",
+			"W.PLATFORM_FEE",
+			"W.TAX_WITHHOLDING",
+			"W.PROCESSING_FEE",
+			"W.NET_AMOUNT",
+			"W.STATUS",
+			"W.REQUESTED_AT",
+			"W.INSTRUCTOR_PROFILE_ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+		).
+		From("WITHDRAWAL_REQUESTS W").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		Where(sq.Eq{"W.ID": withdrawalID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var w domain.WithdrawalRequestDetails
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&w.ID,
+		&w.GrossAmount,
+		&w.PlatformFee,
+		&w.TaxWithholding,
+		&w.ProcessingFee,
+		&w.NetAmount,
+		&w.Status,
+		&w.RequestedAt,
+		&w.InstructorProfileID,
+		&w.FirstName,
+		&w.LastName,
+		&w.Email,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &w, nil
+}
+
 func (r *PaymentRepository) CreateWithdrawalRequest(ctx context.Context, w *domain.WithdrawalRequest) error {
 	query, args, err := sq.
 		Insert("withdrawal_requests").
@@ -118,5 +258,75 @@ func (r *PaymentRepository) CreateWithdrawalRequest(ctx context.Context, w *doma
 	}
 
 	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}
+
+func (r *PaymentRepository) MarkWithdrawalAsCompleted(ctx context.Context, req *domain.UpdatewithdrawalRequest) error {
+	query, args, err := sq.
+		Update("withdrawal_requests").
+		Set("status", "completed").
+		Set("processed_at", time.Now()).
+		Set("processed_by", req.AdminID).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": req.WithdrawalID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+func (r *PaymentRepository) AddAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	sql, args, err := sq.
+		Update("instructor_profile").
+		Set("instructor_available_revenue", sq.Expr("instructor_available_revenue + ?", data.Amount)).
+		Where(sq.Eq{"id": data.InstructorProfileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	fmt.Println(sql)
+	fmt.Println(args...)
+
+	_, err = r.DB.Exec(ctx, sql, args...)
+	return err
+}
+func (r *PaymentRepository) SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	sql, args, err := sq.
+		Update("instructor_profile").
+		Set("instructor_available_revenue", sq.Expr("instructor_available_revenue - ?", data.Amount)).
+		Where(sq.Eq{"id": data.InstructorProfileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, sql, args...)
+	return err
+}
+func (r *PaymentRepository) AddToTotalRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	sql, args, err := sq.
+		Update("instructor_profile").
+		Set("instructor_total_revenue", sq.Expr("instructor_available_revenue + ?", data.Amount)).
+		Where(sq.Eq{"id": data.InstructorProfileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, sql, args...)
 	return err
 }

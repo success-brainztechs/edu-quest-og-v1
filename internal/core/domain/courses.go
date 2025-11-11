@@ -112,13 +112,14 @@ type CourseListForEnrolledStudent struct {
 	IsComplted      bool    `json:"is_completed"`
 }
 type CourseWithInstructor struct {
-	ID                uuid.UUID `json:"course_id"`
-	CourseTitle       string    `json:"title"`
-	CourseDescription string    `json:"description"`
-	CourseLevel       string    `json:"level"`
-	CoverImage        string    `json:"cover_image"`
-	Category          uuid.UUID `json:"category_id"`
-	Instructor        Profile   `json:"instructor"`
+	ID                  uuid.UUID `json:"course_id"`
+	CourseTitle         string    `json:"title"`
+	CourseDescription   string    `json:"description"`
+	CourseLevel         string    `json:"level"`
+	CoverImage          string    `json:"cover_image"`
+	Category            uuid.UUID `json:"category_id"`
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	Instructor          Profile   `json:"instructor"`
 }
 type Price struct {
 	CourseID    uuid.UUID

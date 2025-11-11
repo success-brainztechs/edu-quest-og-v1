@@ -682,7 +682,7 @@ func (h *CourseHandler) GetAllCourseCursor(ctx *gin.Context) {
 
 	cursor := ctx.Query("cursor")
 
-	limitStr := ctx.DefaultQuery("limit", "3")
+	limitStr := ctx.Query("limit")
 
 	limit, err := strconv.ParseUint(limitStr, 10, 64)
 	if err != nil || limit == 0 {
@@ -891,6 +891,7 @@ type QuizResponseForStudent struct {
 type VideoResponsForStudentForStudent struct {
 	VideoTitle string `json:"title"`
 	VideoURL   string `json:"content_url"`
+	PlayBackID string `json:"playback_id"`
 }
 type PdfResponsForStudentForStudent struct {
 	PdfTitle string `json:"title"`
@@ -985,6 +986,7 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 					lessonResp.Video = &VideoResponsForStudentForStudent{
 						VideoTitle: lesson.Video.Title,
 						VideoURL:   lesson.Video.VideoUrl,
+						PlayBackID: lesson.Video.PlaybackID,
 					}
 				}
 			case "pdf":

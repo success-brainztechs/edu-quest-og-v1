@@ -13,6 +13,7 @@ type NotificationRepository interface {
 	GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error)
 	MarkAsRead(ctx context.Context, id uuid.UUID) error
 	MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error
+	DeleteNotificationById(ctx context.Context, id uuid.UUID) error
 }
 
 // NotificationService is an interface for interacting with persona-related business logic
@@ -22,6 +23,7 @@ type NotificationService interface {
 	GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error)
 	MarkAsRead(ctx context.Context, id uuid.UUID) error
 	MarkAllNotificationAsRead(ctx context.Context, userID uuid.UUID) error
+	DeleteNotificationById(ctx context.Context, id uuid.UUID) error
 }
 
 type NotificationSender interface {

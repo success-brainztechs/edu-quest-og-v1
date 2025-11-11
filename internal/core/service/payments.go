@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -41,21 +40,26 @@ func (s *PaymentService) CreateBankRecord(ctx context.Context, bankDetails *doma
 
 func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID uuid.UUID, amount float64) (*domain.WithdrawalCalculation, error) {
 
-	availableRevenue, err := s.GetTotalRevenue(ctx, instructorID)
+	instructorProfileId, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, instructorID)
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println("this is revenue", availableRevenue)
-	instructorProfileId, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, instructorID)
+	hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
+	if err != nil {
+		return nil, err
+	}
+	if hasRequest {
+		return nil, domain.ErrHasPaymentRequest
+	}
+	availableRevenue, err := s.userRepo.GetInstructorRevenuefromInstructorProfileId(ctx, *instructorProfileId)
 	if err != nil {
 		return nil, err
 	}
 	if amount <= 0 {
 		return nil, errors.New("amount must be greater than zero")
 	}
-	fmt.Println("this is instructorProfileid", instructorProfileId)
 
-	if amount > availableRevenue {
+	if amount > *availableRevenue {
 		return nil, errors.New("insufficient balance")
 	}
 
@@ -69,7 +73,7 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 		TaxWithholding:   taxWithholding,
 		ProcessingFee:    constants.ProcessingFee,
 		NetAmount:        netAmount,
-		AvailableBalance: availableRevenue,
+		AvailableBalance: *availableRevenue,
 	}, nil
 }
 func (s *PaymentService) RequestWithdrawal(ctx context.Context, input *domain.RequestWithdrawalInput) error {
@@ -99,4 +103,33 @@ func (s *PaymentService) RequestWithdrawal(ctx context.Context, input *domain.Re
 		return err
 	}
 	return nil
+}
+func (s *PaymentService) AddAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	return s.Repo.AddAvailableRevenue(ctx, data)
+}
+func (s *PaymentService) HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error) {
+	return s.Repo.HasActiveWithdrawalRequest(ctx, instructorProfileID)
+}
+func (s *PaymentService) GetWithdrawalRequestsForAdmin(ctx context.Context) ([]*domain.WithdrawalRequestDetails, error) {
+	return s.Repo.GetWithdrawalRequestsForAdmin(ctx)
+}
+
+func (s *PaymentService) SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	return s.Repo.SubtractAvailableRevenue(ctx, data)
+}
+func (s *PaymentService) MarkWithdrawalAsCompleted(ctx context.Context, req *domain.UpdatewithdrawalRequest) error {
+	err := s.Repo.SubtractAvailableRevenue(ctx, &domain.UpdateRevenueAmount{
+		InstructorProfileID: req.InstructorProfileId,
+		Amount:              req.RequestedAmount})
+	if err != nil {
+		return err
+	}
+	return s.Repo.MarkWithdrawalAsCompleted(ctx, req)
+}
+func (s *PaymentService) AddToTotalRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error {
+	return s.Repo.AddToTotalRevenue(ctx, data)
+}
+func (s *PaymentService) GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error) {
+	return s.Repo.GetWithdrawalRequestsForAdminFromID(ctx, withdrawalID)
+
 }

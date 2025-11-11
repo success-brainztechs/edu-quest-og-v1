@@ -481,6 +481,7 @@ func (r *UserRepository) GetUserIdByProfileId(ctx context.Context, id uuid.UUID)
 		Where("p.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
 		return nil, err
 	}
@@ -549,6 +550,30 @@ func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id 
 	}
 
 	return profileId, err
+}
+func (r *UserRepository) GetInstructorRevenuefromInstructorProfileId(ctx context.Context, id uuid.UUID) (*float64, error) {
+	query, args, err := sq.
+		Select("INSTRUCTOR_AVAILABLE_REVENUE").
+		From("instructor_profile AS ip").
+		Where(sq.Eq{"ip.id": id}).
+		Where("ip.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	var revenue *float64
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&revenue,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return revenue, err
 }
 func (r *UserRepository) GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.

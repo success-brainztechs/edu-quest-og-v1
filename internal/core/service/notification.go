@@ -56,3 +56,6 @@ func (s *notificationService) MarkAllNotificationAsRead(ctx context.Context, use
 func (s *notificationService) GetNotificationsForAdmin(ctx context.Context) ([]*domain.Notification, error) {
 	return s.repo.GetNotificationsForAdmin(ctx)
 }
+func (s *notificationService) DeleteNotificationById(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteNotificationById(ctx, id)
+}

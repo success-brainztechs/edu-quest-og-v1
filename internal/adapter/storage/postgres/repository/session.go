@@ -106,9 +106,6 @@ func (r *SessionRepostory) GetInstructorsCursor(ctx context.Context, search stri
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}
 
-	fmt.Println("Query:", query)
-	fmt.Println("Args:", args)
-
 	rows, err := r.DB.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute query: %w", err)
@@ -238,8 +235,6 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
-	fmt.Println(query)
-	fmt.Println(args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}

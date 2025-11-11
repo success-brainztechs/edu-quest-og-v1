@@ -219,6 +219,23 @@ func (h *UserHandler) MarkAsRead(ctx *gin.Context) {
 
 	handleSuccess(ctx, nil)
 }
+func (h *UserHandler) DeleteNotification(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	err = h.notification.DeleteNotificationById(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
 
 func (h *UserHandler) MarkAllAsRead(ctx *gin.Context) {
 
@@ -1469,6 +1486,89 @@ func (h *UserHandler) RequestWithdrawal(ctx *gin.Context) {
 	}
 
 	err := h.paymentService.RequestWithdrawal(ctx, &input)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+func (h *UserHandler) ListOfWithdrawalsRequest(ctx *gin.Context) {
+
+	result, err := h.paymentService.GetWithdrawalRequestsForAdmin(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := withdrawalRequestListResponses(result)
+
+	handleSuccess(ctx, resp)
+}
+
+type Withdrawal struct {
+	InstructorProfileID uuid.UUID
+}
+
+func (h *UserHandler) WithdrawalsRequestFromID(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	result, err := h.paymentService.GetWithdrawalRequestsForAdminFromID(ctx, parsedID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := withdrawalRequestListResponse(result)
+
+	handleSuccess(ctx, resp)
+}
+
+type SettleWithdrawalRequest struct {
+	RequestedAmount     float64   `json:"requested_amount"`
+	AdminID             uuid.UUID `json:"admin_id"`
+	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
+	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
+}
+
+func (h *UserHandler) SettleInstructorWithdrawalRequest(ctx *gin.Context) {
+	var req SettleWithdrawalRequest
+
+	id := ctx.Param("withdraw_request_id")
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		handleError(ctx, err)
+		return
+	}
+	input := domain.UpdatewithdrawalRequest{
+		RequestedAmount:     req.RequestedAmount,
+		AdminID:             userPayload.UserId,
+		WithdrawalID:        parsedID,
+		InstructorProfileId: req.InstructorProfileId,
+	}
+
+	err = h.paymentService.MarkWithdrawalAsCompleted(ctx, &input)
 	if err != nil {
 		handleError(ctx, err)
 		return

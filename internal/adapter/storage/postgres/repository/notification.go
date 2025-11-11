@@ -15,14 +15,12 @@ type NotificationRepository struct {
 	db *postgres.DB
 }
 
-// NewNotificationRepository creates a new Notification repository instance
 func NewNotificationRepository(db *postgres.DB) *NotificationRepository {
 	return &NotificationRepository{
 		db,
 	}
 }
 
-// CreateNotification creates a new notification record in the database
 func (nr *NotificationRepository) CreateNotification(ctx context.Context, data *domain.Notification) (*domain.Notification, error) {
 	query, args, err := sq.Insert("notifications").
 		Columns("title",
@@ -170,6 +168,24 @@ func (nr *NotificationRepository) MarkAllNotificationAsRead(ctx context.Context,
 		Set("status", "read").
 		Where(sq.Eq{"RECEIVER_ID": userID}).
 		Where(sq.Eq{"CHANNEL": "in-app"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = nr.db.Exec(ctx, query, args...)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+func (nr *NotificationRepository) DeleteNotificationById(ctx context.Context, id uuid.UUID) error {
+
+	query, args, err := sq.
+		Delete("NOTIFICATIONS").
+		Where(sq.Eq{"id": id}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {

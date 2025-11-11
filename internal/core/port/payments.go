@@ -12,6 +12,13 @@ type PaymentRepository interface {
 	GetTotalRevenue(ctx context.Context, userID uuid.UUID) (float64, error)
 	CreateBankRecord(ctx context.Context, bankDetails *domain.BankRecord) (uuid.UUID, error)
 	CreateWithdrawalRequest(ctx context.Context, w *domain.WithdrawalRequest) error
+	AddAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error)
+	GetWithdrawalRequestsForAdmin(ctx context.Context) ([]*domain.WithdrawalRequestDetails, error)
+	AddToTotalRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	MarkWithdrawalAsCompleted(ctx context.Context, req *domain.UpdatewithdrawalRequest) error
+	SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
 }
 
 type PaymentService interface {
@@ -20,4 +27,11 @@ type PaymentService interface {
 	CreateBankRecord(ctx context.Context, bank *domain.BankRecord) (uuid.UUID, error)
 	CalculateWithdrawal(ctx context.Context, instructorID uuid.UUID, amount float64) (*domain.WithdrawalCalculation, error)
 	RequestWithdrawal(ctx context.Context, input *domain.RequestWithdrawalInput) error
+	AddAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error)
+	GetWithdrawalRequestsForAdmin(ctx context.Context) ([]*domain.WithdrawalRequestDetails, error)
+	MarkWithdrawalAsCompleted(ctx context.Context, req *domain.UpdatewithdrawalRequest) error
+	SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	AddToTotalRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
+	GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
 }

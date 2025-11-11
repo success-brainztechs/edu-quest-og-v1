@@ -101,6 +101,9 @@ func NewRouter(
 		admin.GET("/list/courses", courseHandler.GetCourseListForAdminPagination)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
 		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
+		admin.GET("/list/instructor-billing", userHandler.ListOfWithdrawalsRequest)
+		admin.GET("/list/instructor-billing/:id", userHandler.WithdrawalsRequestFromID)
+		admin.POST("/settle-payment/:withdraw_request_id", userHandler.SettleInstructorWithdrawalRequest)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
@@ -169,6 +172,7 @@ func NewRouter(
 		user.GET("/create-otp", userHandler.SendOTPForPhoneVerification)
 		user.GET("/notification", userHandler.GetNotifications)
 		user.PUT("/notification/mark-as-read/:id", userHandler.MarkAsRead)
+		user.DELETE("/notification/:id", userHandler.DeleteNotification)
 		user.PUT("/notification/mark-all-as-read", userHandler.MarkAllAsRead)
 		user.POST("/verify-phone", userHandler.VerifyPhone)
 		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
