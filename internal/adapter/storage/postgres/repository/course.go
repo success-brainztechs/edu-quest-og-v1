@@ -2713,6 +2713,8 @@ COURSE_DETAIL AS (
         C.STATUS,
 		C.CREATED_BY,
 		C.PRICE,   
+		C.COURSE_DURATION,
+		C.UPDATED_AT,
         CAT.NAME AS CATEGORY_NAME,
         CH.ID AS CHAPTER_ID,
         CH.TITLE AS CHAPTER_TITLE,
@@ -2803,6 +2805,8 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			aboutTheCourse     []string
 			prerequisites      []string
 			price              sql.NullFloat64
+			duration           sql.NullString
+			updatedAt          sql.NullTime
 			courseStatus       string
 			categoryName       string
 			chapterID          uuid.NullUUID
@@ -2841,6 +2845,8 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			&courseStatus,
 			&instructorID,
 			&price,
+			&duration,
+			&updatedAt,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
@@ -2880,6 +2886,8 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 						Prerequisites:     prerequisites,
 						Status:            courseStatus,
 						Price:             price.Float64,
+						Duration:          duration.String,
+						UpdatedAt:         updatedAt.Time,
 					},
 					CourseCategory: &domain.CourseCategory{Name: categoryName},
 				},

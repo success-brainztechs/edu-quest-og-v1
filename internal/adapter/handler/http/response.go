@@ -593,6 +593,7 @@ type CourseResponseForAdmin struct {
 	ImageURL            string    `json:"cover_image"`
 	CourseDuration      string    `json:"duration"`
 	Price               float64   `json:"price"`
+	UpdateAt            time.Time `json:"updated_at"`
 }
 
 type ChapterResponseForAdmin struct {
