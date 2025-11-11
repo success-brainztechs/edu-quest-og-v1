@@ -26,9 +26,12 @@ func NewChapterService(repo port.ChaptersRepository, crepo port.CourseRepository
 
 func (cs *ChapterService) CreateChapter(ctx context.Context, ch *domain.Chapters, meta *domain.Meta) (*domain.Chapters, error) {
 
-	_, err := cs.courserepo.GetCourseIDByURI(ctx, ch.CourseID)
+	c, err := cs.courserepo.GetCourseIDAndCreatedBy(ctx, ch.CourseID)
 	if err != nil {
 		return nil, errors.New("courseId error ")
+	}
+	if c.CreatedBy != ch.CreatedBy {
+		return nil, domain.ErrCreatingChapter
 	}
 	exists, err := cs.repo.IsChapterTitleExist(ctx, ch.Title, ch.CourseID)
 	if err != nil {

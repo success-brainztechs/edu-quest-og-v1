@@ -6,6 +6,10 @@ import (
 	"github.com/google/uuid"
 )
 
+type CourseCreatedAndId struct {
+	CourseID  uuid.UUID `json:"course_id"`
+	CreatedBy uuid.UUID `json:"created_by"`
+}
 type Courses struct {
 	ID                   uuid.UUID `json:"id"`
 	CourseTitle          string    `json:"course_title"`

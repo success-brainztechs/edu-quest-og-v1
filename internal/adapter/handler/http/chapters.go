@@ -61,6 +61,7 @@ func (h *ChapterHandler) CreateChapter(ctx *gin.Context) {
 	meta.UserID = tokenPayload.UserId
 
 	chapter := &domain.Chapters{
+		CreatedBy:   tokenPayload.UserId,
 		Title:       req.Title,
 		Description: req.Description,
 		Order:       req.Order,

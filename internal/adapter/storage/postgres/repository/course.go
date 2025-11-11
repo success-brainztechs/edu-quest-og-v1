@@ -117,28 +117,27 @@ func (cr *CourseRepository) GetCategoryIdByCategoryName(ctx context.Context, cou
 	return categoryId, nil
 
 }
-func (cr *CourseRepository) GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error) {
+func (cr *CourseRepository) GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error) {
 	query, args, err := sq.
-		Select("id").
+		Select("id", "created_by").
 		From("courses").
 		Where(sq.Eq{"id": courseId}).
 		Where("deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 
-	var course_id uuid.UUID
-	err = cr.DB.QueryRow(ctx, query, args...).Scan(&course_id)
+	var course domain.CourseCreatedAndId
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(&course.CourseID, &course.CreatedBy)
 
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return uuid.Nil, domain.ErrDataNotFound
-		}
-		return uuid.Nil, err
+		fmt.Println("you are hereee!!!")
+
+		return nil, err
 	}
-	return course_id, nil
+	return &course, nil
 }
 func (cr *CourseRepository) GetCourseByID(ctx context.Context, courseID uuid.UUID) (*domain.Courses, error) {
 	var course domain.Courses

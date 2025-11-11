@@ -448,7 +448,7 @@ func (s *CourseService) UpdateAllCourseChapters(ctx context.Context, allChapterA
 	for _, chapter := range allChapterAggregate.Chapters {
 		if chapter.ID == uuid.Nil {
 			//This means that we are creating a new chapter.
-			_, err := s.repo.GetCourseIDByURI(ctx, allChapterAggregate.CourseId)
+			_, err := s.repo.GetCourseIDAndCreatedBy(ctx, allChapterAggregate.CourseId)
 			if err != nil {
 				return nil, errors.New("courseId error ")
 			}
@@ -1390,4 +1390,7 @@ func (s *CourseService) UpdateCourseUpdatedAt(ctx context.Context, courseID uuid
 }
 func (s *CourseService) GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error) {
 	return s.repo.GetCourseListForAdminPagination(ctx, searchTerm, page, size)
+}
+func (s *CourseService) GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error) {
+	return s.repo.GetCourseIDAndCreatedBy(ctx, courseId)
 }

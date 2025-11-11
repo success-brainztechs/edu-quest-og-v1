@@ -44,6 +44,7 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 	if err != nil {
 		return nil, err
 	}
+
 	hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
 	if err != nil {
 		return nil, err
@@ -55,6 +56,7 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 	if err != nil {
 		return nil, err
 	}
+
 	if amount <= 0 {
 		return nil, errors.New("amount must be greater than zero")
 	}

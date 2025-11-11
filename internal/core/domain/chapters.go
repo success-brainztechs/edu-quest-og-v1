@@ -13,6 +13,7 @@ type Chapters struct {
 	Description string    `json:"description"`
 	Order       int       `json:"order"`
 	Status      string    `json:"status"`
+	CreatedBy   uuid.UUID `json:"created_by"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	DeletedAt   time.Time `json:"deleted_at"`

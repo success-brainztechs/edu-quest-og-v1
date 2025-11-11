@@ -9,7 +9,7 @@ import (
 
 //go:generate mockgen -source=course.go -destination=mock/course.go -package=mock
 type CourseRepository interface {
-	GetCourseIDByURI(ctx context.Context, courseId uuid.UUID) (uuid.UUID, error)
+	GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error)
 	GetCategoryIdByCategoryName(ctx context.Context, coursecategory string) (uuid.UUID, error)
 	CreateCourse(ctx context.Context, course *domain.CourseAggegate) (*domain.CourseAggegate, error)
 	IsCourseTitleExists(ctx context.Context, title string, createdBy uuid.UUID) (bool, error)
@@ -85,4 +85,5 @@ type CourseService interface {
 	GetCourseCategories(ctx context.Context) ([]*domain.CourseCategory, error)
 	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
 	GetAllCourseCursor(ctx context.Context, categoryParam, userParam, searchTerm, cursor string, limit uint64) (*domain.PaginatedCoursesResponse, error)
+	GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error)
 }

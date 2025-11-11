@@ -17,6 +17,8 @@ var (
 	ErrCourseExists          = errors.New("course already exists")
 	ErrInvalidUUID           = errors.New("invalid uuid")
 	ErrChapterExists         = errors.New("chapter already exists")
+	ErrCreatingChapter       = errors.New("unauthorized to create the chapter")
+	ErrCreatingLesson        = errors.New("unauthorized to create the lesson")
 	ErrPasswordFormat        = errors.New("password should not contain whitespaces")
 	ErrSamePassword          = errors.New("old password cannot be new password")
 	ErrExisitingEmail        = errors.New("email already exists")

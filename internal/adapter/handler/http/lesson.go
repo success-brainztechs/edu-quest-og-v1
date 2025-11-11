@@ -85,6 +85,16 @@ func (h *LessonHandler) CreateLesson(ctx *gin.Context) {
 		validationError(ctx, domain.ErrInvalidUUID)
 		return
 	}
+
+	course, err := h.csvc.GetCourseIDAndCreatedBy(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	if course.CreatedBy != userPayload.UserId {
+		validationError(ctx, domain.ErrCreatingLesson)
+		return
+	}
 	if req.Duration != "" {
 		_, err = time.ParseDuration(req.Duration)
 		if err != nil {
