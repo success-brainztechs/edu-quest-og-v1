@@ -67,6 +67,7 @@ func NewRouter(
 		public.POST("webhooks/mux", muxHandler.Webhook)
 
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
+		public.GET("/list/countries", seedHandler.GetCountries)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
 		public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)

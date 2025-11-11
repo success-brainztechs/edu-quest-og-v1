@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 )
 
@@ -68,6 +69,23 @@ func (s SeedService) SeedRoleTableFromCSV(ctx context.Context, filePath string) 
 
 	return nil
 }
+func (s SeedService) SeedCountriesFromCSV(ctx context.Context, filePath string) error {
+	isEmpty, err := s.repo.IsCountriesTableEmpty(ctx)
+
+	if err != nil {
+		return err
+	}
+
+	if isEmpty {
+		err = s.repo.SeedCountriesFromCSV(ctx, filePath)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+
+}
 func (s SeedService) SeedCategoryFromCSV(ctx context.Context, filePath string) error {
 
 	isEmpty, err := s.repo.IsCourseCategoryTableEmpty(ctx)
@@ -96,4 +114,7 @@ func (s SeedService) SeedLanguageFromCSV(ctx context.Context, filePath string) e
 		return err
 	}
 	return nil
+}
+func (s SeedService) GetCountries(ctx context.Context) ([]*domain.Country, error) {
+	return s.repo.GetCountries(ctx)
 }

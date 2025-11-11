@@ -203,6 +203,10 @@ func bootstrap(ctx context.Context, seedService port.SeedService) {
 		slog.Error("Error during bootstrap", "error", err)
 		os.Exit(1)
 	}
+	if err := seedService.SeedCountriesFromCSV(ctx, "countries_name.csv"); err != nil {
+		slog.Error("Error during bootstrap", "error", err)
+		os.Exit(1)
+	}
 
 	slog.Info("Bootstrap completed successfully")
 }

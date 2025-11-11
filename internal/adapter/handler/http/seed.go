@@ -33,6 +33,15 @@ func (h *SeedHandler) SeedLanguage(ctx *gin.Context) {
 	}
 	handleSuccess(ctx, nil)
 }
+func (h *SeedHandler) GetCountries(ctx *gin.Context) {
+	c, err := h.seedService.GetCountries(ctx)
+
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	handleSuccess(ctx, c)
+}
 func (h *SeedHandler) SeedCategory(ctx *gin.Context) {
 	err := h.seedService.SeedCategoryFromCSV(ctx, "categories.csv")
 
