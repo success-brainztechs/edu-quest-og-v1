@@ -145,6 +145,16 @@ type InstructorAboutSkills struct {
 	PreferredAudienceLevel []string          `json:"preferred_audience_level"`
 	Linkedin               string            `json:"linkedin"`
 	IntroductionVideoUrl   string            `json:"introduction_video_url"`
+	Video                  IntroVideo        `json:"video"`
+}
+
+type IntroVideo struct {
+	ID                   string  `json:"id"`
+	IntroductionVideoURL string  `json:"introduction_video_url"`
+	UploadID             string  `json:"upload_id"`
+	AssetID              string  `json:"asset_id"`
+	PlaybackID           string  `json:"playback_id"`
+	Duration             float64 `json:"duration"`
 }
 
 type InstructorProfileAggregate struct {
@@ -168,6 +178,7 @@ type InstructorAboutUpdate struct {
 	TeachingMethods    []string `json:"teaching_methods"`
 	Linkedin           string   `json:"linkedin"`
 	VideoUrl           string   `json:"video_url"`
+	UploadId           string   `json:"upload_id"`
 }
 
 type InstructorCertificationUpdate struct {

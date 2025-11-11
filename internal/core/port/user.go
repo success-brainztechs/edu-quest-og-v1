@@ -48,7 +48,7 @@ type UserRepository interface {
 	InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) (*domain.Pricing, error)
 
 	//Inserts instructor's video_url
-	InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error)
+	InsertInstructorVideoUrl(ctx context.Context, video_url string, upload_id string, profileId uuid.UUID) (uuid.UUID, error)
 
 	//GetRoleIDByRoleType gets the RoleID according to the RoleType
 	GetRoleIDByRoleType(ctx context.Context, roleType string) (uuid.UUID, error)
@@ -133,6 +133,10 @@ type UserRepository interface {
 	UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error
 	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
+	IsInstructorVideoAvailable(ctx context.Context, id uuid.UUID) (bool, error)
+	CreateNewInstructorIntro(ctx context.Context, video_url string, upload_id string, profile_id uuid.UUID) (uuid.UUID, error)
+	InsertInstructorIntroVideoId(ctx context.Context, video_id uuid.UUID, profileId uuid.UUID) error
+	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
 }
 
 type UserService interface {
@@ -153,7 +157,7 @@ type UserService interface {
 	InsertInstructorPricing(ctx context.Context, pricing *domain.Pricing, user_id uuid.UUID) (*domain.Pricing, error)
 
 	//Inserts instructor's video_url
-	InsertInstructorVideoUrl(ctx context.Context, video_url string, user_id uuid.UUID) (*string, error)
+	InsertInstructorVideoUrl(ctx context.Context, video_url string, upload_id string, user_id uuid.UUID) (*string, error)
 
 	//Inserts instructor availability data
 
@@ -219,4 +223,5 @@ type UserService interface {
 	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
+	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
 }

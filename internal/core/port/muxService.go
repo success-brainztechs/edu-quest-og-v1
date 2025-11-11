@@ -7,6 +7,6 @@ import (
 )
 
 type MuxService interface {
-	CreateUploadURL(ctx context.Context) (*domain.UploadURL, error)
+	CreateUploadURL(ctx context.Context, videoType string) (*domain.UploadURL, error)
 	HandleWebhook(ctx context.Context, payload []byte) error
 }

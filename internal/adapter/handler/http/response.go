@@ -394,17 +394,18 @@ func updateLessonResponse(lesson *domain.UpdateLessonAggregate) UpdateLessonResp
 }
 
 type instructorProfileData struct {
-	ProfileID           uuid.UUID `json:"id"`
-	InstructorRating    float64   `json:"rating"`
-	YearsOfExperience   string    `json:"experience"`
-	InstructorVideoUrl  string    `json:"introduction_video_url"`
-	ProfilePic          string    `json:"profile_picture"`
-	InstructorFirstName string    `json:"tutor_first_name"`
-	InstructorLastName  string    `json:"tutor_last_name"`
-	Bio                 string    `json:"bio"`
-	Location            string    `json:"location"`
-	Languages           []string  `json:"languages"`
-	Categories          []string  `json:"course_categories"`
+	ProfileID           uuid.UUID         `json:"id"`
+	InstructorRating    float64           `json:"rating"`
+	YearsOfExperience   string            `json:"experience"`
+	InstructorVideoUrl  string            `json:"introduction_video_url"`
+	Video               domain.IntroVideo `json:"video"`
+	ProfilePic          string            `json:"profile_picture"`
+	InstructorFirstName string            `json:"tutor_first_name"`
+	InstructorLastName  string            `json:"tutor_last_name"`
+	Bio                 string            `json:"bio"`
+	Location            string            `json:"location"`
+	Languages           []string          `json:"languages"`
+	Categories          []string          `json:"course_categories"`
 
 	HourlyBaseRate float64 `json:"hourly_rate"`
 }
@@ -416,7 +417,8 @@ func InstructorProfileResponse(profile domain.InstructorProfile) instructorProfi
 		ProfileID:           profile.ProfileID,
 		InstructorRating:    profile.InstructorRating,
 		YearsOfExperience:   profile.YearsOfExperience,
-		InstructorVideoUrl:  profile.IntroductionVideo,
+		InstructorVideoUrl:  profile.Video.IntroductionVideoURL,
+		Video:               profile.Video,
 		ProfilePic:          profile.ProfilePic,
 		InstructorFirstName: profile.FirstName,
 		InstructorLastName:  profile.LastName,
@@ -433,6 +435,7 @@ type InstructorProfileDetailsResponse struct {
 	Rating            *float64                          `json:"rating"`
 	YearsOfExperience string                            `json:"experience"`
 	IntroductionVideo *string                           `json:"introduction_video_url"`
+	Video             domain.IntroVideo                 `json:"video"`
 	ProfilePicture    *string                           `json:"profile_picture"`
 	TutorFirstName    string                            `json:"tutor_first_name"`
 	TutorLastName     string                            `json:"tutor_last_name"`
@@ -505,6 +508,7 @@ func instructorProfileDetailsResponse(p *domain.InstructorProfile) InstructorPro
 		Rating:            &p.InstructorRating,
 		YearsOfExperience: p.YearsOfExperience,
 		IntroductionVideo: &p.IntroductionVideo,
+		Video:             p.Video,
 		ProfilePicture:    &p.ProfilePic,
 		TutorFirstName:    p.FirstName,
 		TutorLastName:     p.LastName,
@@ -937,9 +941,9 @@ type CourseListForAdminResponse struct {
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	Status    string    `json:"status"`
-	FirstName string    `json:"firstname"`
-	LastName  string    `json:"lastname"`
-	Category  string    `json:"category"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Category  string    `json:"category_name"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 

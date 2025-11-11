@@ -177,7 +177,12 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
 			"IP.YEARS_OF_EXPERIENCE",
-			"IP.INTRODUCTION_VIDEO_URL",
+			"V.ID",
+			"V.INTRODUCTION_VIDEO_URL",
+			"V.UPLOAD_ID",
+			"V.ASSET_ID",
+			"V.PLAYBACK_ID",
+			"V.DURATION",
 			"P.PROFILE_PIC",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
@@ -194,6 +199,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 		LeftJoin("PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID").
 		LeftJoin("LANGUAGE L ON L.ID = IL.LANGUAGE_ID").
 		LeftJoin("COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID").
+		LeftJoin("INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID").
 		InnerJoin("AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID").
 		Where("P.deleted_at IS NULL")
 
@@ -224,13 +230,18 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
 			"IP.YEARS_OF_EXPERIENCE",
-			"IP.INTRODUCTION_VIDEO_URL",
 			"P.PROFILE_PIC",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
 			"P.BIO",
 			"P.COUNTRY",
 			"PR.HOURLY_BASE_RATE",
+			"V.ID",
+			"V.INTRODUCTION_VIDEO_URL",
+			"V.UPLOAD_ID",
+			"V.ASSET_ID",
+			"V.PLAYBACK_ID",
+			"V.DURATION",
 		).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -249,16 +260,23 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 
 	for rows.Next() {
 		var instructor domain.InstructorProfile
-		var languagesStr, videoURL sql.NullString
+		var languagesStr sql.NullString
 		var categoriesStr sql.NullString
 		var rating sql.NullFloat64
 		var hourlyRate sql.NullFloat64
+		var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
+		var duration sql.NullFloat64
 
 		err = rows.Scan(
 			&instructor.ProfileID,
 			&rating,
 			&instructor.YearsOfExperience,
-			&videoURL,
+			&videoID,
+			&introVideoURL,
+			&uploadID,
+			&assetID,
+			&playbackID,
+			&duration,
 			&instructor.ProfilePic,
 			&instructor.FirstName,
 			&instructor.LastName,
@@ -271,8 +289,19 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
-		if videoURL.Valid {
-			instructor.IntroductionVideo = videoURL.String
+		if introVideoURL.Valid {
+			instructor.IntroductionVideo = introVideoURL.String
+		}
+
+		if videoID.Valid {
+			instructor.Video = domain.IntroVideo{
+				ID:                   videoID.String,
+				IntroductionVideoURL: introVideoURL.String,
+				UploadID:             uploadID.String,
+				AssetID:              assetID.String,
+				PlaybackID:           playbackID.String,
+				Duration:             duration.Float64,
+			}
 		}
 
 		if rating.Valid {
@@ -309,7 +338,12 @@ func (r *SessionRepostory) GetInstructorProfileFromProfileID(ctx context.Context
 	IP.PROFILE_ID,
 	IP.INSTRUCTOR_RATING,
 	IP.YEARS_OF_EXPERIENCE,
-	IP.INTRODUCTION_VIDEO_URL,
+	V.ID AS VIDEO_ID,
+	V.INTRODUCTION_VIDEO_URL,
+	V.UPLOAD_ID,
+	V.ASSET_ID,
+	V.PLAYBACK_ID,
+	V.DURATION,
 	P.PROFILE_PIC,
 	P.FIRSTNAME,
 	P.LASTNAME,
@@ -368,6 +402,7 @@ FROM
 	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
 	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
 	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+	LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
 WHERE
 	IP.PROFILE_ID = $1 AND 
 	P.deleted_at IS NULL
@@ -375,25 +410,37 @@ GROUP BY
 	IP.PROFILE_ID,
 	IP.INSTRUCTOR_RATING,
 	IP.YEARS_OF_EXPERIENCE,
-	IP.INTRODUCTION_VIDEO_URL,
 	P.PROFILE_PIC,
 	P.FIRSTNAME,
 	P.LASTNAME,
 	P.BIO,
 	P.COUNTRY,
-	PR.HOURLY_BASE_RATE
+	PR.HOURLY_BASE_RATE,
+	V.ID,
+    V.INTRODUCTION_VIDEO_URL,
+    V.UPLOAD_ID,
+    V.ASSET_ID,
+    V.PLAYBACK_ID,
+    V.DURATION
 `
 
 	var resp domain.InstructorProfile
 	var langs, cats []string
 	var availabilityRaw, certsRaw, eduRaw []byte
-	var instructorRating, videoUrl sql.NullString
+	var instructorRating sql.NullString
+	var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
+	var duration sql.NullFloat64
 
 	err := r.DB.QueryRow(ctx, query, profileID).Scan(
 		&resp.ProfileID,
 		&instructorRating,
 		&resp.YearsOfExperience,
-		&videoUrl,
+		&videoID,
+		&introVideoURL,
+		&uploadID,
+		&assetID,
+		&playbackID,
+		&duration,
 		&resp.ProfilePic,
 		&resp.FirstName,
 		&resp.LastName,
@@ -409,8 +456,19 @@ GROUP BY
 	if err != nil {
 		return nil, err
 	}
-	if videoUrl.Valid {
-		resp.IntroductionVideo = videoUrl.String
+	if introVideoURL.Valid {
+		resp.IntroductionVideo = introVideoURL.String
+	}
+
+	if videoID.Valid {
+		resp.Video = domain.IntroVideo{
+			ID:                   videoID.String,
+			IntroductionVideoURL: introVideoURL.String,
+			UploadID:             uploadID.String,
+			AssetID:              assetID.String,
+			PlaybackID:           playbackID.String,
+			Duration:             duration.Float64,
+		}
 	}
 
 	if err := json.Unmarshal(availabilityRaw, &resp.Availability); err != nil {

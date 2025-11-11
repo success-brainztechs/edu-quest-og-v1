@@ -409,16 +409,40 @@ func (s *UserService) InsertInstructorPricing(ctx context.Context, pricing *doma
 	return pricing, nil
 }
 
-func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url string, user_id uuid.UUID) (*string, error) {
+func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url string, upload_id string, user_id uuid.UUID) (*string, error) {
 	profile_id, err := s.repo.GetProfileIdByUserId(ctx, user_id)
 	if err != nil {
 		return nil, errors.New("could not get profile id from user id")
 	}
 
-	_, err = s.repo.InsertInstructorVideoUrl(ctx, video_url, *profile_id)
-
+	ins_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
 	if err != nil {
-		return nil, fmt.Errorf("failed to insert video url: %w", err)
+		return nil, errors.New("could not get instructor profile id from user id")
+	}
+
+	exists, err := s.repo.IsInstructorVideoAvailable(ctx, *ins_profile_id)
+	if err != nil {
+		return nil, errors.New("could not get instructor profile id from user id")
+	}
+
+	var video_id uuid.UUID
+
+	if exists {
+		video_id, err = s.repo.InsertInstructorVideoUrl(ctx, video_url, upload_id, *ins_profile_id)
+
+		if err != nil {
+			return nil, fmt.Errorf("failed to insert video url: %w", err)
+		}
+	} else {
+		video_id, err = s.repo.CreateNewInstructorIntro(ctx, video_url, upload_id, *ins_profile_id)
+		if err != nil {
+			return nil, fmt.Errorf("failed to insert video url: %w", err)
+		}
+	}
+
+	err = s.repo.InsertInstructorIntroVideoId(ctx, video_id, *ins_profile_id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to insert video id: %w", err)
 	}
 
 	var profileProgressData domain.InstructorProfileProgress
@@ -527,6 +551,10 @@ func (s *UserService) InsertInstructorAvailability(ctx context.Context, availabi
 	return inserted, nil
 }
 
+func (s *UserService) UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error) {
+	return s.repo.UpdateMuxData(ctx, video)
+}
+
 func (s *UserService) GetCompleteInstructorProfile(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	profile, err := s.repo.GetCompleteInstructorProfileByUserId(ctx, userId)
 	if err != nil {
@@ -598,6 +626,31 @@ func (s *UserService) UpdateInstructorAboutsAndSkills(ctx context.Context, userI
 	instructorProfileId, err := s.repo.GetInstructorProfileIdByUserId(ctx, userId)
 	if err != nil {
 		return fmt.Errorf("could not get profile id from user id %w", err)
+	}
+
+	exists, err := s.repo.IsInstructorVideoAvailable(ctx, *instructorProfileId)
+	if err != nil {
+		return errors.New("could not get instructor profile id from user id")
+	}
+
+	var video_id uuid.UUID
+
+	if exists {
+		video_id, err = s.repo.InsertInstructorVideoUrl(ctx, abouts.VideoUrl, abouts.UploadId, *instructorProfileId)
+
+		if err != nil {
+			return fmt.Errorf("failed to insert video url: %w", err)
+		}
+	} else {
+		video_id, err = s.repo.CreateNewInstructorIntro(ctx, abouts.VideoUrl, abouts.UploadId, *instructorProfileId)
+		if err != nil {
+			return fmt.Errorf("failed to insert video url: %w", err)
+		}
+	}
+
+	err = s.repo.InsertInstructorIntroVideoId(ctx, video_id, *instructorProfileId)
+	if err != nil {
+		return fmt.Errorf("failed to insert video id: %w", err)
 	}
 
 	// Update the instructor abouts that are in 'profile' table

@@ -15,8 +15,18 @@ func NewmuxHandler(s port.MuxService) *MuxHandler {
 	return &MuxHandler{muxService: s}
 }
 
+type UploadUrlReq struct {
+	Type string `json:"type"`
+}
+
 func (h *MuxHandler) CreateUPloadUrl(ctx *gin.Context) {
-	upload, err := h.muxService.CreateUploadURL(ctx)
+	var req UploadUrlReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	upload, err := h.muxService.CreateUploadURL(ctx, req.Type)
 	if err != nil {
 		validationError(ctx, err)
 		return

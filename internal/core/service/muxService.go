@@ -21,9 +21,10 @@ type muxService struct {
 	api           *muxgo.APIClient
 	lessonService port.LessonService
 	CourseService port.CourseService
+	UserService   port.UserService
 }
 
-func NewMuxService(ls port.LessonService, csv port.CourseService) *muxService {
+func NewMuxService(ls port.LessonService, csv port.CourseService, usv port.UserService) *muxService {
 
 	tokenID := os.Getenv("MUX_TOKEN_ID")
 	tokenSecret := os.Getenv("MUX_TOKEN_SECRET")
@@ -34,13 +35,15 @@ func NewMuxService(ls port.LessonService, csv port.CourseService) *muxService {
 		api:           apiClient,
 		lessonService: ls,
 		CourseService: csv,
+		UserService:   usv,
 	}
 }
 
-func (s *muxService) CreateUploadURL(ctx context.Context) (*domain.UploadURL, error) {
+func (s *muxService) CreateUploadURL(ctx context.Context, videoType string) (*domain.UploadURL, error) {
 	req := muxgo.CreateUploadRequest{
 		NewAssetSettings: muxgo.CreateAssetRequest{
 			PlaybackPolicy: []muxgo.PlaybackPolicy{muxgo.PUBLIC},
+			Passthrough:    videoType,
 		},
 
 		CorsOrigin: "*",
@@ -66,51 +69,73 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return err
 	}
-
+	fmt.Println("CHECKPOINT 1")
 	switch event.Type {
 	case "video.asset.ready":
+		fmt.Println("CHECKPOINT 2")
 		asset := event.Data
 		if len(asset.PlaybackIDs) == 0 {
 			return errors.New("no playback ID")
 		}
 		playback := asset.PlaybackIDs[0]
-		vid := &domain.Video{
-			AssetID:    asset.ID,
-			UploadID:   asset.UploadID,
-			Duration:   asset.Duration,
-			PlaybackID: playback.ID,
-		}
-		vid.Duration = roundFloat(vid.Duration, 0)
-		video, err := s.lessonService.UpdateMuxData(ctx, vid)
+		fmt.Println("PASSTHROUGH", asset.Passthrough)
+		switch asset.Passthrough {
+		case "video_lesson":
+			fmt.Println("CHECKPOINT 3")
+			vid := &domain.Video{
+				AssetID:    asset.ID,
+				UploadID:   asset.UploadID,
+				Duration:   asset.Duration,
+				PlaybackID: playback.ID,
+			}
 
-		if err != nil {
+			vid.Duration = roundFloat(vid.Duration, 0)
+			video, err := s.lessonService.UpdateMuxData(ctx, vid)
 
-			return err
-		}
-		lesson_duration := util.SecondsToDurationFormat(video.Duration)
+			if err != nil {
 
-		err = s.lessonService.UpdateLessonDuration(ctx, lesson_duration, vid.LessonID)
+				return err
+			}
+			lesson_duration := util.SecondsToDurationFormat(video.Duration)
 
-		if err != nil {
+			err = s.lessonService.UpdateLessonDuration(ctx, lesson_duration, vid.LessonID)
 
-			return err
-		}
+			if err != nil {
 
-		courseID, err := s.lessonService.GetCourseIDFromLessonID(ctx, video.LessonID)
-		if err != nil {
+				return err
+			}
 
-			return err
-		}
-		courseDuration, err := s.CourseService.CalculateCourseDuration(ctx, courseID)
-		if err != nil {
+			courseID, err := s.lessonService.GetCourseIDFromLessonID(ctx, video.LessonID)
+			if err != nil {
 
-			return err
-		}
+				return err
+			}
+			courseDuration, err := s.CourseService.CalculateCourseDuration(ctx, courseID)
+			if err != nil {
 
-		err = s.CourseService.UpdateCourseDuration(ctx, courseDuration, courseID)
-		if err != nil {
+				return err
+			}
 
-			return err
+			return s.CourseService.UpdateCourseDuration(ctx, courseDuration, courseID)
+
+		case "intro_video":
+			fmt.Println("CHECKPOINT 4")
+			vid := &domain.IntroVideo{
+				AssetID:    asset.ID,
+				UploadID:   asset.UploadID,
+				Duration:   asset.Duration,
+				PlaybackID: playback.ID,
+			}
+			fmt.Println("CHECKPOINT 5")
+			vid.Duration = roundFloat(vid.Duration, 0)
+
+			_, err := s.UserService.UpdateMuxData(ctx, vid)
+			fmt.Println("CHECKPOINT 6")
+			if err != nil {
+				fmt.Println("CHECKPOINT 7")
+				return err
+			}
+			return nil
 		}
 	}
 	return nil

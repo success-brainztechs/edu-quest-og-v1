@@ -16,6 +16,7 @@ type MuxAssetData struct {
 	Duration float64 `json:"duration"`  // Seconds
 	// array of playback ids
 	PlaybackIDs []PlaybackEntry `json:"playback_ids"`
+	Passthrough string          `json:"passthrough"`
 }
 
 type PlaybackEntry struct {

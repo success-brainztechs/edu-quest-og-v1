@@ -891,28 +891,95 @@ func (r *UserRepository) UpdateInstructorRating(ctx context.Context, rating *dom
 
 }
 
-func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url string, profileId uuid.UUID) (*string, error) {
+func (r *UserRepository) IsInstructorVideoAvailable(ctx context.Context, id uuid.UUID) (bool, error) {
+	query, _, err := sq.
+		Select("EXISTS (SELECT 1 FROM instructor_intro_videos WHERE instructor_profile_id = ?)").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, err
+	}
+
+	var exists bool
+	err = r.DB.QueryRow(ctx, query, id).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+
+func (r *UserRepository) InsertInstructorIntroVideoId(ctx context.Context, video_id uuid.UUID, profileId uuid.UUID) error {
 	query, args, err := sq.
 		Update("instructor_profile").
-		Set("introduction_video_url", video_url).
-		Where(sq.Eq{"profile_id": profileId}).
-		Where("deleted_at IS NULL").
-		Suffix("RETURNING introduction_video_url").
+		Set("video_id", video_id).
+		Where(sq.Eq{"id": profileId}).
+		Suffix("RETURNING id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+		return err
 	}
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
-		&video_url,
+		&profileId,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("failed to scan inserted video url: %w", err)
+		return err
 	}
 
-	return &video_url, nil
+	return nil
+}
+
+func (r *UserRepository) CreateNewInstructorIntro(ctx context.Context, video_url string, upload_id string, profile_id uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Insert("instructor_intro_videos").
+		Columns("instructor_profile_id", "introduction_video_url", "upload_id").
+		Values(profile_id, video_url, upload_id).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	var newVideoId uuid.UUID
+	if err != nil {
+		return uuid.Nil, err
+	}
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&newVideoId,
+	)
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return newVideoId, nil
+}
+
+func (r *UserRepository) InsertInstructorVideoUrl(ctx context.Context, video_url string, upload_id string, profileId uuid.UUID) (uuid.UUID, error) {
+	query, args, err := sq.
+		Update("instructor_intro_videos").
+		Set("introduction_video_url", video_url).
+		Set("upload_id", upload_id).
+		Where(sq.Eq{"instructor_profile_id": profileId}).
+		Where("deleted_at IS NULL").
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	var video_id uuid.UUID
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&video_id,
+	)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to scan inserted video url: %w", err)
+	}
+
+	return video_id, nil
 }
 
 func (r *UserRepository) IsAvailable(ctx context.Context, profileID uuid.UUID, day string) (bool, error) {
@@ -1152,6 +1219,36 @@ func (r *UserRepository) UpdateInsertInstructorAvailability(ctx context.Context,
 	return &inserted, nil
 }
 
+func (r *UserRepository) UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error) {
+
+	query, args, err := r.DB.QueryBuilder.Update("instructor_intro_videos").
+		Set("asset_id", sq.Expr("COALESCE(?, asset_id)", video.AssetID)).
+		Set("playback_id", video.PlaybackID).
+		Set("duration", video.Duration).
+		Set("updated_at", sq.Expr("NOW()")).
+		Where(sq.Eq{"upload_id": video.UploadID}).
+		Where("deleted_at IS NULL").
+		Suffix("RETURNING id,asset_id,playback_id,duration").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("failed to build SQL query: %w", err)
+	}
+
+	// Execute the query
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&video.ID,
+		&video.AssetID,
+		&video.PlaybackID,
+		&video.Duration,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return video, nil
+}
+
 func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Context, userId uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	query := `
 		SELECT
@@ -1166,7 +1263,12 @@ func (r *UserRepository) GetCompleteInstructorProfileByUserId(ctx context.Contex
 	P.ADDRESS,
 	P.COUNTRY,
 	P.BIO,
-	IP.INTRODUCTION_VIDEO_URL,
+	V.ID AS VIDEO_ID,
+	V.INTRODUCTION_VIDEO_URL,
+	V.UPLOAD_ID,
+	V.ASSET_ID,
+	V.PLAYBACK_ID,
+	V.DURATION,
 	IP.YEARS_OF_EXPERIENCE,
 	IP.EMPLOYMENT_STATUS,
 	IP.PREFERRED_AUDIENCE_LEVEL,
@@ -1255,6 +1357,7 @@ FROM
 	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
 	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
 	LEFT JOIN USERS U ON U.ID = P.USER_ID
+	LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
 WHERE
 	U.ID = $1
 	AND P.DELETED_AT IS NULL
@@ -1262,28 +1365,34 @@ WHERE
 	AND ICC.DELETED_AT IS NULL
 	AND C.DELETED_AT IS NULL
 	AND EDU.DELETED_AT IS NULL
+	AND V.DELETED_AT IS NULL
 GROUP BY
-	IP.PROFILE_ID,
-	IP.INTRODUCTION_VIDEO_URL,
-	IP.YEARS_OF_EXPERIENCE,
-	IP.EMPLOYMENT_STATUS,
-	IP.PREFERRED_AUDIENCE_LEVEL,
-	IP.TEACHING_METHOD,
-	P.PROFILE_PIC,
-	P.FIRSTNAME,
-	P.MIDDLENAME,
-	P.LASTNAME,
-	P.DATE_OF_BIRTH,
-	P.EMAIL,
-	P.PHONENUMBER,
-	P.BIO,
-	P.ADDRESS,
-	P.COUNTRY,
-	P.LINKEDIN,
-	PR.HOURLY_BASE_RATE,
-	PR.TRIAL_CLASS_RATE,
-	PR.MULTI_SESSION_DISCOUNT,
-	A.TIMEZONE
+    IP.PROFILE_ID,
+    IP.YEARS_OF_EXPERIENCE,
+    IP.EMPLOYMENT_STATUS,
+    IP.PREFERRED_AUDIENCE_LEVEL,
+    IP.TEACHING_METHOD,
+    P.PROFILE_PIC,
+    P.FIRSTNAME,
+    P.MIDDLENAME,
+    P.LASTNAME,
+    P.DATE_OF_BIRTH,
+    P.EMAIL,
+    P.PHONENUMBER,
+    P.BIO,
+    P.ADDRESS,
+    P.COUNTRY,
+    P.LINKEDIN,
+    PR.HOURLY_BASE_RATE,
+    PR.TRIAL_CLASS_RATE,
+    PR.MULTI_SESSION_DISCOUNT,
+    A.TIMEZONE,
+    V.ID,
+    V.INTRODUCTION_VIDEO_URL,
+    V.UPLOAD_ID,
+    V.ASSET_ID,
+    V.PLAYBACK_ID,
+    V.DURATION
 `
 
 	row := r.DB.QueryRow(ctx, query, userId)
@@ -1297,9 +1406,11 @@ GROUP BY
 	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
 	//var availabilityRaw sql.NullString
 	var timeZone sql.NullString
-	var introVideoURL, profilePIC, bio, country, address sql.NullString
+	var profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
+	var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
+	var duration sql.NullFloat64
 
 	err := row.Scan(
 		&profile.BasicInfo.Id,
@@ -1313,7 +1424,12 @@ GROUP BY
 		&address,
 		&country,
 		&bio,
+		&videoID,
 		&introVideoURL,
+		&uploadID,
+		&assetID,
+		&playbackID,
+		&duration,
 		&yearsOfExperience,
 		&employmentStatus,
 		&preferredAudienceLevelRaw,
@@ -1365,6 +1481,18 @@ GROUP BY
 	// null case handling for country
 	if bio.Valid {
 		profile.AboutAndSkills.Bio = bio.String
+	}
+
+	//null case handling for video id
+	if videoID.Valid {
+		profile.AboutAndSkills.Video = domain.IntroVideo{
+			ID:                   videoID.String,
+			IntroductionVideoURL: introVideoURL.String,
+			UploadID:             uploadID.String,
+			AssetID:              assetID.String,
+			PlaybackID:           playbackID.String,
+			Duration:             duration.Float64,
+		}
 	}
 
 	// null case handling for introduction video URL
@@ -1460,6 +1588,7 @@ GROUP BY
 
 	return &profile, nil
 }
+
 func (r *UserRepository) GetInstructorDetailsByInstructorProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	query := ` SELECT
 	IP.PROFILE_ID,
@@ -1936,7 +2065,6 @@ func (r *UserRepository) UpdateInstructorSkills(ctx context.Context, instructorP
 		Set("years_of_experience", sq.Expr("COALESCE(?, years_of_experience)", TeachingExperience)).
 		Set("employment_status", sq.Expr("COALESCE(?, employment_status)", EmploymentStatus)).
 		Set("teaching_method", sq.Expr("COALESCE(?, teaching_method)", teachingMethodsJSON)).
-		Set("introduction_video_url", sq.Expr("COALESCE(?, introduction_video_url)", abouts.VideoUrl)).
 		Set("preferred_audience_level", sq.Expr("COALESCE(?, preferred_audience_level)", audienceLevelsJSON)).
 		Set("updated_at", sq.Expr("NOW()")).
 		Where(sq.Eq{"ip.id": instructorProfileId}).

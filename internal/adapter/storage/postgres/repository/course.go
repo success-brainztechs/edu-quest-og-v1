@@ -1368,7 +1368,8 @@ func (cr *CourseRepository) GetAllCourseCursor(ctx context.Context, categoryIDs 
 	if err != nil {
 		return nil, err
 	}
-
+	fmt.Println(sqlQuery)
+	fmt.Println(args...)
 	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
 	if err != nil {
 		return nil, err

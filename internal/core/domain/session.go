@@ -40,6 +40,7 @@ type InstructorProfile struct {
 	InstructorRating  float64           `json:"instructor_rating"`
 	YearsOfExperience string            `json:"years_of_experience"`
 	IntroductionVideo string            `json:"introduction_video_url"`
+	Video             IntroVideo        `json:"video"`
 	ProfilePic        string            `json:"profile_pic"`
 	CreatedAt         time.Time         `json:"created_at"`
 	FirstName         string            `json:"firstname"`

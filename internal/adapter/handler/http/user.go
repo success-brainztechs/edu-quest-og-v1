@@ -502,7 +502,8 @@ func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
 }
 
 type IntroductionVideoRequest struct {
-	VideoUrl string `json:"video_url" binding:"required"`
+	VideoUrl string `json:"video_url"`
+	UploadId string `json:"upload_id"`
 }
 
 func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
@@ -533,7 +534,7 @@ func (h *UserHandler) InsertInstructorVideoUrl(ctx *gin.Context) {
 		return
 	}
 
-	video_url, err := h.svc.InsertInstructorVideoUrl(ctx, req.VideoUrl, userPayload.UserId)
+	video_url, err := h.svc.InsertInstructorVideoUrl(ctx, req.VideoUrl, req.UploadId, userPayload.UserId)
 	if err != nil {
 		handleError(ctx, err)
 		return
