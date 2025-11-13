@@ -30,6 +30,7 @@ func NewRouter(
 	muxHandler MuxHandler,
 	AwsHandler AwsHandler,
 	profileProgressHandler ProfileProgressTrackingHandler,
+	paymentHandler PaymentHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -102,9 +103,10 @@ func NewRouter(
 		admin.GET("/list/courses", courseHandler.GetCourseListForAdminPagination)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
 		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
-		admin.GET("/list/instructor-billing", userHandler.ListOfWithdrawalsRequest)
-		admin.GET("/list/instructor-billing/:id", userHandler.WithdrawalsRequestFromID)
-		admin.POST("/settle-payment/:withdraw_request_id", userHandler.SettleInstructorWithdrawalRequest)
+		admin.GET("/list/instructor-billing", paymentHandler.ListOfWithdrawalsRequestForAdmin)
+		admin.GET("/list/instructor-billing/:id", paymentHandler.WithdrawalsRequestFromIDForAdmin)
+		admin.POST("/settle-payment/:withdraw_request_id", paymentHandler.SettleInstructorWithdrawalRequest)
+		admin.PUT("/approve-payment-request/:id", paymentHandler.ApproveWithdrawalRequest)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
@@ -156,9 +158,12 @@ func NewRouter(
 		instructor.GET("/tutor-stats", sessionHandler.GetTutorStats)
 		instructor.GET("/list/students", userHandler.GetStudentListForInstructor)
 		instructor.GET("/list/student-by-course", userHandler.GetStudentsGroupedInCourses)
-		instructor.POST("/create/bank-record", userHandler.CreateBankRecord)
-		instructor.GET("/withdrawals/calculate", userHandler.CalculateWithdrawal)
-		instructor.POST("/withdrawals", userHandler.RequestWithdrawal)
+		instructor.POST("/create/bank-record", paymentHandler.CreateBankRecord)
+		instructor.GET("/withdrawals/calculate", paymentHandler.CalculateWithdrawal)
+		instructor.POST("/withdrawals", paymentHandler.RequestWithdrawal)
+		instructor.GET("/list/instructor-billing", paymentHandler.ListOfWithdrawalsRequestForInstructor)
+		instructor.GET("/instructor-billing/:id", paymentHandler.GetWithdrawalRequestByIdForInstructor)
+		instructor.PUT("/instructor-billing/:id", paymentHandler.CancelWithdrawRequest)
 
 	}
 	rating := api.Group("/review-rating")

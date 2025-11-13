@@ -19,6 +19,11 @@ type PaymentRepository interface {
 	MarkWithdrawalAsCompleted(ctx context.Context, req *domain.UpdatewithdrawalRequest) error
 	SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
 	GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
+	GetWithdrawalRequestsForInstructorFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
+	GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error)
+	CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error
+	GetWithdrawalRequestStatus(ctx context.Context, ID uuid.UUID) (*domain.WithdrawalRequestStatus, error)
+	MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error
 }
 
 type PaymentService interface {
@@ -34,4 +39,8 @@ type PaymentService interface {
 	SubtractAvailableRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
 	AddToTotalRevenue(ctx context.Context, data *domain.UpdateRevenueAmount) error
 	GetWithdrawalRequestsForAdminFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
+	GetWithdrawalRequestsForInstructorFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error)
+	GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error)
+	CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error
+	MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error
 }

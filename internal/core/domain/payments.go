@@ -80,6 +80,7 @@ type WithdrawalRequestDetails struct {
 	NetAmount           float64   `json:"net_amount"`
 	Status              string    `json:"status"`
 	RequestedAt         time.Time `json:"requested_at"`
+	SettledAt           time.Time `json:"settled_at"`
 	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
 	FirstName           string    `json:"first_name"`
 	LastName            string    `json:"last_name"`
@@ -90,4 +91,16 @@ type UpdatewithdrawalRequest struct {
 	AdminID             uuid.UUID `json:"admin_id"`
 	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
 	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
+}
+type CancelwithdrawalRequest struct {
+	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
+	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
+}
+type WithdrawalRequestStatus struct {
+	WithdrawalID     uuid.UUID `json:"withdrawal_id"`
+	WithdrawalStatus string    `json:"withdrawal_status"`
+}
+type ApproveWithdrawalRequest struct {
+	AdminID      uuid.UUID `json:"admin_id"`
+	WithdrawalID uuid.UUID `json:"withdrawal_id"`
 }

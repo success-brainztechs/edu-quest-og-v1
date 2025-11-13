@@ -1591,141 +1591,152 @@ GROUP BY
 
 func (r *UserRepository) GetInstructorDetailsByInstructorProfileId(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfileAggregate, error) {
 	query := ` SELECT
-	IP.PROFILE_ID,
-	P.PROFILE_PIC,
-	P.EMAIL_VERIFIED,
-	P.PHONE_NUMBER_VERIFIED,
-	P.FIRSTNAME,
-	P.MIDDLENAME,
-	P.LASTNAME,
-	P.EMAIL,
-	P.PHONENUMBER,
-	P.DATE_OF_BIRTH,
-	P.ADDRESS,
-	P.COUNTRY,
-	P.BIO,
-	IP.CREATED_AT,
-	IP.INTRODUCTION_VIDEO_URL,
-	IP.YEARS_OF_EXPERIENCE,
-	IP.EMPLOYMENT_STATUS,
-	IP.PREFERRED_AUDIENCE_LEVEL,
-	IP.TEACHING_METHOD,
-	IP.IS_VERIFIED,
-	P.LINKEDIN,
-	PR.HOURLY_BASE_RATE,
-	PR.TRIAL_CLASS_RATE,
-	PR.MULTI_SESSION_DISCOUNT,
-	CASE
-		WHEN COUNT(L.NAME) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT('id', L.ID, 'name', L.NAME)
-		)
-	END AS LANGUAGES,
-	CASE
-		WHEN COUNT(CAT.NAME) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT('id', CAT.ID, 'name', CAT.NAME)
-		)
-	END AS CATEGORIES,
-	CASE
-		WHEN COUNT(A.INSTRUCTOR_PROFILE_ID) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'day',
-				A.DAY,
-				'available_time',
-				COALESCE(A.AVAILABILITY_DATA, '[]'::JSONB)
-			)
-		)
-	END AS AVAILABILITY,
-	CASE
-		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'id',
-				C.ID,
-				'subject',
-				C.SUBJECT_NAME,
-				'certificate_name',
-				C.CERTIFICATE_NAME,
-				'description',
-				C.DESCRIPTION,
-				'issued_by',
-				C.ISSUED_BY,
-				'from_year',
-				C.FROM_YEAR,
-				'to_year',
-				C.TO_YEAR,
-				'certificate_file_url',
-				C.PDF_URL
-			)
-		)
-	END AS CERTIFICATIONS,
-	CASE
-		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'id',
-				EDU.ID,
-				'university',
-				EDU.UNIVERSITY,
-				'degree',
-				EDU.DEGREE,
-				'specialization',
-				EDU.SPECIALIZATION,
-				'from_year',
-				EDU.FROM_YEAR,
-				'to_year',
-				EDU.TO_YEAR,
-				'degree_certificate_url',
-				EDU.PDF_URL
-			)
-		)
-	END AS EDUCATION
+    IP.PROFILE_ID,
+    P.PROFILE_PIC,
+    P.EMAIL_VERIFIED,
+    P.PHONE_NUMBER_VERIFIED,
+    P.FIRSTNAME,
+    P.MIDDLENAME,
+    P.LASTNAME,
+    P.EMAIL,
+    P.PHONENUMBER,
+    P.DATE_OF_BIRTH,
+    P.ADDRESS,
+    P.COUNTRY,
+    P.BIO,
+    IP.CREATED_AT,
+    V.ID AS VIDEO_ID,
+    V.INTRODUCTION_VIDEO_URL,
+    V.UPLOAD_ID,
+    V.ASSET_ID,
+    V.PLAYBACK_ID,
+    V.DURATION,
+    IP.YEARS_OF_EXPERIENCE,
+    IP.EMPLOYMENT_STATUS,
+    IP.PREFERRED_AUDIENCE_LEVEL,
+    IP.TEACHING_METHOD,
+    IP.IS_VERIFIED,
+    P.LINKEDIN,
+    PR.HOURLY_BASE_RATE,
+    PR.TRIAL_CLASS_RATE,
+    PR.MULTI_SESSION_DISCOUNT,
+    CASE
+        WHEN COUNT(L.NAME) = 0 THEN '[]'
+        ELSE JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT('id', L.ID, 'name', L.NAME)
+        )
+    END AS LANGUAGES,
+    CASE
+        WHEN COUNT(CAT.NAME) = 0 THEN '[]'
+        ELSE JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT('id', CAT.ID, 'name', CAT.NAME)
+        )
+    END AS CATEGORIES,
+    CASE
+        WHEN COUNT(A.INSTRUCTOR_PROFILE_ID) = 0 THEN '[]'
+        ELSE JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+                'day',
+                A.DAY,
+                'available_time',
+                COALESCE(A.AVAILABILITY_DATA, '[]'::JSONB)
+            )
+        )
+    END AS AVAILABILITY,
+    CASE
+        WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+        ELSE JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+                'id',
+                C.ID,
+                'subject',
+                C.SUBJECT_NAME,
+                'certificate_name',
+                C.CERTIFICATE_NAME,
+                'description',
+                C.DESCRIPTION,
+                'issued_by',
+                C.ISSUED_BY,
+                'from_year',
+                C.FROM_YEAR,
+                'to_year',
+                C.TO_YEAR,
+                'certificate_file_url',
+                C.PDF_URL
+            )
+        )
+    END AS CERTIFICATIONS,
+    CASE
+        WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+        ELSE JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+                'id',
+                EDU.ID,
+                'university',
+                EDU.UNIVERSITY,
+                'degree',
+                EDU.DEGREE,
+                'specialization',
+                EDU.SPECIALIZATION,
+                'from_year',
+                EDU.FROM_YEAR,
+                'to_year',
+                EDU.TO_YEAR,
+                'degree_certificate_url',
+                EDU.PDF_URL
+            )
+        )
+    END AS EDUCATION
 FROM
-	INSTRUCTOR_PROFILE IP
-	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
-	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
-	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
-	LEFT JOIN USERS U ON U.ID = P.USER_ID
+    INSTRUCTOR_PROFILE IP
+    LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+    LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+    LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+    LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+    LEFT JOIN USERS U ON U.ID = P.USER_ID
+    LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
 WHERE
-	IP.ID = $1
-	AND P.DELETED_AT IS NULL
-	AND IL.DELETED_AT IS NULL
-	AND ICC.DELETED_AT IS NULL
-	AND C.DELETED_AT IS NULL
-	AND EDU.DELETED_AT IS NULL
+    IP.ID = $1
+    AND P.DELETED_AT IS NULL
+    AND IL.DELETED_AT IS NULL
+    AND ICC.DELETED_AT IS NULL
+    AND C.DELETED_AT IS NULL
+    AND EDU.DELETED_AT IS NULL
 GROUP BY
-	IP.PROFILE_ID,
-	IP.INTRODUCTION_VIDEO_URL,
-	IP.YEARS_OF_EXPERIENCE,
-	IP.EMPLOYMENT_STATUS,
-	IP.PREFERRED_AUDIENCE_LEVEL,
-	IP.TEACHING_METHOD,
-	IP.IS_VERIFIED,
-	P.PROFILE_PIC,
-	P.FIRSTNAME,
-	P.MIDDLENAME,
-	P.LASTNAME,
-	P.DATE_OF_BIRTH,
-	P.EMAIL,
-	P.PHONENUMBER,
-	P.BIO,
-	P.ADDRESS,
-	P.COUNTRY,
-	P.LINKEDIN,
-	PR.HOURLY_BASE_RATE,
-	P.EMAIL_VERIFIED,
-	P.PHONE_NUMBER_VERIFIED,
-	PR.TRIAL_CLASS_RATE,
-	PR.MULTI_SESSION_DISCOUNT,
-	IP.CREATED_AT
+    IP.PROFILE_ID,
+    IP.YEARS_OF_EXPERIENCE,
+    IP.EMPLOYMENT_STATUS,
+    IP.PREFERRED_AUDIENCE_LEVEL,
+    IP.TEACHING_METHOD,
+    IP.IS_VERIFIED,
+    P.PROFILE_PIC,
+    P.FIRSTNAME,
+    P.MIDDLENAME,
+    P.LASTNAME,
+    P.DATE_OF_BIRTH,
+    P.EMAIL,
+    P.PHONENUMBER,
+    P.BIO,
+    P.ADDRESS,
+    P.COUNTRY,
+    P.LINKEDIN,
+    PR.HOURLY_BASE_RATE,
+    P.EMAIL_VERIFIED,
+    P.PHONE_NUMBER_VERIFIED,
+    PR.TRIAL_CLASS_RATE,
+    PR.MULTI_SESSION_DISCOUNT,
+    IP.CREATED_AT,
+    V.ID,
+    V.INTRODUCTION_VIDEO_URL,
+    V.UPLOAD_ID,
+    V.ASSET_ID,
+    V.PLAYBACK_ID,
+    V.DURATION
 `
 	var emailVerfied, phoneVerified sql.NullBool
 	var availabilityRaw []byte
@@ -1736,10 +1747,12 @@ GROUP BY
 	var teachingMethodsRaw sql.NullString
 	var linkedinUrl sql.NullString
 	var languagesJSON, categoriesJSON, certificateJSON, educationJSON []byte
-	var introVideoURL, profilePIC, bio, country, address sql.NullString
+	var profilePIC, bio, country, address sql.NullString
 	var hourlyRate, trialClassRate, multiSessionDiscount sql.NullFloat64
 	var yearsOfExperience, employmentStatus sql.NullString
 	var isVerfied sql.NullBool
+	var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
+	var duration sql.NullFloat64
 	row := r.DB.QueryRow(ctx, query, profileID)
 	err := row.Scan(
 		&profile.BasicInfo.Id,
@@ -1756,7 +1769,12 @@ GROUP BY
 		&country,
 		&bio,
 		&profile.BasicInfo.Created_At,
+		&videoID,
 		&introVideoURL,
+		&uploadID,
+		&assetID,
+		&playbackID,
+		&duration,
 		&yearsOfExperience,
 		&employmentStatus,
 		&preferredAudienceLevelRaw,
@@ -1772,51 +1790,53 @@ GROUP BY
 		&certificateJSON,
 		&educationJSON,
 	)
-
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("data not found for userID: %s", profileID)
 		}
 		return nil, fmt.Errorf("failed to scan complete instructor profile %w", err)
 	}
-
+	//null case handling for video id
+	if videoID.Valid {
+		profile.AboutAndSkills.Video = domain.IntroVideo{
+			ID:                   videoID.String,
+			IntroductionVideoURL: introVideoURL.String,
+			UploadID:             uploadID.String,
+			AssetID:              assetID.String,
+			PlaybackID:           playbackID.String,
+			Duration:             duration.Float64,
+		}
+	}
 	//null case handling for profile PIC
 	if profilePIC.Valid {
 		profile.BasicInfo.ProfilePic = profilePIC.String
 	}
-
 	if emailVerfied.Valid {
 		profile.BasicInfo.EmailVerified = emailVerfied.Bool
 	}
 	if phoneVerified.Valid {
 		profile.BasicInfo.PhoneVerified = phoneVerified.Bool
 	}
-
 	// null case handling for middle name
 	if middlename.Valid {
 		profile.BasicInfo.MiddleName = middlename.String
 	}
-
 	// null case handling for date of birth
 	if dateOfBirth.Valid {
 		profile.BasicInfo.DateOfBirth = dateOfBirth.String
 	}
-
 	// null case handling for address
 	if address.Valid {
 		profile.BasicInfo.Address = address.String
 	}
-
 	// null case handling for country
 	if country.Valid {
 		profile.BasicInfo.Country = country.String
 	}
-
 	// null case handling for country
 	if bio.Valid {
 		profile.AboutAndSkills.Bio = bio.String
 	}
-
 	// null case handling for introduction video URL
 	if introVideoURL.Valid {
 		profile.AboutAndSkills.IntroductionVideoUrl = introVideoURL.String
@@ -1824,51 +1844,42 @@ GROUP BY
 	if isVerfied.Valid {
 		profile.BasicInfo.IsVerified = isVerfied.Bool
 	}
-
 	// null case handling for years of experience
 	if yearsOfExperience.Valid {
 		profile.AboutAndSkills.YearsOfExperience = yearsOfExperience.String
 	}
-
 	// null case handling for employment status
 	if employmentStatus.Valid {
 		profile.AboutAndSkills.EmploymentStatus = employmentStatus.String
 	}
-
 	// handling the jsonb type of preferred audience level
 	if preferredAudienceLevelRaw.Valid && preferredAudienceLevelRaw.String != "" {
 		if err := json.Unmarshal([]byte(preferredAudienceLevelRaw.String), &profile.AboutAndSkills.PreferredAudienceLevel); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal preferred audience level json: %w", err)
 		}
 	}
-
 	// handling the jsonb type of teaching methods
 	if teachingMethodsRaw.Valid && teachingMethodsRaw.String != "" {
 		if err := json.Unmarshal([]byte(teachingMethodsRaw.String), &profile.AboutAndSkills.TeachingMethod); err != nil {
 			return nil, fmt.Errorf("failed to unmarshal teaching methods json: %w", err)
 		}
 	}
-
 	// handling null string case of linked in url
 	if linkedinUrl.Valid {
 		profile.AboutAndSkills.Linkedin = linkedinUrl.String
 	}
-
 	// handling null float case of hourly rate
 	if hourlyRate.Valid {
 		profile.Pricing.HourlyBaseRate = hourlyRate.Float64
 	}
-
 	// handilng the null float case of trial class rate
 	if trialClassRate.Valid {
 		profile.Pricing.TrialClassRate = trialClassRate.Float64
 	}
-
 	// multisession discount
 	if multiSessionDiscount.Valid {
 		profile.Pricing.MultiSessionDiscount = multiSessionDiscount.Float64
 	}
-
 	// Parse languages JSON
 	if string(languagesJSON) != "[]" && len(languagesJSON) > 0 {
 		err = json.Unmarshal(languagesJSON, &profile.AboutAndSkills.Languages)
@@ -1876,7 +1887,6 @@ GROUP BY
 			return nil, fmt.Errorf("failed to parse languages JSON: %w", err)
 		}
 	}
-
 	// Parse categories JSON
 	if string(categoriesJSON) != "[]" && len(categoriesJSON) > 0 {
 		err = json.Unmarshal(categoriesJSON, &profile.AboutAndSkills.Categories)
@@ -1884,7 +1894,6 @@ GROUP BY
 			return nil, fmt.Errorf("failed to parse categories JSON: %w", err)
 		}
 	}
-
 	// Parse certifications JSON
 	if string(certificateJSON) != "[]" && len(certificateJSON) > 0 {
 		err = json.Unmarshal(certificateJSON, &profile.Certifications)
@@ -1892,7 +1901,6 @@ GROUP BY
 			return nil, fmt.Errorf("failed to parse certifications JSON: %w", err)
 		}
 	}
-
 	// Parse education JSON
 	if string(educationJSON) != "[]" && len(educationJSON) > 0 {
 		err = json.Unmarshal(educationJSON, &profile.Educations)
@@ -1900,12 +1908,10 @@ GROUP BY
 			return nil, fmt.Errorf("failed to parse education JSON: %w", err)
 		}
 	}
-
 	//handling availability
 	if err := json.Unmarshal(availabilityRaw, &profile.Availability.Availability); err != nil {
 		return nil, err
 	}
-
 	return &profile, nil
 }
 

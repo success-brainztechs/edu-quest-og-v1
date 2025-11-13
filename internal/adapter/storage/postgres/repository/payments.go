@@ -153,6 +153,7 @@ func (r *PaymentRepository) GetWithdrawalRequestsForAdmin(ctx context.Context) (
 		From("WITHDRAWAL_REQUESTS W").
 		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
 		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		OrderBy("W.REQUESTED_AT DESC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -215,6 +216,7 @@ func (r *PaymentRepository) GetWithdrawalRequestsForAdminFromID(ctx context.Cont
 		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
 		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
 		Where(sq.Eq{"W.ID": withdrawalID}).
+		OrderBy("W.REQUESTED_AT DESC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -265,7 +267,7 @@ func (r *PaymentRepository) MarkWithdrawalAsCompleted(ctx context.Context, req *
 	query, args, err := sq.
 		Update("withdrawal_requests").
 		Set("status", "completed").
-		Set("processed_at", time.Now()).
+		Set("settled_at", time.Now()).
 		Set("processed_by", req.AdminID).
 		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": req.WithdrawalID}).
@@ -329,4 +331,186 @@ func (r *PaymentRepository) AddToTotalRevenue(ctx context.Context, data *domain.
 
 	_, err = r.DB.Exec(ctx, sql, args...)
 	return err
+}
+func (r *PaymentRepository) MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error {
+	query, args, err := sq.
+		Update("withdrawal_requests").
+		Set("status", "processing").
+		Set("processed_at", time.Now()).
+		Set("processed_by", req.AdminID).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": req.WithdrawalID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+func (r *PaymentRepository) GetWithdrawalRequestsForInstructorFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error) {
+	query, args, err := sq.
+		Select(
+			"W.ID",
+			"W.GROSS_AMOUNT",
+			"W.PLATFORM_FEE",
+			"W.TAX_WITHHOLDING",
+			"W.PROCESSING_FEE",
+			"W.NET_AMOUNT",
+			"W.STATUS",
+			"W.REQUESTED_AT",
+			"W.settled_at",
+			"W.INSTRUCTOR_PROFILE_ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+		).
+		From("WITHDRAWAL_REQUESTS W").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		Where(sq.Eq{"W.ID": withdrawalID}).
+		OrderBy("W.REQUESTED_AT DESC").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var w domain.WithdrawalRequestDetails
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&w.ID,
+		&w.GrossAmount,
+		&w.PlatformFee,
+		&w.TaxWithholding,
+		&w.ProcessingFee,
+		&w.NetAmount,
+		&w.Status,
+		&w.RequestedAt,
+		&w.SettledAt,
+		&w.InstructorProfileID,
+		&w.FirstName,
+		&w.LastName,
+		&w.Email,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &w, nil
+}
+func (r *PaymentRepository) GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error) {
+	query, args, err := sq.
+		Select(
+			"W.ID",
+			"W.GROSS_AMOUNT",
+			"W.PLATFORM_FEE",
+			"W.TAX_WITHHOLDING",
+			"W.PROCESSING_FEE",
+			"W.NET_AMOUNT",
+			"W.STATUS",
+			"W.REQUESTED_AT",
+			"W.INSTRUCTOR_PROFILE_ID",
+			"P.FIRSTNAME",
+			"P.LASTNAME",
+			"P.EMAIL",
+		).
+		From("WITHDRAWAL_REQUESTS W").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.ID = W.INSTRUCTOR_PROFILE_ID").
+		LeftJoin("PROFILE P ON P.ID = IP.PROFILE_ID").
+		Where(sq.Eq{"W.INSTRUCTOR_PROFILE_ID": profileID}).
+		OrderBy("W.REQUESTED_AT DESC").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var withdrawals []*domain.WithdrawalRequestDetails
+	for rows.Next() {
+		var w domain.WithdrawalRequestDetails
+		err := rows.Scan(
+			&w.ID,
+			&w.GrossAmount,
+			&w.PlatformFee,
+			&w.TaxWithholding,
+			&w.ProcessingFee,
+			&w.NetAmount,
+			&w.Status,
+			&w.RequestedAt,
+			&w.InstructorProfileID,
+			&w.FirstName,
+			&w.LastName,
+			&w.Email,
+		)
+		if err != nil {
+			return nil, err
+		}
+		withdrawals = append(withdrawals, &w)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return withdrawals, nil
+}
+func (r *PaymentRepository) CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error {
+	query, args, err := sq.
+		Update("withdrawal_requests").
+		Set("status", "cancelled").
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": req.WithdrawalID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+func (r *PaymentRepository) GetWithdrawalRequestStatus(ctx context.Context, ID uuid.UUID) (*domain.WithdrawalRequestStatus, error) {
+	query, args, err := sq.
+		Select(
+			"W.ID",
+			"W.STATUS",
+		).
+		From("WITHDRAWAL_REQUESTS W").
+		Where(sq.Eq{"W.ID": ID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var w domain.WithdrawalRequestStatus
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&w.WithdrawalID,
+		&w.WithdrawalStatus,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &w, nil
 }

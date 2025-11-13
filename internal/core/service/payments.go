@@ -135,3 +135,30 @@ func (s *PaymentService) GetWithdrawalRequestsForAdminFromID(ctx context.Context
 	return s.Repo.GetWithdrawalRequestsForAdminFromID(ctx, withdrawalID)
 
 }
+func (s *PaymentService) MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error {
+	return s.Repo.MarkWithdrawalAsProcessing(ctx, req)
+}
+func (s *PaymentService) GetWithdrawalRequestsForInstructorFromID(ctx context.Context, profileID uuid.UUID) (*domain.WithdrawalRequestDetails, error) {
+	return s.Repo.GetWithdrawalRequestsForInstructorFromID(ctx, profileID)
+}
+func (s *PaymentService) GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error) {
+	id, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.Repo.GetWithdrawalRequestsForInstructor(ctx, *id)
+}
+func (s *PaymentService) CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error {
+
+	request, err := s.Repo.GetWithdrawalRequestStatus(ctx, req.WithdrawalID)
+	if err != nil {
+		return err
+	}
+	if request.WithdrawalStatus == "pending" {
+		return s.Repo.CancelWithdrawal(ctx, req)
+
+	}
+	return domain.ErrCannotCancelWithdrawRequest
+
+}
