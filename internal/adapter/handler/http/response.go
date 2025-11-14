@@ -1022,3 +1022,17 @@ func withdrawalRequestListResponses(withdrawals []*domain.WithdrawalRequestDetai
 	}
 	return responses
 }
+
+type ConstantResponse struct {
+	PlatformFeeRate    float64 `json:"platform_fee"`
+	TaxWithholdingRate float64 `json:"tax_withhodling_fee"`
+	ProcessingFee      float64 `json:"processing_fee"`
+}
+
+func constantsResponse(cs *domain.ConstantResponse) *domain.ConstantResponse {
+	return &domain.ConstantResponse{
+		PlatformFeeRate:    cs.PlatformFeeRate,
+		TaxWithholdingRate: cs.TaxWithholdingRate,
+		ProcessingFee:      cs.TaxWithholdingRate,
+	}
+}

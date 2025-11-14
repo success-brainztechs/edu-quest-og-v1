@@ -69,6 +69,7 @@ func NewRouter(
 
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 		public.GET("/list/countries", seedHandler.GetCountries)
+		public.GET("platform-rates", userHandler.GetPlatformConstants)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
 		public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)
@@ -103,11 +104,11 @@ func NewRouter(
 		admin.GET("/list/courses", courseHandler.GetCourseListForAdminPagination)
 		admin.GET("/course-detail/:course_id", courseHandler.GetCourseDetailsForAdmin)
 		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
-		admin.GET("/list/instructor-billing", paymentHandler.ListOfWithdrawalsRequestForAdmin)
-		admin.GET("/list/instructor-billing/:id", paymentHandler.WithdrawalsRequestFromIDForAdmin)
-		admin.POST("/settle-payment/:withdraw_request_id", paymentHandler.SettleInstructorWithdrawalRequest)
+		admin.GET("/list/instructor-billing", userHandler.ListOfWithdrawalsRequest)
+		admin.GET("/list/instructor-billing/:id", userHandler.WithdrawalsRequestFromID)
+		admin.POST("/settle-payment/:withdraw_request_id", userHandler.SettleInstructorWithdrawalRequest)
+		admin.GET("/pending-count", userHandler.GetCountsForAdmin)
 		admin.PUT("/approve-payment-request/:id", paymentHandler.ApproveWithdrawalRequest)
-
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
 

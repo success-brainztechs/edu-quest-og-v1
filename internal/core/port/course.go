@@ -46,6 +46,7 @@ type CourseRepository interface {
 	GetCourseStatus(ctx context.Context, courseID uuid.UUID) (*domain.CourseStatus, error)
 	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
 	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
+	GetCountOfPendingReviewCourses(ctx context.Context) (int, error)
 	GetAllCourseCursor(ctx context.Context, categoryIDs []string, usersIDs []string, limit uint64, searchTerm, cursorCreatedAt string, cursorID string) ([]*domain.CourseList, error)
 }
 type CourseService interface {

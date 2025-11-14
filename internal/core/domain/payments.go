@@ -92,6 +92,12 @@ type UpdatewithdrawalRequest struct {
 	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
 	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`
 }
+
+type ConstantResponse struct {
+	PlatformFeeRate    float64 `json:"platform_fee"`
+	TaxWithholdingRate float64 `json:"tax_withhodling_fee"`
+	ProcessingFee      float64 `json:"processing_fee"`
+}
 type CancelwithdrawalRequest struct {
 	WithdrawalID        uuid.UUID `json:"withdrawal_id"`
 	InstructorProfileId uuid.UUID `json:"instructor_profile_id"`

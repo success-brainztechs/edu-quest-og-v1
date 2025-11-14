@@ -112,7 +112,7 @@ func main() {
 	ratingRepository := repository.NewRatingsRepository(db)
 
 	profileProgressTrackingRepository := repository.NewProfileProgressTrackingRepository(db)
-	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository, userRepo)
+	profileProgressTrackingService := service.NewProfileProgressTrackingService(profileProgressTrackingRepository, userRepo, NotificationService)
 
 	userService := service.NewUserService(userRepo, emailService, jobService, courseRepo, awsService, paymentService, profileProgressTrackingService, NotificationService, ratingRepository)
 

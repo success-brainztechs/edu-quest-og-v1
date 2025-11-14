@@ -137,6 +137,7 @@ type UserRepository interface {
 	CreateNewInstructorIntro(ctx context.Context, video_url string, upload_id string, profile_id uuid.UUID) (uuid.UUID, error)
 	InsertInstructorIntroVideoId(ctx context.Context, video_id uuid.UUID, profileId uuid.UUID) error
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
+	GetCountOfUnverifiedInstructorProfile(ctx context.Context) (int, error)
 }
 
 type UserService interface {
@@ -224,4 +225,5 @@ type UserService interface {
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
+	GetCountOfUnverifiedInstructorProfileAndUnverifiedCourses(ctx context.Context) (*domain.Counts, error)
 }

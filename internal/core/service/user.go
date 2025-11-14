@@ -1268,3 +1268,16 @@ func (s *UserService) UpdateInstructorOverallRating(ctx context.Context) error {
 	return nil
 
 }
+
+func (s *UserService) GetCountOfUnverifiedInstructorProfileAndUnverifiedCourses(ctx context.Context) (*domain.Counts, error) {
+	unverifiedInstructor, err := s.repo.GetCountOfUnverifiedInstructorProfile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	unverifiedCourses, err := s.course.GetCountOfPendingReviewCourses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.Counts{UnverifiedInstructorCount: unverifiedInstructor,
+		PendingReviewCoursesCount: unverifiedCourses}, err
+}

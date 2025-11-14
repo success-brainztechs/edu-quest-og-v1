@@ -193,7 +193,7 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 			Subtitle = fmt.Sprintf("Your booking of booking times %s been rejected due to %s", booking.BookedTimes, booking.AdminRemarks)
 		} else if booking.BookingStatus == "confirmed" {
 			Title = "Booking Confirmed"
-			Subtitle = fmt.Sprintf("Your booking of booking times %s been confirmed.Enjoy your session", booking.BookedTimes)
+			Subtitle = fmt.Sprintf("Your booking of booking times %s been confirmed.Please create and share a meet link so your student can join on time.Enjoy your session!!!", booking.BookedTimes)
 		}
 
 		notifInAppStudent := &domain.Notification{

@@ -2949,3 +2949,22 @@ func (r *UserRepository) GetStudentsGroupedInCourses(ctx context.Context, instru
 
 	return result, nil
 }
+func (r *UserRepository) GetCountOfUnverifiedInstructorProfile(ctx context.Context) (int, error) {
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("INSTRUCTOR_PROFILE").
+		Where(sq.Eq{"IS_VERIFIED": false}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}

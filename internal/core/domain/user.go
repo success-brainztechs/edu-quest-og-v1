@@ -242,3 +242,8 @@ type CompleteInstructorProfileUpdate struct {
 	Certifications InstructorCertificationUpdate `json:"certifications"`
 	Educations     InstructorEducationUpdate     `json:"educations"`
 }
+
+type Counts struct {
+	UnverifiedInstructorCount int `json:"unverified_instructor_count"`
+	PendingReviewCoursesCount int `json:"pending_review_courses_count"`
+}

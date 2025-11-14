@@ -3328,3 +3328,22 @@ func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.U
 
 	return reviews, nil
 }
+func (r *CourseRepository) GetCountOfPendingReviewCourses(ctx context.Context) (int, error) {
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("COURSES").
+		Where(sq.Eq{"STATUS": "pending_review"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
