@@ -106,7 +106,7 @@ func NewRouter(
 		admin.GET("/notification", userHandler.GetNotificationsForAdmin)
 		admin.GET("/list/instructor-billing", userHandler.ListOfWithdrawalsRequest)
 		admin.GET("/list/instructor-billing/:id", userHandler.WithdrawalsRequestFromID)
-		admin.POST("/settle-payment/:withdraw_request_id", userHandler.SettleInstructorWithdrawalRequest)
+		admin.POST("/settle-payment/:withdraw_request_id", paymentHandler.SettleInstructorWithdrawalRequest)
 		admin.GET("/pending-count", userHandler.GetCountsForAdmin)
 		admin.PUT("/approve-payment-request/:id", paymentHandler.ApproveWithdrawalRequest)
 	}
