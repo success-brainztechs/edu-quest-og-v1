@@ -3331,8 +3331,13 @@ func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.U
 func (r *CourseRepository) GetCountOfPendingReviewCourses(ctx context.Context) (int, error) {
 	query, args, err := sq.
 		Select("COUNT(*)").
-		From("COURSES").
-		Where(sq.Eq{"STATUS": "pending_review"}).
+		From("COURSES c").
+		LeftJoin("PROFILE P ON P.USER_ID = C.CREATED_BY").
+		LeftJoin("COURSE_CATEGORY CC ON CC.ID = C.CATEGORY_ID").
+		LeftJoin("INSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
+		Where(sq.Expr("C.STATUS IN ('pending_review', 'rejected','published')")).
+		Where(sq.Expr("IP.IS_VERIFIED = TRUE")).
+		Where(sq.Expr("C.DELETED_AT IS NULL")).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {

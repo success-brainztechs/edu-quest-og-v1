@@ -2952,8 +2952,15 @@ func (r *UserRepository) GetStudentsGroupedInCourses(ctx context.Context, instru
 func (r *UserRepository) GetCountOfUnverifiedInstructorProfile(ctx context.Context) (int, error) {
 	query, args, err := sq.
 		Select("COUNT(*)").
-		From("INSTRUCTOR_PROFILE").
+		From("INSTRUCTOR_PROFILE ip").
 		Where(sq.Eq{"IS_VERIFIED": false}).
+		Where("DELETED_AT IS NULL").Where(
+		sq.Expr(`
+			EXISTS (SELECT 1 FROM INSTRUCTOR_LANGUAGES IL WHERE IL.INSTRUCTOR_PROFILE_ID = IP.ID)
+			AND EXISTS (SELECT 1 FROM EDUCATION E WHERE E.INSTRUCTOR_PROFILE_ID = IP.ID)
+			AND EXISTS (SELECT 1 FROM INSTRUCTOR_COURSE_CATEGORIES ICC WHERE ICC.INSTRUCTOR_PROFILE_ID = IP.ID)
+		`),
+	).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
