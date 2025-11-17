@@ -162,3 +162,14 @@ func (s *PaymentService) CancelWithdrawal(ctx context.Context, req *domain.Cance
 	return domain.ErrCannotCancelWithdrawRequest
 
 }
+func (s *PaymentService) GetConstants(ctx context.Context) ([]*domain.SystemConstant, error) {
+	return s.Repo.GetAllConstants(ctx)
+}
+
+func (s *PaymentService) UpdateConstant(ctx context.Context, req *domain.UpdateConstant) error {
+	return s.Repo.UpdateConstant(ctx, req.Key, req.Value)
+}
+
+func (s *PaymentService) CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SystemConstant, error) {
+	return s.Repo.CreateConstant(ctx, req.Key, req.Value)
+}

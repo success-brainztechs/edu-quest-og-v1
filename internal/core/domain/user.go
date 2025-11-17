@@ -19,6 +19,7 @@ type User struct {
 type OTP struct {
 	ID                uuid.UUID  `json:"id"`
 	Otp               string     `json:"otp_code"`
+	PhoneNumber       string     `json:"phone_number"`
 	Token             uuid.UUID  `json:"verification_token"`
 	CustomerProfileID uuid.UUID  `json:"customer_id"`
 	ExpiresAt         time.Time  `json:"expires_at"`
@@ -26,6 +27,10 @@ type OTP struct {
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
 	DeletedAt         *time.Time `json:"deleted_at"`
+}
+type PhoneOtp struct {
+	UserID      uuid.UUID `json:"user_id"`
+	PhoneNumber string    `json:"phone_number"`
 }
 
 type UserAggregate struct {

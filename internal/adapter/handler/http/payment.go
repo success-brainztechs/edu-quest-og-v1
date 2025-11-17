@@ -308,3 +308,53 @@ func (h *PaymentHandler) ApproveWithdrawalRequest(ctx *gin.Context) {
 
 	handleSuccess(ctx, nil)
 }
+
+type UpdateConstantRequest struct {
+	Key   string  `json:"key" binding:"required"`
+	Value float64 `json:"value" binding:"required"`
+}
+
+func (h *PaymentHandler) GetConstants(ctx *gin.Context) {
+
+	c, err := h.svc.GetConstants(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, systemConstantListResponse(c))
+}
+func (h *PaymentHandler) UpdateConstant(ctx *gin.Context) {
+	var req UpdateConstantRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	err := h.svc.UpdateConstant(ctx, &domain.UpdateConstant{Key: req.Key, Value: req.Value})
+
+	if err != nil {
+		handleSuccess(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+func (h *PaymentHandler) CreateConstants(ctx *gin.Context) {
+	var req UpdateConstantRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	c, err := h.svc.CreateConstant(ctx, domain.UpdateConstant{Key: req.Key, Value: req.Value})
+
+	if err != nil {
+		handleSuccess(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, c)
+}

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -355,6 +356,8 @@ func (r *PaymentRepository) MarkWithdrawalAsProcessing(ctx context.Context, req 
 	return nil
 }
 func (r *PaymentRepository) GetWithdrawalRequestsForInstructorFromID(ctx context.Context, withdrawalID uuid.UUID) (*domain.WithdrawalRequestDetails, error) {
+
+	var nullTime sql.NullTime
 	query, args, err := sq.
 		Select(
 			"W.ID",
@@ -365,7 +368,7 @@ func (r *PaymentRepository) GetWithdrawalRequestsForInstructorFromID(ctx context
 			"W.NET_AMOUNT",
 			"W.STATUS",
 			"W.REQUESTED_AT",
-			"W.settled_at",
+			"W.SETTLED_AT",
 			"W.INSTRUCTOR_PROFILE_ID",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
@@ -393,12 +396,15 @@ func (r *PaymentRepository) GetWithdrawalRequestsForInstructorFromID(ctx context
 		&w.NetAmount,
 		&w.Status,
 		&w.RequestedAt,
-		&w.SettledAt,
+		&nullTime,
 		&w.InstructorProfileID,
 		&w.FirstName,
 		&w.LastName,
 		&w.Email,
 	)
+	if nullTime.Valid {
+		w.SettledAt = nullTime.Time
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -513,4 +519,76 @@ func (r *PaymentRepository) GetWithdrawalRequestStatus(ctx context.Context, ID u
 	}
 
 	return &w, nil
+}
+func (r *PaymentRepository) GetAllConstants(ctx context.Context) ([]*domain.SystemConstant, error) {
+	query, args, err := sq.
+		Select("id", "key", "value").
+		From("system_constants").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := r.DB.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var constants []*domain.SystemConstant
+
+	for rows.Next() {
+		sc := new(domain.SystemConstant)
+		err := rows.Scan(
+			&sc.ID,
+			&sc.Key,
+			&sc.Value,
+		)
+		if err != nil {
+			return nil, err
+		}
+		constants = append(constants, sc)
+	}
+
+	return constants, nil
+}
+
+func (r *PaymentRepository) UpdateConstant(ctx context.Context, key string, value float64) error {
+	query, args, err := sq.
+		Update("system_constants").
+		Set("value", value).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"key": key}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}
+func (r *PaymentRepository) CreateConstant(ctx context.Context, key string, value float64) (*domain.SystemConstant, error) {
+
+	query, args, err := sq.
+		Insert("system_constants").
+		Columns("key", "value").
+		Values(key, value).
+		Suffix("RETURNING id, key, value").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	var s domain.SystemConstant
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&s.ID, &s.Key, &s.Value)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+
 }

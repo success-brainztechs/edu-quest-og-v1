@@ -154,6 +154,48 @@ func (h *UserHandler) SendOTPForPhoneVerification(ctx *gin.Context) {
 
 	handleSuccess(ctx, otp)
 }
+
+type OtpRequest struct {
+	PhoneNumber string `json:"phone_number"`
+}
+
+func (h *UserHandler) SendOTPPhoneForSessionBooking(ctx *gin.Context) {
+	var req OtpRequest
+
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+
+		errors := ValidationErrorResponse(err)
+
+		if len(errors) > 0 {
+
+			handleError(ctx, err)
+			return
+		}
+
+		handleError(ctx, err)
+	}
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	otp, err := h.svc.CreateOtpForPhoneSessionBooking(ctx,
+		domain.PhoneOtp{PhoneNumber: req.PhoneNumber,
+			UserID: userPayload.UserId})
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, otp)
+}
 func (h *UserHandler) GetNotifications(ctx *gin.Context) {
 
 	payload, exists := ctx.Get(authorizationPayloadKey)
@@ -275,6 +317,29 @@ func (h *UserHandler) VerifyPhone(ctx *gin.Context) {
 	}
 
 	err := h.svc.VerifyPhoneByOtp(ctx, req.OTP)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+
+type PhoneVerificationRequestForSession struct {
+	OTP         string `json:"otp"`
+	PhoneNumber string `json:"phone_number"`
+}
+
+func (h *UserHandler) VerifyPhoneByOtpForSessionBooking(ctx *gin.Context) {
+	var req PhoneVerificationRequestForSession
+
+	// Bind and validate the request
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	err := h.svc.VerifyPhoneByOtpForSessionBooking(ctx, domain.OTP{PhoneNumber: req.PhoneNumber, Otp: req.OTP})
 	if err != nil {
 		handleError(ctx, err)
 		return

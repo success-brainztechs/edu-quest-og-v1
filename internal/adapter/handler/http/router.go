@@ -69,7 +69,8 @@ func NewRouter(
 
 		public.GET("/courses/single-course/:course_id", courseHandler.GetSingleDetailOfCourse)
 		public.GET("/list/countries", seedHandler.GetCountries)
-		public.GET("platform-rates", userHandler.GetPlatformConstants)
+
+		public.GET("platform-rates", paymentHandler.GetConstants)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
 		public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)
@@ -109,6 +110,9 @@ func NewRouter(
 		admin.POST("/settle-payment/:withdraw_request_id", paymentHandler.SettleInstructorWithdrawalRequest)
 		admin.GET("/pending-count", userHandler.GetCountsForAdmin)
 		admin.PUT("/approve-payment-request/:id", paymentHandler.ApproveWithdrawalRequest)
+		admin.PUT("/update-system-constants", paymentHandler.UpdateConstant)
+		admin.POST("/update-system-constants", paymentHandler.CreateConstants)
+
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
 
@@ -177,11 +181,13 @@ func NewRouter(
 	user := api.Group("/users").Use(authMiddleware(token))
 	{
 		user.GET("/create-otp", userHandler.SendOTPForPhoneVerification)
+		user.POST("/session-booking/create-otp", userHandler.SendOTPPhoneForSessionBooking)
 		user.GET("/notification", userHandler.GetNotifications)
 		user.PUT("/notification/mark-as-read/:id", userHandler.MarkAsRead)
 		user.DELETE("/notification/:id", userHandler.DeleteNotification)
 		user.PUT("/notification/mark-all-as-read", userHandler.MarkAllAsRead)
 		user.POST("/verify-phone", userHandler.VerifyPhone)
+		user.POST("/verify-phone-session-booking", userHandler.VerifyPhoneByOtpForSessionBooking)
 		user.POST("/request-verify-email", userHandler.RequestVerifyEmail)
 		user.POST("/role", roleHandler.CreateRole)
 		user.GET("/me", userHandler.GetProfile)

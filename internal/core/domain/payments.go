@@ -110,3 +110,14 @@ type ApproveWithdrawalRequest struct {
 	AdminID      uuid.UUID `json:"admin_id"`
 	WithdrawalID uuid.UUID `json:"withdrawal_id"`
 }
+type SystemConstant struct {
+	ID        uuid.UUID
+	Key       string
+	Value     float64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+type UpdateConstant struct {
+	Key   string
+	Value float64
+}

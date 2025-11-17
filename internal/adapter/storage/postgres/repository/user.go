@@ -28,8 +28,8 @@ func NewUserRepository(db *postgres.DB) *UserRepository {
 func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error) {
 	query, args, err := sq.
 		Insert("otp").
-		Columns("token", "otp", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at").
-		Values(otp.Token, otp.Otp, otp.CustomerProfileID, time.Now().Add(72*time.Hour), nil, time.Now(), time.Now()).
+		Columns("token", "otp", "customer_profile_id", "expires_at", "used_at", "created_at", "updated_at", "phone_number").
+		Values(otp.Token, otp.Otp, otp.CustomerProfileID, time.Now().Add(72*time.Hour), nil, time.Now(), time.Now(), otp.PhoneNumber).
 		Suffix("RETURNING id, otp,token, customer_profile_id, expires_at, used_at, created_at, updated_at").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -2411,6 +2411,36 @@ func (r *UserRepository) VerifyEmailByToken(ctx context.Context, token string) e
 	}
 
 	return nil
+}
+func (r *UserRepository) IsOTPValidForSessionBooking(ctx context.Context, otp domain.OTP) (bool, error) {
+	query, args, err := sq.
+		Select("1").
+		From("otp").
+		Where(
+			sq.And{
+				sq.Eq{"otp": otp.Otp},
+				sq.Eq{"phone_number": otp.PhoneNumber},
+				sq.GtOrEq{"expires_at": time.Now()},
+			},
+		).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return false, fmt.Errorf("failed to build SQL: %w", err)
+	}
+	fmt.Println(query)
+	fmt.Println(args...)
+
+	var exists int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return true, nil
 }
 func (r *UserRepository) IsOTPValid(ctx context.Context, otp string) (bool, error) {
 	query, args, err := sq.

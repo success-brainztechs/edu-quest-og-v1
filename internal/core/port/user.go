@@ -126,7 +126,6 @@ type UserRepository interface {
 	GetUserIDFromInstructorProfileID(ctx context.Context, id *uuid.UUID) (uuid.UUID, error)
 	GetOtpCodeForMobileFromProfileID(ctx context.Context, id uuid.UUID) (*string, error)
 	VerifyPhoneByOtp(ctx context.Context, otp string) error
-	IsOTPValid(ctx context.Context, otp string) (bool, error)
 	UsePhoneOTP(ctx context.Context, token string) error
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
@@ -138,6 +137,8 @@ type UserRepository interface {
 	InsertInstructorIntroVideoId(ctx context.Context, video_id uuid.UUID, profileId uuid.UUID) error
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
 	GetCountOfUnverifiedInstructorProfile(ctx context.Context) (int, error)
+	IsOTPValid(ctx context.Context, otp string) (bool, error)
+	IsOTPValidForSessionBooking(ctx context.Context, otp domain.OTP) (bool, error)
 }
 
 type UserService interface {
@@ -226,4 +227,7 @@ type UserService interface {
 	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
 	GetCountOfUnverifiedInstructorProfileAndUnverifiedCourses(ctx context.Context) (*domain.Counts, error)
+	CreateOtpForPhoneSessionBooking(ctx context.Context, phoneOtp domain.PhoneOtp) (*domain.OTP, error)
+
+	VerifyPhoneByOtpForSessionBooking(ctx context.Context, otp domain.OTP) error
 }

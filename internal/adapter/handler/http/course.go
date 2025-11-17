@@ -1528,7 +1528,6 @@ type UpdateCompleteCourseRequest struct {
 	BasicData   UpdateCourseRequest         `json:"basic_data"`
 	ContentData UpdateAllCourseChapters     `json:"content_data"`
 	PricingData UpdateCoursePricingAndPrice `json:"pricing_data"`
-	StatusData  UpdateCourseStatusRequest   `json:"status_data"`
 }
 
 func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
@@ -1777,7 +1776,6 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 		updateAllChapterAggregate,
 		&price,
 		userID,
-		req.StatusData.Status,
 		parsedCourseID,
 		&meta)
 

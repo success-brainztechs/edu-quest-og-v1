@@ -930,6 +930,7 @@ func (s *UserService) CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (
 	otp := &domain.OTP{
 		Otp:               utils.GenerateRandomNumber(),
 		CustomerProfileID: profile.ID,
+		PhoneNumber:       profile.PhoneNumber,
 	}
 
 	otp, err = s.CreateOTP(ctx, otp)
@@ -958,6 +959,45 @@ func (s *UserService) CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (
 	}
 	return otp, nil
 }
+func (s *UserService) CreateOtpForPhoneSessionBooking(ctx context.Context, phoneOtp domain.PhoneOtp) (*domain.OTP, error) {
+
+	profile, err := s.repo.GetBasicProfileByUserID(ctx, &phoneOtp.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	otp := &domain.OTP{
+		Otp:               utils.GenerateRandomNumber(),
+		CustomerProfileID: profile.ID,
+		PhoneNumber:       phoneOtp.PhoneNumber,
+	}
+
+	otp, err = s.CreateOTP(ctx, otp)
+	if err != nil {
+		fmt.Printf("Error in creating otp : %v\n", err)
+		return nil, err
+	}
+
+	notif := &domain.Notification{
+		Title:      "Phone Verification",
+		Subtitle:   fmt.Sprintf("Verify your Phone, Your OTP code is %s", otp.Otp),
+		Channel:    "sms",
+		EventType:  "phone_verification",
+		Category:   "system",
+		Status:     "unread",
+		ReceiverID: phoneOtp.UserID,
+		Receiver: domain.MapType{
+			"phone": phoneOtp.PhoneNumber,
+		},
+	}
+
+	if _, err := s.notificationService.CreateNotification(ctx, notif); err != nil {
+		return otp, err
+	} else {
+		log.Printf("notification created for user")
+	}
+	return otp, nil
+}
 func (s *UserService) VerifyPhoneByOtp(ctx context.Context, otp string) error {
 
 	ok, err := s.repo.IsOTPValid(ctx, otp)
@@ -973,6 +1013,25 @@ func (s *UserService) VerifyPhoneByOtp(ctx context.Context, otp string) error {
 		return err
 	}
 	err = s.repo.UsePhoneOTP(ctx, otp)
+
+	if err != nil {
+		return err
+	}
+	return nil
+
+}
+func (s *UserService) VerifyPhoneByOtpForSessionBooking(ctx context.Context, otp domain.OTP) error {
+
+	ok, err := s.repo.IsOTPValidForSessionBooking(ctx, otp)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrExpiredOTP
+
+	}
+
+	err = s.repo.UsePhoneOTP(ctx, otp.Otp)
 
 	if err != nil {
 		return err

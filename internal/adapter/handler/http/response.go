@@ -1036,3 +1036,26 @@ func constantsResponse(cs *domain.ConstantResponse) *domain.ConstantResponse {
 		ProcessingFee:      cs.TaxWithholdingRate,
 	}
 }
+
+type SystemConstantResponse struct {
+	ID    uuid.UUID `json:"id"`
+	Key   string    `json:"key"`
+	Value float64   `json:"value"`
+}
+
+func systemConstantResponse(sc *domain.SystemConstant) SystemConstantResponse {
+	return SystemConstantResponse{
+		ID:    sc.ID,
+		Key:   sc.Key,
+		Value: sc.Value,
+	}
+}
+func systemConstantListResponse(constants []*domain.SystemConstant) []SystemConstantResponse {
+	res := make([]SystemConstantResponse, 0, len(constants))
+
+	for _, c := range constants {
+		res = append(res, systemConstantResponse(c))
+	}
+
+	return res
+}
