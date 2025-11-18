@@ -869,6 +869,82 @@ func (r *UserRepository) InsertInstructorPricing(ctx context.Context, pricing *d
 	return pricing, nil
 }
 
+func (r *UserRepository) UpdateInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) error {
+
+	// In this case the profileId is not the id of profile table but id of instructor_profile table
+	query, args, err := sq.
+		Update("pricing").
+		Set("hourly_base_rate", pricing.HourlyBaseRate).
+		Set("trial_class_rate", pricing.TrialClassRate).
+		Set("multi_session_discount", pricing.MultiSessionDiscount).
+		Where(sq.Eq{"instructor_profile_id": profileId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+	_, execErr := r.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+
+		return execErr
+	}
+	return nil
+}
+
+func (r *UserRepository) CheckIfPricingExists(ctx context.Context, profileId uuid.UUID) bool {
+	query, _, err := sq.Select("EXISTS(SELECT 1 FROM pricing WHERE instructor_profile_id = ? AND deleted_at IS NULL)").
+		PlaceholderFormat(sq.Dollar).ToSql()
+
+	if err != nil {
+		return false
+	}
+
+	var exists bool
+
+	err = r.DB.QueryRow(ctx, query, profileId).Scan(&exists)
+	if err != nil {
+		return false
+	}
+
+	if exists {
+		return true
+	}
+
+	return false
+}
+
+func (r *UserRepository) GetInstructorPricing(ctx context.Context, profileId uuid.UUID) (*domain.Pricing, error) {
+
+	// In this case the profileId is not the id of profile table but id of instructor_profile table
+	query, args, err := sq.
+		Select("hourly_base_rate", "trial_class_rate", "multi_session_discount").
+		From("pricing").
+		Where(sq.Eq{"instructor_profile_id": profileId}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var pricing domain.Pricing
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&pricing.HourlyBaseRate,
+		&pricing.TrialClassRate,
+		&pricing.MultiSessionDiscount,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &pricing, nil
+}
+
 func (r *UserRepository) UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error {
 	query, args, err := sq.
 		Update("instructor_profile").

@@ -322,7 +322,7 @@ func (h *PaymentHandler) GetConstants(ctx *gin.Context) {
 		return
 	}
 
-	handleSuccess(ctx, systemConstantListResponse(c))
+	handleSuccess(ctx, systemConstantMapResponse(c))
 }
 func (h *PaymentHandler) UpdateConstant(ctx *gin.Context) {
 	var req UpdateConstantRequest

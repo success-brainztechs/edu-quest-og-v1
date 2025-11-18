@@ -390,23 +390,47 @@ func (s *UserService) InsertInstructorPricing(ctx context.Context, pricing *doma
 		return nil, errors.New("could not get profile id from user id")
 	}
 
-	_, err = s.repo.InsertInstructorPricing(ctx, pricing, *instructor_profile_id)
+	exists := s.repo.CheckIfPricingExists(ctx, *instructor_profile_id)
+	if exists {
+		err = s.repo.UpdateInstructorPricing(ctx, pricing, *instructor_profile_id)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		_, err = s.repo.InsertInstructorPricing(ctx, pricing, *instructor_profile_id)
 
-	if err != nil {
-		return nil, fmt.Errorf("failed to insert pricing: %w", err)
-	}
+		if err != nil {
+			return nil, fmt.Errorf("failed to insert pricing: %w", err)
+		}
 
-	var profileProgressData domain.InstructorProfileProgress
-	profileProgressData.Feature = "pricing"
-	profileProgressData.Step = 6
-	profileProgressData.ProfileId = *profile_id
+		var profileProgressData domain.InstructorProfileProgress
+		profileProgressData.Feature = "pricing"
+		profileProgressData.Step = 6
+		profileProgressData.ProfileId = *profile_id
 
-	_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
-	if err != nil {
-		return nil, errors.New("could not insert profile progress")
+		_, err = s.ProfileProgressTrackingService.InsertInstructorProfileProgress(ctx, &profileProgressData)
+		if err != nil {
+			return nil, errors.New("could not insert profile progress")
+		}
 	}
 
 	return pricing, nil
+}
+func (s *UserService) GetInstructorPricing(ctx context.Context, user_id uuid.UUID) (*domain.Pricing, error) {
+	//First get the instructor_profile id.
+	instructor_profile_id, err := s.repo.GetInstructorProfileIdByUserId(ctx, user_id)
+	if err != nil {
+		return nil, errors.New("could not get profile id from user id")
+	}
+
+	var pricing domain.Pricing
+
+	exists := s.repo.CheckIfPricingExists(ctx, *instructor_profile_id)
+	if exists {
+		return s.repo.GetInstructorPricing(ctx, *instructor_profile_id)
+	}
+
+	return &pricing, nil
 }
 
 func (s *UserService) InsertInstructorVideoUrl(ctx context.Context, video_url string, upload_id string, user_id uuid.UUID) (*string, error) {

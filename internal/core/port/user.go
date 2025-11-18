@@ -139,6 +139,9 @@ type UserRepository interface {
 	GetCountOfUnverifiedInstructorProfile(ctx context.Context) (int, error)
 	IsOTPValid(ctx context.Context, otp string) (bool, error)
 	IsOTPValidForSessionBooking(ctx context.Context, otp domain.OTP) (bool, error)
+	UpdateInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) error
+	CheckIfPricingExists(ctx context.Context, profileId uuid.UUID) bool
+	GetInstructorPricing(ctx context.Context, profileId uuid.UUID) (*domain.Pricing, error)
 }
 
 type UserService interface {
@@ -228,6 +231,6 @@ type UserService interface {
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
 	GetCountOfUnverifiedInstructorProfileAndUnverifiedCourses(ctx context.Context) (*domain.Counts, error)
 	CreateOtpForPhoneSessionBooking(ctx context.Context, phoneOtp domain.PhoneOtp) (*domain.OTP, error)
-
+	GetInstructorPricing(ctx context.Context, user_id uuid.UUID) (*domain.Pricing, error)
 	VerifyPhoneByOtpForSessionBooking(ctx context.Context, otp domain.OTP) error
 }

@@ -567,6 +567,40 @@ func (h *UserHandler) InsertInstructorPricing(ctx *gin.Context) {
 	handleSuccess(ctx, pricing)
 }
 
+type PricingResponse struct {
+	HourlyBaseRate       float64 `json:"hourly_base_rate" binding:"required"`
+	TrialClassRate       float64 `json:"trial_class_rate,omitempty"`
+	MultiSessionDiscount float64 `json:"multi_session_discount,omitempty"`
+}
+
+func (h *UserHandler) GetInstructorPricing(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	pricing, err := h.svc.GetInstructorPricing(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	pricingRespnose := PricingResponse{
+		HourlyBaseRate:       pricing.HourlyBaseRate,
+		TrialClassRate:       pricing.TrialClassRate,
+		MultiSessionDiscount: pricing.MultiSessionDiscount,
+	}
+
+	handleSuccess(ctx, pricingRespnose)
+}
+
 type IntroductionVideoRequest struct {
 	VideoUrl string `json:"video_url"`
 	UploadId string `json:"upload_id"`

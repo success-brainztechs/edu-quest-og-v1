@@ -149,6 +149,7 @@ func NewRouter(
 		instructor.DELETE("/availability/:id", userHandler.DeleteInstructorAvailability)
 		instructor.GET("/availability", userHandler.GetInstructorAvailability)
 		instructor.POST("/pricing", userHandler.InsertInstructorPricing)
+		instructor.GET("/pricing", userHandler.GetInstructorPricing)
 		instructor.GET("/courses", courseHandler.GetAllCoursebyInstrucorID)
 		instructor.GET("/get-profile-details", userHandler.GetCompleteInstructorProfile)
 		instructor.PUT("/update-basic-info", userHandler.UpdateBasicInstructorInfo)
