@@ -21,7 +21,7 @@ type EnrollmentRepository interface {
 }
 
 type EnrollmentService interface {
-	Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error)
+	Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress, paymentDetails *domain.PaymentDetails) (*domain.Enrollments, *domain.UserCourseProgress, error)
 	//Enroll(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
 	IsStudentEnrolled(ctx context.Context, userID, courseID uuid.UUID) error
 	GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error)

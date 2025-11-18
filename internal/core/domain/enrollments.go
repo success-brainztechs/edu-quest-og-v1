@@ -21,3 +21,7 @@ type CourseCount struct {
 	CompletedCourse int `json:"completed_course"`
 	ActiveCourse    int `json:"active_course"`
 }
+type PaymentDetails struct {
+	PaymentMethod string `json:"payment_method"`
+	PaymentType   string `json:"payment_type"`
+}

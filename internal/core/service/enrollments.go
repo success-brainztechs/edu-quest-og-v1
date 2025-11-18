@@ -41,7 +41,7 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 	}
 }
 
-func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress) (*domain.Enrollments, *domain.UserCourseProgress, error) {
+func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress, paymentDetails *domain.PaymentDetails) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
 	ok, err := Ens.user.IsEmailVerified(ctx, e.UserID)
 	if err != nil {
@@ -60,13 +60,13 @@ func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments,
 	}
 
 	payment := domain.Payment{
+		PaymentType:   paymentDetails.PaymentType,
+		PaymentMethod: paymentDetails.PaymentMethod,
 		UserID:        e.UserID,
-		PaymentType:   "Khalti",
 		ReferenceID:   e.CourseID,
 		Amount:        *price,
 		ReferenceType: "course",
-		Status:        "completed",
-		PaymentMethod: "wallet",
+		Status:        "pending",
 	}
 
 	_, err = Ens.PaymentService.CreatePaymentRecord(ctx, &payment)

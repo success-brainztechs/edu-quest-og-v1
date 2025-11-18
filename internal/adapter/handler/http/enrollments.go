@@ -18,7 +18,9 @@ func NewEnrollmentHandler(service port.EnrollmentService) *EnrollmentHandler {
 }
 
 type EnrollStudentRequest struct {
-	CourseId uuid.UUID `json:"course_id"`
+	CourseId      uuid.UUID `json:"course_id"`
+	PaymentMethod string    `json:"payment_method"`
+	PaymentType   string    `json:"payment_type"`
 }
 
 func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
@@ -42,16 +44,20 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 	}
 
 	// Bind and validate the request
-	courseTracking := domain.UserCourseProgress{
+	courseTracking := &domain.UserCourseProgress{
 		CourseID: req.CourseId,
 		UserId:   userPayload.UserId,
 	}
-	enrollStudent := domain.Enrollments{
+	enrollStudent := &domain.Enrollments{
 		CourseID: req.CourseId,
 		UserID:   userPayload.UserId,
 	}
+	paymentDetails := &domain.PaymentDetails{
+		PaymentMethod: req.PaymentMethod,
+		PaymentType:   req.PaymentType,
+	}
 
-	estudent, CourseTrack, err := h.svc.Enroll(ctx, &enrollStudent, &courseTracking)
+	estudent, CourseTrack, err := h.svc.Enroll(ctx, enrollStudent, courseTracking, paymentDetails)
 
 	if err != nil {
 		handleError(ctx, err)
