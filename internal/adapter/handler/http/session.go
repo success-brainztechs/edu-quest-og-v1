@@ -10,11 +10,12 @@ import (
 )
 
 type SessionHandler struct {
-	Service port.SessionService
+	Service     port.SessionService
+	userService port.UserService
 }
 
-func NewSessionHandler(service port.SessionService) *SessionHandler {
-	return &SessionHandler{Service: service}
+func NewSessionHandler(service port.SessionService, us port.UserService) *SessionHandler {
+	return &SessionHandler{Service: service, userService: us}
 }
 
 func (h *SessionHandler) GetInstructorProfile(ctx *gin.Context) {
@@ -79,6 +80,7 @@ type BookingRequest struct {
 	BookedTimes    []string  `json:"booked_times"`
 	SpecialRequest string    `json:"special_request"`
 	PhoneNumber    string    `json:"phone_number"`
+	OTP            string    `json:"otp"`
 }
 
 func (h *SessionHandler) CreateSessionBooking(ctx *gin.Context) {
@@ -97,6 +99,11 @@ func (h *SessionHandler) CreateSessionBooking(ctx *gin.Context) {
 	userPayload, ok := payload.(*domain.TokenPayload)
 	if !ok {
 		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+	err := h.userService.VerifyPhoneByOtpForSessionBooking(ctx, domain.OTP{PhoneNumber: req.PhoneNumber, Otp: req.OTP})
+	if err != nil {
+		handleError(ctx, err)
 		return
 	}
 

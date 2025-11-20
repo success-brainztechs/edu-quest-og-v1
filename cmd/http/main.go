@@ -156,7 +156,7 @@ func main() {
 	QuizHandler := http.NewQuizHandler(QuizService, courseService)
 	seesionRepo := repository.NewSessionRepository(db)
 	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService, NotificationService)
-	sessionHandler := http.NewSessionHandler(sessionService)
+	sessionHandler := http.NewSessionHandler(sessionService, userService)
 
 	ProgressService := service.NewProgressTrackingService(ProgressRepo, EnrollmentService, LessonService, jobService, ratingService, emailService, userService, NotificationService, courseService)
 	ProgressHandler := http.NewProgressTrackinghandler(ProgressService)
