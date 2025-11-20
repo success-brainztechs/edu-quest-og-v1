@@ -839,8 +839,8 @@ func loginSuccess(ctx *gin.Context, accessToken any) {
 
 type UserListResponse struct {
 	ID        string `json:"id"`
-	FirstName string `json:"firstname"`
-	LastName  string `json:"lastname"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
 	Email     string `json:"email"`
 	Role      string `json:"role"`
 	Status    string `json:"status"`

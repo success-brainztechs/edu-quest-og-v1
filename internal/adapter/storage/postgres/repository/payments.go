@@ -447,6 +447,8 @@ func (r *PaymentRepository) GetWithdrawalRequestsForInstructorFromID(ctx context
 	return &w, nil
 }
 func (r *PaymentRepository) GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error) {
+	var nullTime sql.NullTime
+
 	query, args, err := sq.
 		Select(
 			"W.ID",
@@ -458,6 +460,7 @@ func (r *PaymentRepository) GetWithdrawalRequestsForInstructor(ctx context.Conte
 			"W.STATUS",
 			"W.REQUESTED_AT",
 			"W.INSTRUCTOR_PROFILE_ID",
+			"W.SETTLED_AT",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
 			"P.EMAIL",
@@ -494,11 +497,15 @@ func (r *PaymentRepository) GetWithdrawalRequestsForInstructor(ctx context.Conte
 			&w.Status,
 			&w.RequestedAt,
 			&w.InstructorProfileID,
+			&nullTime,
 			&w.FirstName,
 			&w.LastName,
 			&w.Email,
 			&w.RefNumber,
 		)
+		if nullTime.Valid {
+			w.SettledAt = nullTime.Time
+		}
 		if err != nil {
 			return nil, err
 		}
