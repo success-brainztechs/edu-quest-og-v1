@@ -1552,7 +1552,7 @@ func (h *UserHandler) WithdrawalsRequestFromID(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-	resp := withdrawalRequestListResponse(result)
+	resp := withdrawalRequestDetailsResponse(result)
 
 	handleSuccess(ctx, resp)
 }

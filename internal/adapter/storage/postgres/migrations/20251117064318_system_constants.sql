@@ -1,16 +1,19 @@
 -- +goose Up
 -- +goose StatementBegin
-CREATE TABLE system_constants (
+create table site_params (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    key TEXT UNIQUE NOT NULL,
-    value NUMERIC NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    parameter_name VARCHAR(255) NOT NULL,
+    parameter_value VARCHAR(255) NOT NULL
 );
+INSERT INTO site_params (parameter_name, parameter_value)
+VALUES
+  ('platform_fee', '0.05'),
+  ('tax_withholding_fee', '0.08'),
+  ('processing_fee', '0.025');
 
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-Drop TABLE IF EXISTS "system_constants";
+Drop TABLE IF EXISTS "site_params";
 -- +goose StatementEnd

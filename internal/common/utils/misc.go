@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"math/rand"
 	"strconv"
+	"time"
 
 	"path/filepath"
 	"strings"
@@ -60,4 +61,15 @@ func GenerateRandomNumber() string {
 
 	return strconv.Itoa(randomNumber)
 
+}
+func GenerateNumericReference() string {
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	// Take last 2 digits of Unix timestamp
+	timestampPart := time.Now().Unix() % 100
+
+	// Take 4 random digits
+	randomPart := r.Intn(10000)
+
+	return fmt.Sprintf("%02d%04d", timestampPart, randomPart)
 }

@@ -112,6 +112,7 @@ func NewRouter(
 		admin.PUT("/approve-payment-request/:id", paymentHandler.ApproveWithdrawalRequest)
 		admin.PUT("/update-system-constants", paymentHandler.UpdateConstant)
 		admin.POST("/update-system-constants", paymentHandler.CreateConstants)
+		admin.GET("/admin-stats-for-billing", paymentHandler.GetAdminDashboardRevenue)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))
@@ -170,6 +171,8 @@ func NewRouter(
 		instructor.GET("/list/instructor-billing", paymentHandler.ListOfWithdrawalsRequestForInstructor)
 		instructor.GET("/instructor-billing/:id", paymentHandler.GetWithdrawalRequestByIdForInstructor)
 		instructor.PUT("/instructor-billing/:id", paymentHandler.CancelWithdrawRequest)
+		instructor.GET("/bank-account-exists", paymentHandler.CheckIfBankExistsOfInstructor)
+		instructor.GET("/instructor-stats-for-billing", paymentHandler.GetInstructorRevenue)
 
 	}
 	rating := api.Group("/review-rating")

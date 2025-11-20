@@ -46,6 +46,7 @@ type WithdrawalRequest struct {
 	Notes               string    `json:"notes"`
 	Status              string    `json:"status"`
 	RequestedAmount     float64   `json:"requested_amount"`
+	RefNumber           string    `json:"ref_number"`
 	RequestedAt         time.Time `json:"requested_at"`
 	ProcessedAt         time.Time `json:"processed_at"`
 	CreatedAt           time.Time `json:"created_at"`
@@ -82,9 +83,15 @@ type WithdrawalRequestDetails struct {
 	RequestedAt         time.Time `json:"requested_at"`
 	SettledAt           time.Time `json:"settled_at"`
 	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	Notes               string    `json:"notes"`
+	AccountHolderName   string    `json:"account_holder_name"`
+	BankName            string    `json:"bank_name"`
+	AccountNumber       string    `json:"account_number"`
+	AccountType         string    `json:"account_type"`
 	FirstName           string    `json:"first_name"`
 	LastName            string    `json:"last_name"`
 	Email               string    `json:"email"`
+	RefNumber           string    `json:"ref_number"`
 }
 type UpdatewithdrawalRequest struct {
 	RequestedAmount     float64   `json:"requested_amount"`
@@ -110,14 +117,25 @@ type ApproveWithdrawalRequest struct {
 	AdminID      uuid.UUID `json:"admin_id"`
 	WithdrawalID uuid.UUID `json:"withdrawal_id"`
 }
-type SystemConstant struct {
-	ID        uuid.UUID
-	Key       string
-	Value     float64
-	CreatedAt time.Time
-	UpdatedAt time.Time
+type SiteParams struct {
+	ID             uuid.UUID `json:"id"`
+	ParameterName  string    `json:"parameter_name"`
+	ParameterValue string    `json:"parameter_value"`
 }
 type UpdateConstant struct {
-	Key   string
-	Value float64
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+type InstructorRevenue struct {
+	AvailableRevenue float64 `json:"available_revenue"`
+	TotalRevenue     float64 `json:"total_revenue"`
+}
+type SystemRevenue struct {
+	TotalPlatformCommission float64 `json:"available_revenue"`
+	TotalRevenue            float64 `json:"total_revenue"`
+}
+type DashBoardRevenue struct {
+	ActiveInstructor        int64   `json:"active_instructor"`
+	TotalPlatformCommission float64 `json:"available_revenue"`
+	TotalRevenue            float64 `json:"total_revenue"`
 }

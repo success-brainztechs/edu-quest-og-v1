@@ -24,9 +24,13 @@ type PaymentRepository interface {
 	CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error
 	GetWithdrawalRequestStatus(ctx context.Context, ID uuid.UUID) (*domain.WithdrawalRequestStatus, error)
 	MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error
-	GetAllConstants(ctx context.Context) ([]*domain.SystemConstant, error)
-	UpdateConstant(ctx context.Context, key string, value float64) error
-	CreateConstant(ctx context.Context, key string, value float64) (*domain.SystemConstant, error)
+	GetAllConstants(ctx context.Context) ([]*domain.SiteParams, error)
+	UpdateConstant(ctx context.Context, key, value string) error
+	CreateConstant(ctx context.Context, key, value string) (*domain.SiteParams, error)
+	HasBankAccount(ctx context.Context, id uuid.UUID) (bool, error)
+	GetInstructorRevenue(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorRevenue, error)
+	CountActiveInstructors(ctx context.Context) (int64, error)
+	GetDashboardRevenue(ctx context.Context) (*domain.SystemRevenue, error)
 }
 
 type PaymentService interface {
@@ -46,7 +50,11 @@ type PaymentService interface {
 	GetWithdrawalRequestsForInstructor(ctx context.Context, profileID uuid.UUID) ([]*domain.WithdrawalRequestDetails, error)
 	CancelWithdrawal(ctx context.Context, req *domain.CancelwithdrawalRequest) error
 	MarkWithdrawalAsProcessing(ctx context.Context, req *domain.ApproveWithdrawalRequest) error
+	GetConstants(ctx context.Context) ([]*domain.SiteParams, error)
 	UpdateConstant(ctx context.Context, req *domain.UpdateConstant) error
-	GetConstants(ctx context.Context) ([]*domain.SystemConstant, error)
-	CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SystemConstant, error)
+	CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SiteParams, error)
+	HasBankAccount(ctx context.Context, id uuid.UUID) (bool, error)
+	GetInstructorRevenue(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorRevenue, error)
+
+	GetDashboardRevenue(ctx context.Context) (*domain.DashBoardRevenue, error)
 }

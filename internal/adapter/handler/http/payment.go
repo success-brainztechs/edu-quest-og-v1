@@ -145,24 +145,24 @@ type Withdrawal struct {
 	InstructorProfileID uuid.UUID
 }
 
-func (h *PaymentHandler) WithdrawalsRequestFromIDForAdmin(ctx *gin.Context) {
+// func (h *PaymentHandler) WithdrawalsRequestFromIDForAdmin(ctx *gin.Context) {
 
-	id := ctx.Param("id")
+// 	id := ctx.Param("id")
 
-	parsedID, err := uuid.Parse(id)
-	if err != nil {
-		handleError(ctx, domain.ErrInvalidUUID)
-		return
-	}
-	result, err := h.svc.GetWithdrawalRequestsForAdminFromID(ctx, parsedID)
-	if err != nil {
-		handleError(ctx, err)
-		return
-	}
-	resp := withdrawalRequestListResponse(result)
+// 	parsedID, err := uuid.Parse(id)
+// 	if err != nil {
+// 		handleError(ctx, domain.ErrInvalidUUID)
+// 		return
+// 	}
+// 	result, err := h.svc.GetWithdrawalRequestsForAdminFromID(ctx, parsedID)
+// 	if err != nil {
+// 		handleError(ctx, err)
+// 		return
+// 	}
+// 	resp := withdrawalRequestDetailsResponse(result)
 
-	handleSuccess(ctx, resp)
-}
+// 	handleSuccess(ctx, resp)
+// }
 
 type SettleWithdrawalRequest struct {
 	RequestedAmount     float64   `json:"requested_amount"`
@@ -274,7 +274,9 @@ func (h *PaymentHandler) GetWithdrawalRequestByIdForInstructor(ctx *gin.Context)
 		handleError(ctx, err)
 		return
 	}
-	handleSuccess(ctx, result)
+
+	resp := instructorWithdrawalRequestDetailsResponse(result)
+	handleSuccess(ctx, resp)
 }
 
 func (h *PaymentHandler) ApproveWithdrawalRequest(ctx *gin.Context) {
@@ -310,8 +312,8 @@ func (h *PaymentHandler) ApproveWithdrawalRequest(ctx *gin.Context) {
 }
 
 type UpdateConstantRequest struct {
-	Key   string  `json:"key" binding:"required"`
-	Value float64 `json:"value" binding:"required"`
+	Key   string `json:"key" binding:"required"`
+	Value string `json:"value" binding:"required"`
 }
 
 func (h *PaymentHandler) GetConstants(ctx *gin.Context) {
@@ -357,4 +359,57 @@ func (h *PaymentHandler) CreateConstants(ctx *gin.Context) {
 	}
 
 	handleSuccess(ctx, c)
+}
+
+func (h *PaymentHandler) CheckIfBankExistsOfInstructor(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	_, err := h.svc.HasBankAccount(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
+func (h *PaymentHandler) GetInstructorRevenue(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	data, err := h.svc.GetInstructorRevenue(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := NewInstructorRevenueResponse(data)
+
+	handleSuccess(ctx, resp)
+}
+func (h *PaymentHandler) GetAdminDashboardRevenue(ctx *gin.Context) {
+
+	data, err := h.svc.GetDashboardRevenue(ctx)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+	resp := NewAdminDashboardResponse(data)
+
+	handleSuccess(ctx, resp)
 }

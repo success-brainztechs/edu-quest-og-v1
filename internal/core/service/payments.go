@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 
+	"github.com/brainztechs/edu-quest/internal/common/utils"
 	"github.com/brainztechs/edu-quest/internal/core/constants"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -45,13 +47,13 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 		return nil, err
 	}
 
-	hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
-	if err != nil {
-		return nil, err
-	}
-	if hasRequest {
-		return nil, domain.ErrHasPaymentRequest
-	}
+	// hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
+	// if err != nil {
+	// 	return nil, err
+	// }
+	// if hasRequest {
+	// 	return nil, domain.ErrHasPaymentRequest
+	// }
 	availableRevenue, err := s.userRepo.GetInstructorRevenuefromInstructorProfileId(ctx, *instructorProfileId)
 	if err != nil {
 		return nil, err
@@ -64,10 +66,38 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 	if amount > *availableRevenue {
 		return nil, errors.New("insufficient balance")
 	}
+	requiredConstants := make(map[string]string)
 
-	platformFee := amount * constants.PlatformFeeRate
-	taxWithholding := amount * constants.TaxWithholdingRate
-	netAmount := amount - (platformFee + taxWithholding + constants.ProcessingFee)
+	data, err := s.Repo.GetAllConstants(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, d := range data {
+		switch d.ParameterName {
+		case "tax_withholding_fee",
+			"platform_fee",
+			"processing_fee":
+			requiredConstants[d.ParameterName] = d.ParameterValue
+		}
+	}
+
+	platformFeeRate, err := strconv.ParseFloat(requiredConstants["platform_fee"], 64)
+	if err != nil {
+		return nil, errors.New("invalid platform_fee constant: " + requiredConstants["platform_fee"])
+	}
+	taxWithholdingRate, err := strconv.ParseFloat(requiredConstants["tax_withholding_fee"], 64)
+	if err != nil {
+		return nil, errors.New("invalid tax_withholding_fee constant: " + requiredConstants["tax_withholding_fee"])
+	}
+	processingFeeRate, err := strconv.ParseFloat(requiredConstants["processing_fee"], 64)
+	if err != nil {
+		return nil, errors.New("invalid processing_fee constant: " + requiredConstants["processing_fee"])
+	}
+
+	platformFee := amount * platformFeeRate
+	taxWithholding := amount * taxWithholdingRate
+	netAmount := amount - (platformFee + taxWithholding + processingFeeRate)
 
 	return &domain.WithdrawalCalculation{
 		GrossAmount:      amount,
@@ -88,6 +118,13 @@ func (s *PaymentService) RequestWithdrawal(ctx context.Context, input *domain.Re
 	if err != nil {
 		return err
 	}
+	hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
+	if err != nil {
+		return err
+	}
+	if hasRequest {
+		return domain.ErrHasPaymentRequest
+	}
 
 	withdrawal := &domain.WithdrawalRequest{
 		InstructorProfileID: *instructorProfileId,
@@ -99,6 +136,7 @@ func (s *PaymentService) RequestWithdrawal(ctx context.Context, input *domain.Re
 		PaymentMethod:       input.PaymentMethod,
 		Notes:               input.Notes,
 		Status:              "pending",
+		RefNumber:           utils.GenerateNumericReference(),
 	}
 
 	if err := s.Repo.CreateWithdrawalRequest(ctx, withdrawal); err != nil {
@@ -162,7 +200,7 @@ func (s *PaymentService) CancelWithdrawal(ctx context.Context, req *domain.Cance
 	return domain.ErrCannotCancelWithdrawRequest
 
 }
-func (s *PaymentService) GetConstants(ctx context.Context) ([]*domain.SystemConstant, error) {
+func (s *PaymentService) GetConstants(ctx context.Context) ([]*domain.SiteParams, error) {
 	return s.Repo.GetAllConstants(ctx)
 }
 
@@ -170,6 +208,48 @@ func (s *PaymentService) UpdateConstant(ctx context.Context, req *domain.UpdateC
 	return s.Repo.UpdateConstant(ctx, req.Key, req.Value)
 }
 
-func (s *PaymentService) CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SystemConstant, error) {
+func (s *PaymentService) CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SiteParams, error) {
 	return s.Repo.CreateConstant(ctx, req.Key, req.Value)
+}
+func (s *PaymentService) HasBankAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+	instructorProfileId, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	val, err := s.Repo.HasBankAccount(ctx, *instructorProfileId)
+	if err != nil {
+		return false, err
+	}
+
+	if !val {
+		return false, domain.ErrBankDoesNotExist
+
+	}
+
+	return true, nil
+}
+func (s *PaymentService) GetInstructorRevenue(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorRevenue, error) {
+
+	instructorProfileId, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	return s.Repo.GetInstructorRevenue(ctx, *instructorProfileId)
+
+}
+func (s *PaymentService) GetDashboardRevenue(ctx context.Context) (*domain.DashBoardRevenue, error) {
+	activeInstructor, err := s.Repo.CountActiveInstructors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dashbordRevenue, err := s.Repo.GetDashboardRevenue(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.DashBoardRevenue{
+			ActiveInstructor:        activeInstructor,
+			TotalPlatformCommission: dashbordRevenue.TotalPlatformCommission,
+			TotalRevenue:            dashbordRevenue.TotalRevenue},
+		nil
+
 }

@@ -39,9 +39,9 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 
 type profileResponseForStudent struct {
 	Id              uuid.UUID `json:"id"`
-	FirstName       string    `json:"firstname"`
-	MiddleName      string    `json:"middlename"`
-	LastName        string    `json:"lastname"`
+	FirstName       string    `json:"first_name"`
+	MiddleName      string    `json:"middle_name"`
+	LastName        string    `json:"last_name"`
 	Phone           string    `json:"phone"`
 	Bio             string    `json:"bio"`
 	Country         string    `json:"country"`
@@ -788,6 +788,7 @@ var errorStatusMap = map[error]int{
 	domain.ErrSessionBooking:              http.StatusBadRequest,
 	domain.ErrHasPaymentRequest:           http.StatusConflict,
 	domain.ErrCannotCancelWithdrawRequest: http.StatusBadRequest,
+	domain.ErrBankDoesNotExist:            http.StatusNotFound,
 }
 
 func handleError(ctx *gin.Context, err error) {
@@ -992,6 +993,7 @@ type WithdrawalRequestListResponse struct {
 	NetAmount           float64   `json:"net_amount"`
 	Status              string    `json:"status"`
 	RequestedAt         time.Time `json:"requested_at"`
+	SettledAt           time.Time `json:"settled_at"`
 	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
 	FirstName           string    `json:"first_name"`
 	LastName            string    `json:"last_name"`
@@ -1008,6 +1010,7 @@ func withdrawalRequestListResponse(withdrawal *domain.WithdrawalRequestDetails) 
 		NetAmount:           withdrawal.NetAmount,
 		Status:              withdrawal.Status,
 		RequestedAt:         withdrawal.RequestedAt,
+		SettledAt:           withdrawal.SettledAt,
 		InstructorProfileID: withdrawal.InstructorProfileID,
 		FirstName:           withdrawal.FirstName,
 		LastName:            withdrawal.LastName,
@@ -1015,12 +1018,111 @@ func withdrawalRequestListResponse(withdrawal *domain.WithdrawalRequestDetails) 
 	}
 }
 
+type WithdrawalRequestDetailsResponse struct {
+	ID                  uuid.UUID  `json:"id"`
+	GrossAmount         float64    `json:"gross_amount"`
+	PlatformFee         float64    `json:"platform_fee"`
+	TaxWithholding      float64    `json:"tax_withholding"`
+	ProcessingFee       float64    `json:"processing_fee"`
+	NetAmount           float64    `json:"net_amount"`
+	Status              string     `json:"status"`
+	RequestedAt         time.Time  `json:"requested_at"`
+	InstructorProfileID uuid.UUID  `json:"instructor_profile_id"`
+	Notes               *string    `json:"notes,omitempty"`
+	SettledAt           *time.Time `json:"settled_at,omitempty"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	Email               string     `json:"email"`
+	AccountHolderName   string     `json:"account_holder_name"`
+	BankName            string     `json:"bank_name"`
+	AccountNumber       string     `json:"account_number"`
+	AccountType         string     `json:"account_type"`
+}
+
+func withdrawalRequestDetailsResponse(w *domain.WithdrawalRequestDetails) WithdrawalRequestDetailsResponse {
+	var notes *string
+	if w.Notes != "" {
+		notes = &w.Notes
+	}
+
+	var settledAt *time.Time
+	if !w.SettledAt.IsZero() {
+		settledAt = &w.SettledAt
+	}
+
+	return WithdrawalRequestDetailsResponse{
+		ID:                  w.ID,
+		GrossAmount:         w.GrossAmount,
+		PlatformFee:         w.PlatformFee,
+		TaxWithholding:      w.TaxWithholding,
+		ProcessingFee:       w.ProcessingFee,
+		NetAmount:           w.NetAmount,
+		Status:              w.Status,
+		RequestedAt:         w.RequestedAt,
+		InstructorProfileID: w.InstructorProfileID,
+		Notes:               notes,
+		SettledAt:           settledAt,
+		FirstName:           w.FirstName,
+		LastName:            w.LastName,
+		Email:               w.Email,
+		AccountHolderName:   w.AccountHolderName,
+		BankName:            w.BankName,
+		AccountNumber:       w.AccountNumber,
+		AccountType:         w.AccountType,
+	}
+}
 func withdrawalRequestListResponses(withdrawals []*domain.WithdrawalRequestDetails) []WithdrawalRequestListResponse {
 	responses := make([]WithdrawalRequestListResponse, 0, len(withdrawals))
 	for _, w := range withdrawals {
 		responses = append(responses, withdrawalRequestListResponse(w))
 	}
 	return responses
+}
+
+type InstructorWithdrawalRequestDetailsResponse struct {
+	ID             uuid.UUID  `json:"id"`
+	GrossAmount    float64    `json:"gross_amount"`
+	PlatformFee    float64    `json:"platform_fee"`
+	TaxWithholding float64    `json:"tax_withholding"`
+	ProcessingFee  float64    `json:"processing_fee"`
+	NetAmount      float64    `json:"net_amount"`
+	Status         string     `json:"status"`
+	RequestedAt    time.Time  `json:"requested_at"`
+	SettledAt      *time.Time `json:"settled_at,omitempty"`
+
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Email     string `json:"email"`
+
+	RefNumber string `json:"ref_number"`
+}
+
+func instructorWithdrawalRequestDetailsResponse(w *domain.WithdrawalRequestDetails) InstructorWithdrawalRequestDetailsResponse {
+	var settledAt *time.Time
+	if !w.SettledAt.IsZero() {
+		settledAt = &w.SettledAt
+	}
+
+	return InstructorWithdrawalRequestDetailsResponse{
+		ID:                  w.ID,
+		GrossAmount:         w.GrossAmount,
+		PlatformFee:         w.PlatformFee,
+		TaxWithholding:      w.TaxWithholding,
+		ProcessingFee:       w.ProcessingFee,
+		NetAmount:           w.NetAmount,
+		Status:              w.Status,
+		RequestedAt:         w.RequestedAt,
+		SettledAt:           settledAt,
+		InstructorProfileID: w.InstructorProfileID,
+
+		FirstName: w.FirstName,
+		LastName:  w.LastName,
+		Email:     w.Email,
+
+		RefNumber: w.RefNumber,
+	}
 }
 
 type ConstantResponse struct {
@@ -1037,37 +1139,40 @@ func constantsResponse(cs *domain.ConstantResponse) *domain.ConstantResponse {
 	}
 }
 
-type SystemConstantResponse struct {
-	ID    uuid.UUID `json:"id"`
-	Key   string    `json:"key"`
-	Value float64   `json:"value"`
-}
+type SystemConstantMapResponse map[string]string
 
-// func systemConstantResponse(sc *domain.SystemConstant) SystemConstantResponse {
-// 	return SystemConstantResponse{
-// 		ID:    sc.ID,
-// 		Key:   sc.Key,
-// 		Value: sc.Value,
-// 	}
-// }
-// func systemConstantListResponse(constants []*domain.SystemConstant) []SystemConstantResponse {
-// 	res := make([]SystemConstantResponse, 0, len(constants))
-
-// 	for _, c := range constants {
-// 		res = append(res, systemConstantResponse(c))
-// 	}
-
-// 	return res
-// }
-
-type SystemConstantMapResponse map[string]float64
-
-func systemConstantMapResponse(constants []*domain.SystemConstant) SystemConstantMapResponse {
+func systemConstantMapResponse(constants []*domain.SiteParams) SystemConstantMapResponse {
 	res := make(SystemConstantMapResponse, len(constants))
 
 	for _, c := range constants {
-		res[c.Key] = c.Value
+		res[c.ParameterName] = c.ParameterValue
 	}
 
 	return res
+}
+
+type InstructorRevenueResponse struct {
+	AvailableRevenue float64 `json:"available_revenue"`
+	TotalRevenue     float64 `json:"total_revenue"`
+}
+
+func NewInstructorRevenueResponse(data *domain.InstructorRevenue) InstructorRevenueResponse {
+	return InstructorRevenueResponse{
+		AvailableRevenue: data.AvailableRevenue,
+		TotalRevenue:     data.TotalRevenue,
+	}
+}
+
+type AdminDashboardResponse struct {
+	TotalRevenue     float64 `json:"total_revenue"`
+	TotalPlatformFee float64 `json:"platform_commission"`
+	TotalInstructor  int64   `json:"total_instructors"`
+}
+
+func NewAdminDashboardResponse(data *domain.DashBoardRevenue) AdminDashboardResponse {
+	return AdminDashboardResponse{
+		TotalPlatformFee: data.TotalPlatformCommission,
+		TotalRevenue:     data.TotalRevenue,
+		TotalInstructor:  data.ActiveInstructor,
+	}
 }
