@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -332,101 +333,310 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 
 	return instructors, nil
 }
+
+// func (r *SessionRepostory) GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
+// 	query := `
+// 		SELECT
+// 	IP.PROFILE_ID,
+// 	IP.INSTRUCTOR_RATING,
+// 	IP.YEARS_OF_EXPERIENCE,
+// 	V.ID AS VIDEO_ID,
+// 	V.INTRODUCTION_VIDEO_URL,
+// 	V.UPLOAD_ID,
+// 	V.ASSET_ID,
+// 	V.PLAYBACK_ID,
+// 	V.DURATION,
+// 	P.PROFILE_PIC,
+// 	P.FIRSTNAME,
+// 	P.LASTNAME,
+// 	P.BIO,
+// 	P.COUNTRY,
+// 	PR.HOURLY_BASE_RATE,
+// 	ARRAY_AGG(DISTINCT L.NAME),
+// 	ARRAY_AGG(DISTINCT CAT.NAME),
+// 	CASE
+// 		WHEN COUNT(A.DAY) = 0 THEN '[]'
+// 		ELSE JSON_AGG(
+// 			DISTINCT JSONB_BUILD_OBJECT(
+// 				'available_data',
+// 				A.AVAILABILITY_DATA,
+// 				'day',
+// 				A.DAY
+// 			)
+// 		)
+// 	END AS Availability,
+// 	CASE
+// 		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+// 		ELSE JSON_AGG(
+// 			DISTINCT JSONB_BUILD_OBJECT(
+// 				'certificate_name',
+// 				C.CERTIFICATE_NAME,
+// 				'from_year',
+// 				C.FROM_YEAR,
+// 				'to_year',
+// 				C.TO_YEAR
+// 			)
+// 		)
+// 	END AS CERTIFICATIONS,
+// 	CASE
+// 		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+// 		ELSE JSON_AGG(
+// 			DISTINCT JSONB_BUILD_OBJECT(
+// 				'degree',
+// 				EDU.DEGREE,
+// 				'university',
+// 				EDU.UNIVERSITY,
+// 				'from_year',
+// 				EDU.FROM_YEAR,
+// 				'to_year',
+// 				EDU.TO_YEAR
+// 			)
+// 		)
+// 	END AS EDUCATION
+// FROM
+// 	INSTRUCTOR_PROFILE IP
+// 	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+// 	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+// 	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+// 	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+// 	LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
+// WHERE
+// 	IP.PROFILE_ID = $1 AND
+// 	P.deleted_at IS NULL
+// GROUP BY
+// 	IP.PROFILE_ID,
+// 	IP.INSTRUCTOR_RATING,
+// 	IP.YEARS_OF_EXPERIENCE,
+// 	P.PROFILE_PIC,
+// 	P.FIRSTNAME,
+// 	P.LASTNAME,
+// 	P.BIO,
+// 	P.COUNTRY,
+// 	PR.HOURLY_BASE_RATE,
+// 	V.ID,
+//     V.INTRODUCTION_VIDEO_URL,
+//     V.UPLOAD_ID,
+//     V.ASSET_ID,
+//     V.PLAYBACK_ID,
+//     V.DURATION
+// `
+
+// 	var resp domain.InstructorProfile
+// 	var langs, cats []string
+// 	var availabilityRaw, certsRaw, eduRaw []byte
+// 	var instructorRating sql.NullString
+// 	var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
+// 	var duration sql.NullFloat64
+
+// 	err := r.DB.QueryRow(ctx, query, profileID).Scan(
+// 		&resp.ProfileID,
+// 		&instructorRating,
+// 		&resp.YearsOfExperience,
+// 		&videoID,
+// 		&introVideoURL,
+// 		&uploadID,
+// 		&assetID,
+// 		&playbackID,
+// 		&duration,
+// 		&resp.ProfilePic,
+// 		&resp.FirstName,
+// 		&resp.LastName,
+// 		&resp.Bio,
+// 		&resp.Country,
+// 		&resp.HourlyBaseRate,
+// 		&langs,
+// 		&cats,
+// 		&availabilityRaw,
+// 		&certsRaw,
+// 		&eduRaw,
+// 	)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	if introVideoURL.Valid {
+// 		resp.IntroductionVideo = introVideoURL.String
+// 	}
+
+// 	if videoID.Valid {
+// 		resp.Video = domain.IntroVideo{
+// 			ID:                   videoID.String,
+// 			IntroductionVideoURL: introVideoURL.String,
+// 			UploadID:             uploadID.String,
+// 			AssetID:              assetID.String,
+// 			PlaybackID:           playbackID.String,
+// 			Duration:             duration.Float64,
+// 		}
+// 	}
+
+// 	if err := json.Unmarshal(availabilityRaw, &resp.Availability); err != nil {
+// 		return nil, err
+// 	}
+// 	if err := json.Unmarshal(certsRaw, &resp.Certifications); err != nil {
+// 		return nil, err
+// 	}
+// 	if err := json.Unmarshal(eduRaw, &resp.Education); err != nil {
+// 		return nil, err
+// 	}
+
+// 	resp.Languages = langs
+// 	resp.Categories = cats
+
+// 	return &resp, nil
+// }
+
 func (r *SessionRepostory) GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error) {
 	query := `
-		SELECT
-	IP.PROFILE_ID,
-	IP.INSTRUCTOR_RATING,
-	IP.YEARS_OF_EXPERIENCE,
-	V.ID AS VIDEO_ID,
-	V.INTRODUCTION_VIDEO_URL,
-	V.UPLOAD_ID,
-	V.ASSET_ID,
-	V.PLAYBACK_ID,
-	V.DURATION,
-	P.PROFILE_PIC,
-	P.FIRSTNAME,
-	P.LASTNAME,
-	P.BIO,
-	P.COUNTRY,
-	PR.HOURLY_BASE_RATE,
-	ARRAY_AGG(DISTINCT L.NAME),
-	ARRAY_AGG(DISTINCT CAT.NAME),
-	CASE
-		WHEN COUNT(A.DAY) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'available_data',
-				A.AVAILABILITY_DATA,
-				'day',
-				A.DAY
-			)
-		)
-	END AS Availability,
-	CASE
-		WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'certificate_name',
-				C.CERTIFICATE_NAME,
-				'from_year',
-				C.FROM_YEAR,
-				'to_year',
-				C.TO_YEAR
-			)
-		)
-	END AS CERTIFICATIONS,
-	CASE
-		WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
-		ELSE JSON_AGG(
-			DISTINCT JSONB_BUILD_OBJECT(
-				'degree',
-				EDU.DEGREE,
-				'university',
-				EDU.UNIVERSITY,
-				'from_year',
-				EDU.FROM_YEAR,
-				'to_year',
-				EDU.TO_YEAR
-			)
-		)
-	END AS EDUCATION
-FROM
-	INSTRUCTOR_PROFILE IP
-	LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
-	LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
-	LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
-	LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
-	LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
-WHERE
-	IP.PROFILE_ID = $1 AND 
-	P.deleted_at IS NULL
-GROUP BY
-	IP.PROFILE_ID,
-	IP.INSTRUCTOR_RATING,
-	IP.YEARS_OF_EXPERIENCE,
-	P.PROFILE_PIC,
-	P.FIRSTNAME,
-	P.LASTNAME,
-	P.BIO,
-	P.COUNTRY,
-	PR.HOURLY_BASE_RATE,
-	V.ID,
-    V.INTRODUCTION_VIDEO_URL,
-    V.UPLOAD_ID,
-    V.ASSET_ID,
-    V.PLAYBACK_ID,
-    V.DURATION
+WITH instructor_base AS (
+    SELECT
+        IP.PROFILE_ID,
+        IP.INSTRUCTOR_RATING,
+        IP.YEARS_OF_EXPERIENCE,
+        V.ID AS VIDEO_ID,
+        V.INTRODUCTION_VIDEO_URL,
+        V.UPLOAD_ID,
+        V.ASSET_ID,
+        V.PLAYBACK_ID,
+        V.DURATION,
+        P.ID AS PROFILE_ID_INT,
+        P.USER_ID,
+        P.PROFILE_PIC,
+        P.FIRSTNAME,
+        P.LASTNAME,
+        P.BIO,
+        P.COUNTRY,
+        PR.HOURLY_BASE_RATE,
+        ARRAY_AGG(DISTINCT L.NAME) AS LANGUAGES,
+        ARRAY_AGG(DISTINCT CAT.NAME) AS CATEGORIES,
+
+        CASE
+            WHEN COUNT(A.DAY) = 0 THEN '[]'
+            ELSE JSON_AGG(
+                DISTINCT JSONB_BUILD_OBJECT(
+                    'available_data', A.AVAILABILITY_DATA,
+                    'day', A.DAY
+                )
+            )
+        END AS availability,
+
+        CASE
+            WHEN COUNT(C.CERTIFICATE_NAME) = 0 THEN '[]'
+            ELSE JSON_AGG(
+                DISTINCT JSONB_BUILD_OBJECT(
+                    'certificate_name', C.CERTIFICATE_NAME,
+                    'from_year', C.FROM_YEAR,
+                    'to_year', C.TO_YEAR
+                )
+            )
+        END AS certifications,
+
+        CASE
+            WHEN COUNT(EDU.DEGREE) = 0 THEN '[]'
+            ELSE JSON_AGG(
+                DISTINCT JSONB_BUILD_OBJECT(
+                    'degree', EDU.DEGREE,
+                    'university', EDU.UNIVERSITY,
+                    'from_year', EDU.FROM_YEAR,
+                    'to_year', EDU.TO_YEAR
+                )
+            )
+        END AS education
+
+    FROM
+        INSTRUCTOR_PROFILE IP
+        LEFT JOIN PROFILE P ON IP.PROFILE_ID = P.ID
+        LEFT JOIN INSTRUCTOR_LANGUAGES IL ON IL.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN CERTIFICATION C ON C.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN EDUCATION EDU ON EDU.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN AVAILABILITY A ON A.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN INSTRUCTOR_COURSE_CATEGORIES ICC ON ICC.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN PRICING PR ON PR.INSTRUCTOR_PROFILE_ID = IP.ID
+        LEFT JOIN LANGUAGE L ON L.ID = IL.LANGUAGE_ID
+        LEFT JOIN COURSE_CATEGORY CAT ON CAT.ID = ICC.COURSE_CATEGORY_ID
+        LEFT JOIN INSTRUCTOR_INTRO_VIDEOS V ON V.INSTRUCTOR_PROFILE_ID = IP.ID
+
+    WHERE
+        IP.PROFILE_ID = $1
+        AND P.deleted_at IS NULL
+
+    GROUP BY
+        IP.PROFILE_ID,
+        IP.INSTRUCTOR_RATING,
+        IP.YEARS_OF_EXPERIENCE,
+        P.PROFILE_PIC,
+        P.FIRSTNAME,
+        P.LASTNAME,
+        P.BIO,
+        P.COUNTRY,
+        PR.HOURLY_BASE_RATE,
+        V.ID,
+        V.INTRODUCTION_VIDEO_URL,
+        V.UPLOAD_ID,
+        V.ASSET_ID,
+        V.PLAYBACK_ID,
+        V.DURATION,
+        P.ID,
+        P.USER_ID
+)
+
+SELECT
+    ib.PROFILE_ID,
+    ib.INSTRUCTOR_RATING,
+    ib.YEARS_OF_EXPERIENCE,
+    ib.VIDEO_ID,
+    ib.INTRODUCTION_VIDEO_URL,
+    ib.UPLOAD_ID,
+    ib.ASSET_ID,
+    ib.PLAYBACK_ID,
+    ib.DURATION,
+    ib.PROFILE_PIC,
+    ib.FIRSTNAME,
+    ib.LASTNAME,
+    ib.BIO,
+    ib.COUNTRY,
+    ib.HOURLY_BASE_RATE,
+    ib.LANGUAGES,
+    ib.CATEGORIES,
+    ib.availability,
+    ib.certifications,
+    ib.education,
+    COALESCE(bd.booked_dates, '[]') AS booked_dates
+
+FROM instructor_base ib
+
+LEFT JOIN LATERAL (
+    SELECT JSON_AGG(
+        JSON_BUILD_OBJECT(
+            'date', t.booked_date,
+            'slots', t.slots
+        )
+        ORDER BY t.booked_date
+    ) AS booked_dates
+    FROM (
+        SELECT 
+            sb_group.booked_date,
+            ARRAY_AGG(DISTINCT sb_group.slot ORDER BY sb_group.slot) AS slots
+        FROM (
+            SELECT 
+                SB.booked_date,
+                slot
+            FROM session_bookings SB
+            CROSS JOIN LATERAL unnest(SB.booked_times) AS slot
+            WHERE SB.tutor_id = ib.user_id
+            AND SB.status IN ('pending', 'confirmed')
+        ) AS sb_group
+        GROUP BY sb_group.booked_date
+    ) AS t
+) bd ON TRUE
 `
 
 	var resp domain.InstructorProfile
 	var langs, cats []string
-	var availabilityRaw, certsRaw, eduRaw []byte
+	var availabilityRaw, certsRaw, eduRaw, bookedDatesRaw []byte
 	var instructorRating sql.NullString
 	var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
 	var duration sql.NullFloat64
@@ -452,14 +662,25 @@ GROUP BY
 		&availabilityRaw,
 		&certsRaw,
 		&eduRaw,
+		&bookedDatesRaw,
 	)
 	if err != nil {
 		return nil, err
 	}
+
+	// Handle nullable instructor rating
+	if instructorRating.Valid {
+		if rating, err := strconv.ParseFloat(instructorRating.String, 64); err == nil {
+			resp.InstructorRating = rating
+		}
+	}
+
+	// Handle introduction video URL
 	if introVideoURL.Valid {
 		resp.IntroductionVideo = introVideoURL.String
 	}
 
+	// Handle video details
 	if videoID.Valid {
 		resp.Video = domain.IntroVideo{
 			ID:                   videoID.String,
@@ -471,14 +692,18 @@ GROUP BY
 		}
 	}
 
+	// Unmarshal JSON fields
 	if err := json.Unmarshal(availabilityRaw, &resp.Availability); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal availability: %w", err)
 	}
 	if err := json.Unmarshal(certsRaw, &resp.Certifications); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal certifications: %w", err)
 	}
 	if err := json.Unmarshal(eduRaw, &resp.Education); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal education: %w", err)
+	}
+	if err := json.Unmarshal(bookedDatesRaw, &resp.BookedDates); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal booked dates: %w", err)
 	}
 
 	resp.Languages = langs

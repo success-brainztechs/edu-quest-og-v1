@@ -446,6 +446,7 @@ type InstructorProfileDetailsResponse struct {
 	Availability      []InstructorAvailabilityResponse  `json:"availability"`
 	Certifications    []InstructorCertificationResponse `json:"certifications"`
 	Education         []InstructorEducationResponse     `json:"educations"`
+	BookedDates       []BookedDatesResponse             `json:"booked_dates"`
 	HourlyRate        *float64                          `json:"hourly_rate"`
 }
 
@@ -465,6 +466,11 @@ type InstructorEducationResponse struct {
 	Degree     string `json:"name"`
 	FromYear   int    `json:"from_year"`
 	ToYear     int    `json:"to_year,omitempty"`
+}
+
+type BookedDatesResponse struct {
+	Date  string   `json:"date"`
+	Slots []string `json:"slots"`
 }
 
 func instructorProfileDetailsResponse(p *domain.InstructorProfile) InstructorProfileDetailsResponse {
@@ -503,6 +509,14 @@ func instructorProfileDetailsResponse(p *domain.InstructorProfile) InstructorPro
 		})
 	}
 
+	bookedDates := make([]BookedDatesResponse, 0, len(p.BookedDates))
+	for _, b := range p.BookedDates {
+		bookedDates = append(bookedDates, BookedDatesResponse{
+			Date:  b.Date,
+			Slots: b.Slots,
+		})
+	}
+
 	return InstructorProfileDetailsResponse{
 		ID:                p.ProfileID,
 		Rating:            &p.InstructorRating,
@@ -520,6 +534,7 @@ func instructorProfileDetailsResponse(p *domain.InstructorProfile) InstructorPro
 		Certifications:    certifications,
 		Education:         educations,
 		HourlyRate:        &p.HourlyBaseRate,
+		BookedDates:       bookedDates,
 	}
 }
 

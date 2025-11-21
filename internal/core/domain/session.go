@@ -53,6 +53,12 @@ type InstructorProfile struct {
 	Availability      []DayAvailability `json:"availability"`
 	Certifications    []Certification   `json:"certifications"`
 	Education         []Edu             `json:"education"`
+	BookedDates       []BookedDates     `json:"booked_dates"`
+}
+
+type BookedDates struct {
+	Date  string   `json:"date"`
+	Slots []string `json:"slots"`
 }
 
 type InstructorProfileDetails struct {
