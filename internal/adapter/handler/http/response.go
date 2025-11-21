@@ -39,9 +39,9 @@ func newUserResponse(user *domain.UserAggregate) userResponse {
 
 type profileResponseForStudent struct {
 	Id              uuid.UUID `json:"id"`
-	FirstName       string    `json:"first_name"`
-	MiddleName      string    `json:"middle_name"`
-	LastName        string    `json:"last_name"`
+	FirstName       string    `json:"firstname"`
+	MiddleName      string    `json:"middlename"`
+	LastName        string    `json:"lastname"`
 	Phone           string    `json:"phone"`
 	Bio             string    `json:"bio"`
 	Country         string    `json:"country"`
