@@ -97,7 +97,7 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 
 	platformFee := amount * platformFeeRate
 	taxWithholding := amount * taxWithholdingRate
-	netAmount := amount - (platformFee + taxWithholding + processingFeeRate)
+	netAmount := amount - (platformFee + taxWithholding + processingFeeRate*100)
 
 	return &domain.WithdrawalCalculation{
 		GrossAmount:      amount,

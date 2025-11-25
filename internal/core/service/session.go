@@ -198,7 +198,7 @@ func (s *SessionService) UpdateSessionBookings(ctx context.Context, booking *dom
 
 		notifInAppStudent := &domain.Notification{
 			Title:      Title,
-			Subtitle:   Subtitle,
+			Subtitle:   fmt.Sprintf("Your booking of booking times %s been confirmed", booking.BookedTimes),
 			Channel:    "in-app",
 			EventType:  "session_booking",
 			Category:   "message",
