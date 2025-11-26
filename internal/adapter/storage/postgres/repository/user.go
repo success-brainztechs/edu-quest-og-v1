@@ -300,6 +300,35 @@ func (r *UserRepository) GetUserByUserName(ctx context.Context, email string) (*
 
 	return &user, nil
 }
+func (r *UserRepository) GetUserByUserID(ctx context.Context, UserId uuid.UUID) (*domain.User, error) {
+	query, args, err := sq.
+		Select("U.ID", "U.USERNAME", "U.PASSWORD", "U.ROLE_ID", "ROLE.ROLE_TYPE").
+		From("users u").
+		Join("role ON u.role_id = role.id").
+		Where(sq.Eq{"u.ID": UserId}).
+		Where("u.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var user domain.User
+	user.Role = &domain.Role{}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&user.ID,
+		&user.UserName,
+		&user.Password,
+		&user.RoleId,
+		&user.Role.RoleType,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
+}
 
 func (r *UserRepository) GetProfileByUserID(ctx context.Context, id *uuid.UUID) (*domain.ProfileWithRole, error) {
 	var phonenumberVerfication, emailVerification sql.NullBool
@@ -2084,13 +2113,16 @@ func (r *UserRepository) IsEmailVerified(ctx context.Context, userID uuid.UUID) 
 func (r *UserRepository) GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error) {
 
 	var user domain.User
+
 	query, args, err := sq.
-		Select("id", "username", "password", "role_id").
-		From("users").
+		Select("U.ID", "U.USERNAME", "U.PASSWORD", "U.ROLE_ID", "ROLE.ROLE_TYPE").
+		From("users u").
+		Join("role ON u.role_id = role.id").
 		Where(sq.Eq{"id": userId}).
-		Where("deleted_at IS NULL").
+		Where("u.deleted_at IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
 		return nil, errors.New("cannot find the user")
 	}

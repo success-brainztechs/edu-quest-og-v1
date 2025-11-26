@@ -63,3 +63,26 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 	}
 	loginSuccess(ctx, token)
 }
+
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+func (h *AuthHandler) Refresh(ctx *gin.Context) {
+	var req RefreshTokenRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	data, err := h.Service.Refresh(ctx, req.RefreshToken)
+	if err != nil {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"access_token":  data.AccessToken,
+		"refresh_token": data.RefreshToken,
+	})
+}

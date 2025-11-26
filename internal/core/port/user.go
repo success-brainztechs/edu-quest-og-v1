@@ -10,6 +10,7 @@ import (
 //go:generate mockgen -source=user.go -destination=mock/user.go -package=mock
 
 type UserRepository interface {
+	GetUserByUserID(ctx context.Context, UserId uuid.UUID) (*domain.User, error)
 
 	//GetUserByUserName selects user by username
 	GetUserByUserName(ctx context.Context, email string) (*domain.User, error)

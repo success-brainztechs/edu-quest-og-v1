@@ -76,12 +76,12 @@ func authMiddleware(token port.TokenService) gin.HandlerFunc {
 		}
 		accessToken := fields[1]
 
-		payload, err := token.VerifyToken(accessToken)
+		payload, err := token.VerifyAccessToken(accessToken)
 
 		if err != nil {
 
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization Error -> format is invalid",
+				"message": err.Error(),
 			})
 			return
 

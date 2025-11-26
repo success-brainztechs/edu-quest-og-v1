@@ -51,6 +51,7 @@ func NewRouter(
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/register", userHandler.RegisterUser)
 		auth.POST("/verify-profile", userHandler.VerifyProfile)
+		auth.POST("/refresh-token", authHandler.Refresh)
 
 	}
 	protected := api.Group("/aws").Use(authMiddleware(token))
@@ -199,6 +200,7 @@ func NewRouter(
 		user.PUT("/updatepassword", userHandler.UpdatePassword)
 		user.POST("/delete-user", userHandler.DeleteUser)
 		user.PUT("/update", userHandler.UpdateProfile)
+
 	}
 
 	course := api.Group("/courses").Use(authMiddleware(token), instructorMiddleware())

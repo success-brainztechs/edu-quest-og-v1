@@ -61,7 +61,7 @@ func main() {
 		slog.Info("Successfully migrated the database")
 	}
 
-	token, err := auth.New(config.Token)
+	token, err := auth.New(config.Token, repository.NewRefreshTokenRepository(db))
 	if err != nil {
 		slog.Error("Error initializing token service", "error", err)
 		os.Exit(1)
