@@ -197,13 +197,14 @@ type InstructorEducationUpdate struct {
 }
 
 type UserList struct {
-	ID        uuid.UUID `json:"id"`
-	FirstName string    `json:"first_name"`
-	LastName  string    `json:"last_name"`
-	Email     string    `json:"email"`
-	Role      string    `json:"role"`
-	Status    string    `json:"status"`
-	Joined    time.Time `json:"joined_at"`
+	ID         uuid.UUID `json:"id"`
+	FirstName  string    `json:"first_name"`
+	LastName   string    `json:"last_name"`
+	Email      string    `json:"email"`
+	Role       string    `json:"role"`
+	Status     string    `json:"status"`
+	Joined     time.Time `json:"joined_at"`
+	TotalCount int       `json:"count"`
 }
 type AdminInstructorList struct {
 	ID               uuid.UUID `json:"id"`

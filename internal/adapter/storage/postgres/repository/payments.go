@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"time"
 
 	"github.com/Masterminds/squirrel"
@@ -328,8 +327,6 @@ func (r *PaymentRepository) AddAvailableRevenue(ctx context.Context, data *domai
 	if err != nil {
 		return err
 	}
-	fmt.Println(sql)
-	fmt.Println(args...)
 
 	_, err = r.DB.Exec(ctx, sql, args...)
 	return err

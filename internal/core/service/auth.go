@@ -7,6 +7,7 @@ import (
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
 	"github.com/brainztechs/edu-quest/internal/core/util"
+	"github.com/google/uuid"
 )
 
 type AuthService struct {
@@ -23,46 +24,11 @@ func NewAuthService(repo port.UserRepository, ts port.TokenService, lt port.Logi
 	}
 }
 
-// func (as *AuthService) Login(ctx context.Context, details *domain.Login, tracking *domain.LoginTracking) (string, error) {
-
-// 	user, err := as.Repo.GetUserByUserName(ctx, details.Email)
-
-// 	if err != nil {
-
-// 		return "", domain.ErrDataNotFound
-// 	}
-
-// 	tracking.UserID = user.ID
-
-// 	err = util.CheckPasswordHash(details.Password, user.Password)
-// 	if err != nil {
-
-// 		tracking.Success = false
-
-// 		_ = as.loginTracking.InsertLogin(ctx, tracking)
-
-// 		return "", err
-
-// 	}
-// 	tracking.Success = true
-
-// 	err = as.loginTracking.InsertLogin(ctx, tracking)
-// 	if err != nil {
-// 		return "", err
-// 	}
-
-// 	accessToken, err := as.ts.CreateAccessToken(user)
-// 	if err != nil {
-
-// 		return "", err
-// 	}
-
-// 	return accessToken, nil
-
-// }
 func (as *AuthService) Login(ctx context.Context, details *domain.Login, tracking *domain.LoginTracking) (*domain.LoginResponse, error) {
 
+	sessionID := uuid.New()
 	user, err := as.Repo.GetUserByUserName(ctx, details.Email)
+
 	if err != nil {
 		return nil, domain.ErrDataNotFound
 	}
@@ -82,24 +48,14 @@ func (as *AuthService) Login(ctx context.Context, details *domain.Login, trackin
 		return nil, err
 	}
 
-	accessToken, err := as.ts.CreateAccessToken(user)
+	accessToken, err := as.ts.CreateAccessToken(user, sessionID)
 	if err != nil {
 		return nil, err
 	}
 
-	existingRT, err := as.ts.FindActiveByUserID(ctx, user.ID)
-
-	var refreshToken *domain.RefreshToken
-
-	if err == nil && existingRT != nil {
-
-		refreshToken = existingRT
-
-	} else {
-		refreshToken, err = as.ts.CreateRefreshToken(ctx, user.ID)
-		if err != nil {
-			return nil, err
-		}
+	refreshToken, err := as.ts.CreateRefreshToken(ctx, user.ID, sessionID)
+	if err != nil {
+		return nil, err
 	}
 
 	return &domain.LoginResponse{
@@ -119,7 +75,7 @@ func (as *AuthService) Refresh(ctx context.Context, refreshToken string) (*domai
 		return nil, errors.New("user not found")
 	}
 
-	accessToken, err := as.ts.CreateAccessToken(user)
+	accessToken, err := as.ts.CreateAccessToken(user, rt.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -128,4 +84,8 @@ func (as *AuthService) Refresh(ctx context.Context, refreshToken string) (*domai
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 	}, nil
+}
+
+func (as *AuthService) DeleteRefreshTokenBySessionID(ctx context.Context, id uuid.UUID) error {
+	return as.ts.DeleteRefreshTokenBySessionID(ctx, id)
 }

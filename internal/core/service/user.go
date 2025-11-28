@@ -1202,7 +1202,7 @@ func (s *UserService) GetInstructorAvailability(ctx context.Context, tutorID uui
 func (s *UserService) DeleteInstructorAvailability(ctx context.Context, ID uuid.UUID) error {
 	return s.repo.DeleteInstructorAvailability(ctx, ID)
 }
-func (s *UserService) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error) {
+func (s *UserService) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, int, error) {
 	return s.repo.GetAllUsers(ctx, page, size, searchTerm, roleType)
 }
 func (s *UserService) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {

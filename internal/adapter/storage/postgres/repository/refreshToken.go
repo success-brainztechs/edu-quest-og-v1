@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -23,9 +22,9 @@ func NewRefreshTokenRepository(db *postgres.DB) *RefreshTokenRepository {
 func (r *RefreshTokenRepository) StoreRefreshToken(ctx context.Context, data *domain.RefreshToken) (*domain.RefreshToken, error) {
 	query, args, err := sq.
 		Insert("refresh_tokens").
-		Columns("user_id", "token_hash", "expires_at", "revoked_at").
-		Values(data.UserID, data.Token, data.ExpiresAt, data.RevokedAt).
-		Suffix("RETURNING token_hash,expires_at").
+		Columns("user_id", "token_hash", "expires_at", "revoked_at", "session_id").
+		Values(data.UserID, data.Token, data.ExpiresAt, data.RevokedAt, data.SessionID).
+		Suffix("RETURNING token_hash,expires_at,session_id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -35,7 +34,7 @@ func (r *RefreshTokenRepository) StoreRefreshToken(ctx context.Context, data *do
 	var result domain.RefreshToken
 
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&result.Token,
-		&result.ExpiresAt)
+		&result.ExpiresAt, &data.SessionID)
 
 	if err != nil {
 		return nil, err
@@ -45,7 +44,7 @@ func (r *RefreshTokenRepository) StoreRefreshToken(ctx context.Context, data *do
 }
 func (r *RefreshTokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (*domain.RefreshToken, error) {
 	query, args, err := sq.
-		Select("id", "user_id", "token_hash", "expires_at", "revoked_at").
+		Select("id", "user_id", "token_hash", "expires_at", "revoked_at", "session_id").
 		From("refresh_tokens").
 		Where(sq.Eq{"token_hash": tokenHash}).
 		PlaceholderFormat(sq.Dollar).
@@ -54,8 +53,7 @@ func (r *RefreshTokenRepository) FindByTokenHash(ctx context.Context, tokenHash 
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println(query)
-	fmt.Println(args...)
+
 	var rt domain.RefreshToken
 	err = r.DB.QueryRow(ctx, query, args...).Scan(
 		&rt.ID,
@@ -63,6 +61,7 @@ func (r *RefreshTokenRepository) FindByTokenHash(ctx context.Context, tokenHash 
 		&rt.Token,
 		&rt.ExpiresAt,
 		&rt.RevokedAt,
+		&rt.SessionID,
 	)
 
 	if err != nil {
@@ -81,7 +80,43 @@ func (r *RefreshTokenRepository) FindActiveByUserID(ctx context.Context, userID 
 		Select("id", "user_id", "token_hash", "expires_at", "revoked_at").
 		From("refresh_tokens").
 		Where(sq.Eq{
-			"user_id":    userID,
+			"session":    userID,
+			"revoked_at": nil,
+		}).
+		Where("expires_at > ?", time.Now()).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var rt domain.RefreshToken
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&rt.ID,
+		&rt.UserID,
+		&rt.Token,
+		&rt.ExpiresAt,
+		&rt.RevokedAt,
+	)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	return &rt, nil
+}
+
+func (r *RefreshTokenRepository) FindTokenHashBySessionID(ctx context.Context, sessionID uuid.UUID) (*domain.RefreshToken, error) {
+
+	query, args, err := sq.
+		Select("id", "user_id", "token_hash", "expires_at", "revoked_at").
+		From("refresh_tokens").
+		Where(sq.Eq{
+			"session_id": sessionID,
 			"revoked_at": nil,
 		}).
 		Where("expires_at > ?", time.Now()).
@@ -131,6 +166,22 @@ func (r *RefreshTokenRepository) DeleteRefreshToken(ctx context.Context, id uuid
 	query, args, err := sq.
 		Delete("refresh_tokens").
 		Where(sq.Eq{"id": id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}
+
+func (r *RefreshTokenRepository) DeleteRefreshTokenBySessionID(ctx context.Context, id uuid.UUID) error {
+
+	query, args, err := sq.
+		Delete("refresh_tokens").
+		Where(sq.Eq{"session_id": id}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 

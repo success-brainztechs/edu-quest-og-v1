@@ -51,7 +51,7 @@ func (s *muxService) CreateUploadURL(ctx context.Context, videoType string) (*do
 	}
 	upload, err := s.api.DirectUploadsApi.CreateDirectUpload(req)
 	if err != nil {
-		fmt.Println("Error creating upload URL:", err)
+
 		return nil, err
 	}
 	if upload.Data.Id == "" || upload.Data.Url == "" {
@@ -69,19 +69,19 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 	if err := json.Unmarshal(payload, &event); err != nil {
 		return err
 	}
-	fmt.Println("CHECKPOINT 1")
+
 	switch event.Type {
 	case "video.asset.ready":
-		fmt.Println("CHECKPOINT 2")
+
 		asset := event.Data
 		if len(asset.PlaybackIDs) == 0 {
 			return errors.New("no playback ID")
 		}
 		playback := asset.PlaybackIDs[0]
-		fmt.Println("PASSTHROUGH", asset.Passthrough)
+
 		switch asset.Passthrough {
 		case "video_lesson":
-			fmt.Println("CHECKPOINT 3")
+
 			vid := &domain.Video{
 				AssetID:    asset.ID,
 				UploadID:   asset.UploadID,
@@ -119,20 +119,20 @@ func (s *muxService) HandleWebhook(ctx context.Context, payload []byte) error {
 			return s.CourseService.UpdateCourseDuration(ctx, courseDuration, courseID)
 
 		case "intro_video":
-			fmt.Println("CHECKPOINT 4")
+
 			vid := &domain.IntroVideo{
 				AssetID:    asset.ID,
 				UploadID:   asset.UploadID,
 				Duration:   asset.Duration,
 				PlaybackID: playback.ID,
 			}
-			fmt.Println("CHECKPOINT 5")
+
 			vid.Duration = roundFloat(vid.Duration, 0)
 
 			_, err := s.UserService.UpdateMuxData(ctx, vid)
-			fmt.Println("CHECKPOINT 6")
+
 			if err != nil {
-				fmt.Println("CHECKPOINT 7")
+
 				return err
 			}
 			return nil

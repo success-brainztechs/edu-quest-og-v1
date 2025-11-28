@@ -2536,8 +2536,6 @@ func (r *UserRepository) IsOTPValidForSessionBooking(ctx context.Context, otp do
 	if err != nil {
 		return false, fmt.Errorf("failed to build SQL: %w", err)
 	}
-	fmt.Println(query)
-	fmt.Println(args...)
 
 	var exists int
 	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
@@ -2695,7 +2693,7 @@ func (r *UserRepository) GetInstructorStats(ctx context.Context, instructorID uu
 
 	return &stats, nil
 }
-func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error) {
+func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, int, error) {
 	query := sq.
 		Select(
 			"P.ID",
@@ -2705,6 +2703,7 @@ func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, sea
 			"R.ROLE_TYPE",
 			"P.STATUS",
 			"P.CREATED_AT",
+			"COUNT(*) OVER() AS total_count",
 		).
 		From("PROFILE P").
 		LeftJoin("USERS U ON U.ID = P.USER_ID").
@@ -2726,7 +2725,7 @@ func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, sea
 
 		query = query.Where(
 			sq.Or{
-				// Normal ILIKE match
+
 				sq.Expr("P.FIRSTNAME ILIKE ?", ilikePattern),
 				sq.Expr("P.LASTNAME ILIKE ?", ilikePattern),
 				sq.Expr("TRIM(COALESCE(P.FIRSTNAME, '') || ' ' || COALESCE(P.LASTNAME, '')) ILIKE ?", ilikePattern),
@@ -2744,15 +2743,15 @@ func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, sea
 
 	sqlStr, args, err := query.PlaceholderFormat(sq.Dollar).ToSql()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	rows, err := r.DB.Query(ctx, sqlStr, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
-
+	var total int
 	var users []*domain.UserList
 
 	for rows.Next() {
@@ -2765,18 +2764,19 @@ func (r *UserRepository) GetAllUsers(ctx context.Context, page, size uint64, sea
 			&u.Role,
 			&u.Status,
 			&u.Joined,
+			&total,
 		)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		users = append(users, &u)
 	}
 
 	if err = rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return users, nil
+	return users, total, nil
 }
 
 func (r *UserRepository) GetUsersDetailsFromID(ctx context.Context, id uuid.UUID) (*domain.UserList, error) {

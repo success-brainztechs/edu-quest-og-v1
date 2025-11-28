@@ -57,6 +57,7 @@ func NewRouter(
 	protected := api.Group("/aws").Use(authMiddleware(token))
 
 	{
+
 		protected.POST("/upload-url", AwsHandler.CreatePresignedUrl)
 
 	}
@@ -74,7 +75,6 @@ func NewRouter(
 		public.GET("platform-rates", paymentHandler.GetConstants)
 
 		public.GET("/courses", courseHandler.GetAllCourse)
-		public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)
 		public.GET("/courses-detail/:course_id", courseHandler.GetCourseDetailsForStudent)
 		public.GET("/reviews/:course_id", courseHandler.GetReviewAndInstructorStats)
 		public.GET("/session-booking", sessionHandler.GetInstructorProfile)
@@ -82,6 +82,7 @@ func NewRouter(
 
 		courses := public.Group("/courses")
 		{
+			public.GET("/courses-cursor", courseHandler.GetAllCourseCursor)
 			filterParam := courses.Group("/filter-param")
 			{
 				filterParam.GET("/categories", courseHandler.GetAllCategory)
@@ -200,6 +201,7 @@ func NewRouter(
 		user.PUT("/updatepassword", userHandler.UpdatePassword)
 		user.POST("/delete-user", userHandler.DeleteUser)
 		user.PUT("/update", userHandler.UpdateProfile)
+		user.POST("/logout", authHandler.Logout)
 
 	}
 

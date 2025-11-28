@@ -876,7 +876,7 @@ type PaginatedUsersResponse struct {
 	Pagination Pagination         `json:"pagination"`
 }
 
-func NewPaginatedUsersResponse(users []*domain.UserList, page, size uint64) PaginatedUsersResponse {
+func NewPaginatedUsersResponse(users []*domain.UserList, page uint64, total int, size uint64) PaginatedUsersResponse {
 	var list []UserListResponse
 
 	for _, u := range users {
@@ -892,8 +892,10 @@ func NewPaginatedUsersResponse(users []*domain.UserList, page, size uint64) Pagi
 	}
 
 	pagination := Pagination{
-		Page: page,
-		Size: size,
+		TotalCount: total,
+		Page:       page,
+		Size:       size,
+		TotalPages: int(math.Ceil(float64(total) / float64(size))),
 	}
 	result := PaginatedUsersResponse{
 		Success:    true,
@@ -1189,5 +1191,18 @@ func NewAdminDashboardResponse(data *domain.DashBoardRevenue) AdminDashboardResp
 		TotalPlatformFee: data.TotalPlatformCommission,
 		TotalRevenue:     data.TotalRevenue,
 		TotalInstructor:  data.ActiveInstructor,
+	}
+}
+
+type LoginResponse struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+}
+
+// Constructor-style mapper
+func loginResponse(resp *domain.LoginResponse) LoginResponse {
+	return LoginResponse{
+		AccessToken:  resp.AccessToken,
+		RefreshToken: resp.RefreshToken,
 	}
 }

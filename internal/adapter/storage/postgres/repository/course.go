@@ -133,7 +133,6 @@ func (cr *CourseRepository) GetCourseIDAndCreatedBy(ctx context.Context, courseI
 	err = cr.DB.QueryRow(ctx, query, args...).Scan(&course.CourseID, &course.CreatedBy)
 
 	if err != nil {
-		fmt.Println("you are hereee!!!")
 
 		return nil, err
 	}
@@ -1367,8 +1366,7 @@ func (cr *CourseRepository) GetAllCourseCursor(ctx context.Context, categoryIDs 
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println(sqlQuery)
-	fmt.Println(args...)
+
 	rows, err := cr.DB.Query(ctx, sqlQuery, args...)
 	if err != nil {
 		return nil, err

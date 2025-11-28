@@ -13,4 +13,6 @@ type RefreshTokenRepository interface {
 	RevokeToken(ctx context.Context, id uuid.UUID) error
 	FindActiveByUserID(ctx context.Context, userID uuid.UUID) (*domain.RefreshToken, error)
 	DeleteRefreshToken(ctx context.Context, id uuid.UUID) error
+	FindTokenHashBySessionID(ctx context.Context, sessionID uuid.UUID) (*domain.RefreshToken, error)
+	DeleteRefreshTokenBySessionID(ctx context.Context, id uuid.UUID) error
 }

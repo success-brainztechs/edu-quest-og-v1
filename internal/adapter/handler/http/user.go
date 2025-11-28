@@ -1286,12 +1286,13 @@ func (h *UserHandler) GetAllUsers(ctx *gin.Context) {
 	if err != nil || size == 0 {
 		size = 3
 	}
-	users, err := h.svc.GetAllUsers(ctx, page, size, searchTerm, roleType)
+	users, total, err := h.svc.GetAllUsers(ctx, page, size, searchTerm, roleType)
 	if err != nil {
 		handleError(ctx, err)
 		return
 	}
-	data := NewPaginatedUsersResponse(users, page, size)
+
+	data := NewPaginatedUsersResponse(users, page, total, size)
 
 	ctx.JSON(http.StatusOK, data)
 }

@@ -77,12 +77,31 @@ func (h *AuthHandler) Refresh(ctx *gin.Context) {
 
 	data, err := h.Service.Refresh(ctx, req.RefreshToken)
 	if err != nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		handleError(ctx, err)
+		return
+	}
+	resp := loginResponse(data)
+	handleSuccess(ctx, resp)
+
+}
+
+func (h *AuthHandler) Logout(ctx *gin.Context) {
+
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"access_token":  data.AccessToken,
-		"refresh_token": data.RefreshToken,
-	})
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+	err := h.Service.DeleteRefreshTokenBySessionID(ctx, userPayload.SessionID)
+	if err != nil {
+		handleError(ctx, err)
+
+	}
+	handleSuccess(ctx, nil)
 }

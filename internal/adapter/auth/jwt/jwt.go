@@ -42,15 +42,16 @@ func New(config *config.Token, repo port.RefreshTokenRepository) (port.TokenServ
 }
 
 // CreateToken creates a new JWT token
-func (jt *JWTToken) CreateAccessToken(user *domain.User) (string, error) {
+func (jt *JWTToken) CreateAccessToken(user *domain.User, sessionID uuid.UUID) (string, error) {
 
 	expirationTime := time.Now().Add(jt.duration)
 
 	claims := jwt.MapClaims{
-		"userId":    user.ID,
-		"roleId":    user.RoleId,
-		"role_type": user.Role.RoleType,
-		"exp":       expirationTime.Unix(),
+		"userId":     user.ID,
+		"roleId":     user.RoleId,
+		"role_type":  user.Role.RoleType,
+		"exp":        expirationTime.Unix(),
+		"session_id": sessionID,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -104,67 +105,39 @@ func (jt *JWTToken) VerifyAccessToken(tokenString string) (*domain.TokenPayload,
 	return nil, errors.New("invalid token")
 }
 
-func (jt *JWTToken) VerifyToken(tokenString string) (*domain.TokenPayload, error) {
-	var payload domain.TokenPayload
+func (jt *JWTToken) CreateRefreshToken(ctx context.Context, userID, sessionID uuid.UUID) (*domain.RefreshToken, error) {
 
-	parsedToken, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		// Ensure the signing method is as expected
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected signing method")
-		}
-		return []byte(jt.secret), nil
-	})
+	expirationTime := time.Now().Add(30 * 24 * time.Hour)
 
+	claims := jwt.MapClaims{
+		"userId":    userID.String(),
+		"sessionId": sessionID.String(),
+		"exp":       expirationTime.Unix(),
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+
+	rawRefreshToken, err := token.SignedString([]byte(jt.secret))
 	if err != nil {
-		return nil, errors.New("failed to parse token")
+		return nil, errors.New("error creating refresh token")
 	}
 
-	// Extract claims if the token is valid
-	if claims, ok := parsedToken.Claims.(jwt.MapClaims); ok && parsedToken.Valid {
-		userID, ok := claims["userId"].(string)
-		if !ok {
-			return nil, errors.New("invalid user ID in token")
-		}
-
-		roleID, ok := claims["roleId"].(string)
-		if !ok {
-			return nil, errors.New("invalid role in token")
-		}
-		roletype, ok := claims["role_type"].(string)
-		if !ok {
-			return nil, errors.New("invalid role in token")
-		}
-
-		// Populate the payload with extracted values
-		payload = domain.TokenPayload{
-			UserId:   uuid.MustParse(userID),
-			RoleId:   uuid.MustParse(roleID),
-			RoleName: roletype,
-		}
-		return &payload, nil
-	}
-
-	return nil, errors.New("invalid token")
-}
-func (as *JWTToken) CreateRefreshToken(ctx context.Context, userID uuid.UUID) (*domain.RefreshToken, error) {
-
-	raw := uuid.NewString() + uuid.NewString()
-	hash := sha256.Sum256([]byte(raw))
+	hash := sha256.Sum256([]byte(rawRefreshToken))
 	hashString := hex.EncodeToString(hash[:])
 
 	rt := domain.RefreshToken{
 		UserID:    userID,
+		SessionID: sessionID,
 		Token:     hashString,
-		ExpiresAt: time.Now().Add(720 * time.Hour), // 30 days
+		ExpiresAt: expirationTime,
 	}
 
-	result, err := as.refreshRepo.StoreRefreshToken(ctx, &rt)
+	saved, err := jt.refreshRepo.StoreRefreshToken(ctx, &rt)
 	if err != nil {
 		return nil, err
 	}
-	result.Token = raw
-
-	return result, nil
+	saved.Token = rawRefreshToken
+	return saved, nil
 }
 
 func (as *JWTToken) HasActiveRefreshToken(ctx context.Context, userID uuid.UUID) (*domain.RefreshToken, error) {
@@ -186,26 +159,48 @@ func (as *JWTToken) HasActiveRefreshToken(ctx context.Context, userID uuid.UUID)
 
 	return result, nil
 }
-func (as *JWTToken) VerifyRefreshToken(ctx context.Context, token string) (*domain.RefreshToken, error) {
+func (jt *JWTToken) VerifyRefreshToken(ctx context.Context, refreshtoken string) (*domain.RefreshToken, error) {
 
-	fmt.Println("this is hash before", token)
-	hash := sha256.Sum256([]byte(token))
-	hashString := hex.EncodeToString(hash[:])
+	var payload domain.RefreshTokenPayload
 
-	fmt.Println("this is hash string ", hashString)
-
-	rt, err := as.refreshRepo.FindByTokenHash(ctx, hashString)
+	parsedToken, err := jwt.Parse(refreshtoken, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("unexpected signing method")
+		}
+		return []byte(jt.secret), nil
+	})
 	if err != nil {
-		return nil, errors.New("invalid refresh token")
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return nil, errors.New("access token expired")
+		}
+		return nil, fmt.Errorf("token validation failed: %w", err)
 	}
 
-	if rt.RevokedAt != nil {
-		return nil, errors.New("refresh token revoked")
+	if claims, ok := parsedToken.Claims.(jwt.MapClaims); ok && parsedToken.Valid {
+
+		userID, ok := claims["userId"].(string)
+		sessionID, ok2 := claims["sessionId"].(string)
+
+		if !ok || !ok2 {
+			return nil, errors.New("invalid token claims")
+		}
+
+		payload = domain.RefreshTokenPayload{
+			UserId:    uuid.MustParse(userID),
+			SessionID: uuid.MustParse(sessionID),
+		}
+
+	}
+
+	rt, err := jt.refreshRepo.FindTokenHashBySessionID(ctx, payload.SessionID)
+	if err != nil {
+
+		return nil, errors.New("invalid refresh token")
 	}
 
 	if rt.ExpiresAt.Before(time.Now()) {
 
-		err := as.refreshRepo.DeleteRefreshToken(ctx, rt.ID)
+		err := jt.refreshRepo.DeleteRefreshToken(ctx, rt.ID)
 		if err != nil {
 			return nil, errors.New("error deleting the token")
 		}
@@ -217,4 +212,10 @@ func (as *JWTToken) VerifyRefreshToken(ctx context.Context, token string) (*doma
 }
 func (as *JWTToken) FindActiveByUserID(ctx context.Context, userID uuid.UUID) (*domain.RefreshToken, error) {
 	return as.refreshRepo.FindActiveByUserID(ctx, userID)
+}
+func (as *JWTToken) FindTokenHashBySessionID(ctx context.Context, seesionID uuid.UUID) (*domain.RefreshToken, error) {
+	return as.refreshRepo.FindTokenHashBySessionID(ctx, seesionID)
+}
+func (as *JWTToken) DeleteRefreshTokenBySessionID(ctx context.Context, id uuid.UUID) error {
+	return as.refreshRepo.DeleteRefreshTokenBySessionID(ctx, id)
 }

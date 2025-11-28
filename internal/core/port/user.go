@@ -131,7 +131,7 @@ type UserRepository interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error
-	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
+	//GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	IsInstructorVideoAvailable(ctx context.Context, id uuid.UUID) (bool, error)
 	CreateNewInstructorIntro(ctx context.Context, video_url string, upload_id string, profile_id uuid.UUID) (uuid.UUID, error)
@@ -143,6 +143,7 @@ type UserRepository interface {
 	UpdateInstructorPricing(ctx context.Context, pricing *domain.Pricing, profileId uuid.UUID) error
 	CheckIfPricingExists(ctx context.Context, profileId uuid.UUID) bool
 	GetInstructorPricing(ctx context.Context, profileId uuid.UUID) (*domain.Pricing, error)
+	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, int, error)
 }
 
 type UserService interface {
@@ -226,7 +227,7 @@ type UserService interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorOverallRating(ctx context.Context) error
-	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
+
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
@@ -234,4 +235,5 @@ type UserService interface {
 	CreateOtpForPhoneSessionBooking(ctx context.Context, phoneOtp domain.PhoneOtp) (*domain.OTP, error)
 	GetInstructorPricing(ctx context.Context, user_id uuid.UUID) (*domain.Pricing, error)
 	VerifyPhoneByOtpForSessionBooking(ctx context.Context, otp domain.OTP) error
+	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, int, error)
 }
