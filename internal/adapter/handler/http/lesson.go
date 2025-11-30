@@ -520,6 +520,14 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 		validationError(ctx, err)
 		return
 	}
+
+	cid := ctx.Param("id")
+	parsedCourseId, err := uuid.Parse(cid)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -539,6 +547,18 @@ func (lh *LessonHandler) DeleteLesson(ctx *gin.Context) {
 
 	err = lh.svc.DeleteLesson(ctx, lesson, &meta)
 
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	courseDuration, err := lh.csvc.CalculateCourseDuration(ctx, parsedCourseId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = lh.csvc.UpdateCourseDuration(ctx, courseDuration, parsedCourseId)
 	if err != nil {
 		handleError(ctx, err)
 		return

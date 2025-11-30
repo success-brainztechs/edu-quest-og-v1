@@ -8,11 +8,12 @@ import (
 )
 
 type ChapterHandler struct {
-	svc port.ChapterService
+	svc  port.ChapterService
+	csvc port.CourseService
 }
 
-func NewChapterHandler(service port.ChapterService) *ChapterHandler {
-	return &ChapterHandler{svc: service}
+func NewChapterHandler(service port.ChapterService, courseService port.CourseService) *ChapterHandler {
+	return &ChapterHandler{svc: service, csvc: courseService}
 }
 
 type NewChapterRequest struct {
@@ -149,6 +150,13 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 		return
 	}
 
+	cid := ctx.Param("id")
+	parsedCourseId, err := uuid.Parse(cid)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
 	chapter := &domain.Chapters{
 		ID: parsedChapterID,
 	}
@@ -167,7 +175,18 @@ func (h *ChapterHandler) DeleteChapter(ctx *gin.Context) {
 	meta := extractMeta(ctx)
 	meta.UserID = tokenPayload.UserId
 	err = h.svc.DeleteChapter(ctx, chapter, &meta)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
 
+	courseDuration, err := h.csvc.CalculateCourseDuration(ctx, parsedCourseId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = h.csvc.UpdateCourseDuration(ctx, courseDuration, parsedCourseId)
 	if err != nil {
 		handleError(ctx, err)
 		return

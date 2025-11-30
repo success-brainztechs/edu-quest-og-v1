@@ -150,7 +150,7 @@ func main() {
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
 	chapterService := service.NewChapterService(chapterRepo, courseRepo, auditService)
-	chapterHandler := http.NewChapterHandler(chapterService)
+	chapterHandler := http.NewChapterHandler(chapterService, courseService)
 
 	QuizService := service.NewQuizService(QuizRepo, LessonRepo)
 	QuizHandler := http.NewQuizHandler(QuizService, courseService)

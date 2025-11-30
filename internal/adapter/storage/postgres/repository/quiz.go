@@ -656,12 +656,11 @@ func (qr *QuizRepository) CreateQuiz(ctx context.Context, quiz *domain.QuizAggre
 	}()
 
 	columns := []string{
-		"chapter_id", "lesson_type", "lesson_duration", "lesson_order",
+		"chapter_id", "lesson_type", "lesson_order",
 	}
 	values := []any{
 		chapterId,
 		"quiz",
-		quiz.Quiz.TimeLimit,
 		quiz.Order,
 	}
 
@@ -669,7 +668,7 @@ func (qr *QuizRepository) CreateQuiz(ctx context.Context, quiz *domain.QuizAggre
 		Insert("lessons").
 		Columns(columns...).
 		Values(values...).
-		Suffix("Returning id, lesson_duration, lesson_order").
+		Suffix("Returning id, lesson_order").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 	if err != nil {
@@ -678,7 +677,6 @@ func (qr *QuizRepository) CreateQuiz(ctx context.Context, quiz *domain.QuizAggre
 
 	err = qr.DB.QueryRow(ctx, query, args...).Scan(
 		&quiz.Quiz.LessonID,
-		&quiz.Quiz.TimeLimit,
 		&quiz.Order,
 	)
 

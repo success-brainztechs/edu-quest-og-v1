@@ -728,9 +728,18 @@ func (s *CourseService) GetDetailCourse(ctx context.Context, userID, courseID uu
 
 func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *domain.CourseStatusByInstructor, meta *domain.Meta) error {
 
-	if cs.Status != "draft" && cs.Status != "pending_review" {
-		return errors.New("status not accepted")
+	courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
+	if err != nil {
+		return err
 	}
+	fmt.Println("I am checking the statusses here")
+	if courseDetail.Status != "published" {
+		fmt.Println("The status is either draft or pending_review")
+		if cs.Status != "draft" && cs.Status != "pending_review" {
+			return errors.New("status not accepted")
+		}
+	}
+	
 	if cs.Status == "pending_review" {
 		chaptercount, err := s.repo.GetChapterCount(ctx, cs.CourseID)
 		if err != nil {
@@ -741,10 +750,7 @@ func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *
 			return errors.New("to review a course you must have atleast one published chapter ")
 		}
 	}
-	courseDetail, err := s.repo.GetCourseByID(ctx, cs.CourseID)
-	if err != nil {
-		return err
-	}
+	
 	go func(course *domain.Courses) {
 
 		ctx := context.Background()

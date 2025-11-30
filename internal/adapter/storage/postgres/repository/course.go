@@ -505,6 +505,7 @@ func (cr *CourseRepository) GetCourse(ctx context.Context, course *domain.Course
 	return courses, nil
 }
 func (cr *CourseRepository) UpdateCoursePrice(ctx context.Context, pricing *domain.Price) (*domain.Price, error) {
+	fmt.Println("I am at the correct function here.")
 	query, args, err := sq.
 		Update("courses").
 		Set("price", pricing.Price).
@@ -580,6 +581,7 @@ func (cr *CourseRepository) UpdateCourseStatus(ctx context.Context, status strin
 	query, args, err := sq.
 		Update("courses").
 		Set("status", status).
+		Set("updated_at", time.Now()).
 		Where(sq.Eq{"id": courseID}).
 		Suffix("RETURNING status, id").
 		PlaceholderFormat(sq.Dollar).
@@ -3116,6 +3118,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 		LeftJoin("COURSES C ON C.ID = CH.COURSE_ID").
 		Where(sq.Eq{"c.id": courseID}).
 		Where("c.deleted_at is NULL").
+		Where("l.deleted_at is NULL").
 		Where("ch.deleted_at is NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -398,6 +399,17 @@ func (h *CourseHandler) UpdateCourseStatusDurationPrice(ctx *gin.Context) {
 		return
 
 	}
+
+	validStatuses := map[string]bool{
+		"pending_review": true,
+		"draft":          true,
+	}
+
+	if _, ok := validStatuses[req.Status]; !ok {
+		handleError(ctx, errors.New("status not accepted"))
+		return
+	}
+
 	payload, exists := ctx.Get(authorizationPayloadKey)
 	if !exists {
 		validationError(ctx, domain.ErrUnauthorized)
@@ -610,6 +622,7 @@ func (h *CourseHandler) UpdateCourseStatus(ctx *gin.Context) {
 		Status:   req.Status,
 		CourseID: parsedID,
 	}
+
 	err = h.svc.UpdateCourseStatusByInstructor(ctx, &cs, &meta)
 	if err != nil {
 		handleError(ctx, err)
@@ -1521,6 +1534,18 @@ func (h *CourseHandler) UpdateAllCourseChapters(ctx *gin.Context) {
 		handleError(ctx, err)
 	}
 
+	courseDuration, err := h.svc.CalculateCourseDuration(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = h.svc.UpdateCourseDuration(ctx, courseDuration, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
 	handleSuccess(ctx, updateAllChapterAggregate)
 }
 
@@ -1781,6 +1806,18 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 
 	if err != nil {
 		handleError(ctx, err)
+	}
+
+	courseDuration, err := h.svc.CalculateCourseDuration(ctx, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	err = h.svc.UpdateCourseDuration(ctx, courseDuration, parsedCourseID)
+	if err != nil {
+		handleError(ctx, err)
+		return
 	}
 
 	handleSuccess(ctx, nil)
