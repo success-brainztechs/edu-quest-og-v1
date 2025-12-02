@@ -576,11 +576,13 @@ type CourseListResponse struct {
 }
 
 type CourseDetailsForAdminResponse struct {
-	Profile  *ProfileResponseForAdmin  `json:"profile"`
-	Course   *CourseAggregateResponse  `json:"course"`
-	Chapters []ChapterResponseForAdmin `json:"chapters"`
-	Status   string                    `json:"status"`
-	Count    int                       `json:"count"`
+	Profile      *ProfileResponseForAdmin  `json:"profile"`
+	Course       *CourseAggregateResponse  `json:"course"`
+	Chapters     []ChapterResponseForAdmin `json:"chapters"`
+	Status       string                    `json:"status"`
+	Count        int                       `json:"count"`
+	ChapterCount int                       `json:"chapter_count"`
+	LessonCount  int                       `json:"lesson_count"`
 }
 
 type ProfileResponseForAdmin struct {
@@ -683,11 +685,13 @@ func CourseDetailsForAdminResp(course *domain.CourseDetailsForAdmin) *CourseDeta
 	}
 
 	resp := &CourseDetailsForAdminResponse{
-		Profile:  profileResp,
-		Course:   courseAggResp,
-		Status:   course.Status,
-		Count:    len(course.Chapters),
-		Chapters: make([]ChapterResponseForAdmin, 0, len(course.Chapters)),
+		Profile:      profileResp,
+		Course:       courseAggResp,
+		Status:       course.Status,
+		Count:        len(course.Chapters),
+		Chapters:     make([]ChapterResponseForAdmin, 0, len(course.Chapters)),
+		ChapterCount: course.ChapterCount,
+		LessonCount:  course.LessonCount,
 	}
 
 	for _, ch := range course.Chapters {

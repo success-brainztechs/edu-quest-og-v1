@@ -2768,6 +2768,28 @@ QUIZ_DETAIL AS (
     LEFT JOIN QUESTION QUES ON QUES.QUIZ_ID = Q.ID AND QUES.DELETED_AT IS NULL
     WHERE Q.DELETED_AT IS NULL
     GROUP BY Q.LESSON_ID, Q.ID, Q.TITLE, Q.DESCRIPTION
+),
+TOTAL_CHAPTER_COUNT AS (
+    SELECT 
+        C.ID AS COURSE_ID,
+        COUNT(*) AS TOTAL_CHAPTERS
+    FROM COURSES C
+    JOIN CHAPTERS CH2 ON CH2.COURSE_ID = C.ID
+    WHERE CH2.DELETED_AT IS NULL
+      AND CH2.STATUS = 'published'
+    GROUP BY C.ID
+),
+TOTAL_LESSON_COUNT AS (
+    SELECT 
+        C.ID AS COURSE_ID,
+        COUNT(*) AS TOTAL_LESSONS
+    FROM COURSES C
+    JOIN CHAPTERS CH3 ON CH3.COURSE_ID = C.ID 
+                     AND CH3.DELETED_AT IS NULL
+                     AND CH3.STATUS = 'published'
+    JOIN LESSONS L2 ON L2.CHAPTER_ID = CH3.ID
+                    AND L2.DELETED_AT IS NULL
+    GROUP BY C.ID
 )
 SELECT
     I.CREATED_BY,
@@ -2777,10 +2799,14 @@ SELECT
     Q.QUIZ_ID,
     Q.QUIZ_TITLE,
     Q.QUIZ_DESCRIPTION,
-    Q.QUESTIONS
+    Q.QUESTIONS,
+    TCC.TOTAL_CHAPTERS,
+    TLC.TOTAL_LESSONS
 FROM COURSE_DETAIL C
 JOIN INSTRUCTOR_INFO I ON I.CREATED_BY = C.CREATED_BY
-LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
+LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID
+LEFT JOIN TOTAL_CHAPTER_COUNT TCC ON TCC.COURSE_ID = C.COURSE_ID
+LEFT JOIN TOTAL_LESSON_COUNT TLC ON TLC.COURSE_ID = C.COURSE_ID;
 `
 
 	rows, err := cr.DB.Query(ctx, query, args...)
@@ -2833,6 +2859,8 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			quizTitle          sql.NullString
 			quizDescription    sql.NullString
 			questionsJson      []byte
+			chapterCount       sql.NullInt16
+			lessonCount        sql.NullInt16
 		)
 
 		if err := rows.Scan(
@@ -2872,6 +2900,8 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 			&quizTitle,
 			&quizDescription,
 			&questionsJson,
+			&chapterCount,
+			&lessonCount,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
@@ -2906,6 +2936,15 @@ LEFT JOIN QUIZ_DETAIL Q ON Q.LESSON_ID = C.LESSON_ID;
 				Chapters: []domain.ChapterAggregate{},
 			}
 			courseMap[cID] = courseDetail
+		}
+
+		//lesson and chapter counts
+		if chapterCount.Valid {
+			courseDetail.ChapterCount = int(chapterCount.Int16)
+		}
+
+		if lessonCount.Valid {
+			courseDetail.LessonCount = int(lessonCount.Int16)
 		}
 
 		// chapters

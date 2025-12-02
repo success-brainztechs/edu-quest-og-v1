@@ -80,6 +80,8 @@ type CourseDetailsForAdmin struct {
 	Chapters []ChapterAggregate `json:"chapters"`
 	User     *User              `json:"user"`
 	Profile  *Profile           `json:"profile"`
+	ChapterCount int `json:"chapter_count"`
+	LessonCount int `json:"lesson_count"`
 }
 
 type CourseList struct {

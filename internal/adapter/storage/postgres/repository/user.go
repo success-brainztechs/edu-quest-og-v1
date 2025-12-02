@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -612,8 +611,8 @@ func (r *UserRepository) GetInstructorProfileIDFromCourseID(ctx context.Context,
 		LeftJoin("users U ON U.id = P.user_id").
 		LeftJoin("courses C ON C.created_by = U.id").
 		Where("IP.deleted_at IS NULL").
-		Where(squirrel.Eq{"C.id": courseID}).
-		PlaceholderFormat(squirrel.Dollar).
+		Where(sq.Eq{"C.id": courseID}).
+		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
 	if err != nil {

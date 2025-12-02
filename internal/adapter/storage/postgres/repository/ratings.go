@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -199,8 +198,8 @@ func (r *RatingsRepository) UpdateInstructorRating(ctx context.Context, rating *
 		Set("overall", rating.Overall).
 		Set("instructor_comment", rating.InstructorComment).
 		Set("updated_at", time.Now()).
-		Where(squirrel.Eq{"rating_token": rating.RatingToken}).
-		PlaceholderFormat(squirrel.Dollar)
+		Where(sq.Eq{"rating_token": rating.RatingToken}).
+		PlaceholderFormat(sq.Dollar)
 
 	query, args, err := queryBuilder.ToSql()
 	if err != nil {

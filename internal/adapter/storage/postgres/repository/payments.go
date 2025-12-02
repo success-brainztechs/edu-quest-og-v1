@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/Masterminds/squirrel"
 	sq "github.com/Masterminds/squirrel"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -115,7 +114,7 @@ func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, inst
 			"INSTRUCTOR_PROFILE_ID": instructorProfileID,
 			"STATUS":                "pending",
 		}).
-		PlaceholderFormat(squirrel.Dollar).
+		PlaceholderFormat(sq.Dollar).
 		Limit(1).
 		ToSql()
 	if err != nil {
