@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
 	"github.com/brainztechs/edu-quest/internal/core/port"
@@ -296,6 +297,7 @@ func (h *CourseHandler) GetCourseDetails(ctx *gin.Context) {
 			CourseDuration:      courseDetail.Duration,
 			TotalChapterCount:   courseDetail.ChapterCount,
 			TotalLessonCount:    courseDetail.LessonCount,
+			UpdatedAt:           courseDetail.UpdatedAt,
 		},
 		Status:   courseDetail.CourseAggegate.Courses.Status,
 		Chapters: make([]ChapterResponse, 0, len(courseDetail.Chapters)),
@@ -879,6 +881,7 @@ type CourseReponse struct {
 	Pricing              string    `json:"pricing"`
 	TotalChapterCount    int       `json:"total_chapter_count"`
 	TotalLessonCount     int       `json:"total_lesson_count"`
+	UpdatedAt            time.Time `json:"updated_at"`
 }
 
 // Define a response struct for chapters with only the required fields

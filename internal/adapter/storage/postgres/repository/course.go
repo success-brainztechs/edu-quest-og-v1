@@ -701,6 +701,7 @@ WITH
             C.PRICE,
 			C.PRICING_TYPE,
 			C.COURSE_DURATION,
+			C.UPDATED_AT,
             CAT.NAME AS CATEGORY_NAME,
             CH.ID AS CHAPTER_ID,
             CH.TITLE AS CHAPTER_TITLE,
@@ -819,6 +820,7 @@ FROM
 			coursePrice         sql.NullFloat64
 			coursePricing       sql.NullString
 			courseDuration      sql.NullString
+			updatedAt           sql.NullTime
 			categoryName        sql.NullString
 			chapterID           uuid.NullUUID
 			chapterTitle        sql.NullString
@@ -860,6 +862,7 @@ FROM
 			&coursePrice,
 			&coursePricing,
 			&courseDuration,
+			&updatedAt,
 			&categoryName,
 			&chapterID,
 			&chapterTitle,
@@ -908,6 +911,7 @@ FROM
 						Duration:          courseDuration.String,
 						LessonCount:       totalLessonCount,
 						ChapterCount:      totalChapterCount,
+						UpdatedAt:         updatedAt.Time,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName.String,
