@@ -169,3 +169,14 @@ type PaginatedInstructorsResponse struct {
 	PreviousURL string              `json:"previous_cursor,omitempty"`
 	NextURL     string              `json:"next_cursor,omitempty"`
 }
+type SessionStats struct {
+	TotalSessionsScheduled int `json:"total_sessions_scheduled"`
+	SessionsCompleted      int `json:"sessions_completed"`
+	UpcomingSessions       int `json:"upcoming_sessions"`
+	StudentsAttended       int `json:"students_attended"`
+}
+type SessionStatsForStudent struct {
+	SessionsBooked   int64
+	SessionsAttended int64
+	UpcomingSessions int64
+}

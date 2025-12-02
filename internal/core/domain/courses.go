@@ -174,3 +174,16 @@ type CourseStatusByInstructor struct {
 	CourseID uuid.UUID `json:"course_id"`
 	Status   string    `json:"status"`
 }
+type CourseStats struct {
+	TotalEnrollments   int
+	NotStartedCount    int
+	InProgressCount    int
+	CompletedCount     int
+	ActiveStudentCount int
+}
+type CourseProgressStatsForStudent struct {
+	Completed  int64
+	YetToStart int64
+	InProgress int64
+	Enrolled   int64
+}

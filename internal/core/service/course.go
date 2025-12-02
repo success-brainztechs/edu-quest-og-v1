@@ -739,7 +739,7 @@ func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *
 			return errors.New("status not accepted")
 		}
 	}
-	
+
 	if cs.Status == "pending_review" {
 		chaptercount, err := s.repo.GetChapterCount(ctx, cs.CourseID)
 		if err != nil {
@@ -750,7 +750,7 @@ func (s *CourseService) UpdateCourseStatusByInstructor(ctx context.Context, cs *
 			return errors.New("to review a course you must have atleast one published chapter ")
 		}
 	}
-	
+
 	go func(course *domain.Courses) {
 
 		ctx := context.Background()
@@ -1389,4 +1389,41 @@ func (s *CourseService) GetCourseListForAdminPagination(ctx context.Context, sea
 }
 func (s *CourseService) GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error) {
 	return s.repo.GetCourseIDAndCreatedBy(ctx, courseId)
+}
+
+func (s *CourseService) GetInstructorCourseStats(ctx context.Context, instructorID uuid.UUID) (*domain.CourseStats, error) {
+
+	total, err := s.repo.GetTotalEnrollments(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+
+	notStarted, err := s.repo.GetNotStartedCount(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+
+	inProgress, err := s.repo.GetInProgressCount(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+
+	completed, err := s.repo.GetCompletedCount(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	activeStudent, err := s.repo.GetActiveStudentCount(ctx, instructorID)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.CourseStats{
+		TotalEnrollments:   total,
+		NotStartedCount:    notStarted,
+		InProgressCount:    inProgress,
+		CompletedCount:     completed,
+		ActiveStudentCount: activeStudent,
+	}, nil
+}
+func (s *CourseService) GetCourseProgressStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.CourseProgressStatsForStudent, error) {
+	return s.repo.GetCourseProgressStatsForStudent(ctx, studentID)
 }

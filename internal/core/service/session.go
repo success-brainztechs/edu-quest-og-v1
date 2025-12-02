@@ -409,3 +409,35 @@ func (s *SessionService) GetStudentSessionBookings(ctx context.Context, studentI
 	}
 	return bookings, nil
 }
+func (s *SessionService) GetSessionStats(ctx context.Context, tutorID uuid.UUID) (*domain.SessionStats, error) {
+
+	total, err := s.repo.GetTotalSessionsScheduled(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+
+	completed, err := s.repo.GetSessionsCompleted(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+
+	upcoming, err := s.repo.GetUpcomingSessions(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+
+	attended, err := s.repo.GetStudentsAttended(ctx, tutorID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &domain.SessionStats{
+		TotalSessionsScheduled: total,
+		SessionsCompleted:      completed,
+		UpcomingSessions:       upcoming,
+		StudentsAttended:       attended,
+	}, nil
+}
+func (s *SessionService) GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error) {
+	return s.repo.GetSessionStatsForStudent(ctx, studentID)
+}

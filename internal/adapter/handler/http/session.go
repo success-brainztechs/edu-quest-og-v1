@@ -326,3 +326,24 @@ func (h *SessionHandler) GetBookingsSummary(ctx *gin.Context) {
 	handleSuccess(ctx, stats)
 
 }
+func (h *SessionHandler) GetSessionStats(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	stats, err := h.Service.GetSessionStats(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, NewSessionStatsResponse(stats))
+}

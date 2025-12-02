@@ -3357,3 +3357,166 @@ func (r *CourseRepository) GetCountOfPendingReviewCourses(ctx context.Context) (
 
 	return count, nil
 }
+func (r *CourseRepository) GetTotalEnrollments(ctx context.Context, instructorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(ucp.user_id)").
+		From("USER_COURSE_PROGRESS ucp").
+		LeftJoin("COURSES c ON c.ID = ucp.COURSE_ID").
+		Where(sq.Eq{"c.CREATED_BY": instructorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+func (r *CourseRepository) GetNotStartedCount(ctx context.Context, instructorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(ucp.user_id)").
+		From("USER_COURSE_PROGRESS ucp").
+		LeftJoin("COURSES c ON c.ID = ucp.COURSE_ID").
+		Where(sq.Eq{"c.CREATED_BY": instructorID}).
+		Where(sq.Eq{"ucp.PROGRESS_PERCENTAGE": 0}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	fmt.Println(query)
+
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+func (r *CourseRepository) GetInProgressCount(ctx context.Context, instructorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(ucp.user_id)").
+		From("USER_COURSE_PROGRESS ucp").
+		LeftJoin("COURSES c ON c.ID = ucp.COURSE_ID").
+		Where(sq.Eq{"c.CREATED_BY": instructorID}).
+		Where(sq.Expr("ucp.PROGRESS_PERCENTAGE > 0 AND ucp.PROGRESS_PERCENTAGE < 100")).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(query)
+
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+func (r *CourseRepository) GetCompletedCount(ctx context.Context, instructorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(ucp.user_id)").
+		From("USER_COURSE_PROGRESS ucp").
+		LeftJoin("COURSES c ON c.ID = ucp.COURSE_ID").
+		Where(sq.Eq{"c.CREATED_BY": instructorID}).
+		Where(sq.Eq{"ucp.PROGRESS_PERCENTAGE": 100}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	fmt.Println(query)
+
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+func (r *CourseRepository) GetActiveStudentCount(ctx context.Context, instructorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(*) AS completed_last_7_days").
+		From("user_lesson_progress ulp").
+		LeftJoin("courses c ON c.id = ulp.course_id").
+		Where("ulp.completed_at >= NOW() - INTERVAL '7 days'").
+		Where(sq.Eq{"c.created_by": instructorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(query)
+	fmt.Println(args...)
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
+func (r *CourseRepository) GetCourseProgressStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.CourseProgressStatsForStudent, error) {
+
+	query := `
+	SELECT
+		COUNT(*) FILTER (
+			WHERE ucp.user_id = $1
+			AND ucp.progress_percentage = 100
+		) AS completed_courses_count,
+
+		COUNT(*) FILTER (
+			WHERE ucp.user_id = $1
+			AND ucp.progress_percentage = 0
+		) AS yet_to_start_courses_count,
+
+		COUNT(*) FILTER (
+			WHERE ucp.user_id = $1
+			AND ucp.progress_percentage > 0
+			AND ucp.progress_percentage < 100
+		) AS in_progress_courses_count,
+
+		COUNT(*) FILTER (
+			WHERE ucp.user_id = $1
+		) AS enrolled_courses
+	FROM user_course_progress ucp;
+	`
+
+	row := r.DB.QueryRow(ctx, query, studentID)
+
+	var stats domain.CourseProgressStatsForStudent
+
+	err := row.Scan(
+		&stats.Completed,
+		&stats.YetToStart,
+		&stats.InProgress,
+		&stats.Enrolled,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &stats, nil
+}

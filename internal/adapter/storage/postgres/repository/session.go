@@ -1253,3 +1253,112 @@ func (r *SessionRepostory) GetStudentSessionBookings(ctx context.Context, studen
 
 	return bookings, nil
 }
+func (r *SessionRepostory) GetTotalSessionsScheduled(ctx context.Context, tutorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("SESSION_BOOKINGS S").
+		Where(sq.Expr("S.STATUS IN ('confirmed', 'completed')")).
+		Where(sq.Eq{"S.TUTOR_ID": tutorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var total int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&total)
+	return total, err
+}
+func (r *SessionRepostory) GetSessionsCompleted(ctx context.Context, tutorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("SESSION_BOOKINGS S").
+		Where(sq.Eq{"S.TUTOR_ID": tutorID}).
+		Where(sq.Eq{"S.STATUS": "completed"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var total int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&total)
+	return total, err
+}
+func (r *SessionRepostory) GetUpcomingSessions(ctx context.Context, tutorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("SESSION_BOOKINGS S").
+		Where(sq.Eq{"S.TUTOR_ID": tutorID}).
+		Where(sq.Eq{"S.STATUS": "confirmed"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var total int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&total)
+	return total, err
+}
+func (r *SessionRepostory) GetStudentsAttended(ctx context.Context, tutorID uuid.UUID) (int, error) {
+
+	query, args, err := sq.
+		Select("COUNT(DISTINCT S.STUDENT_ID)").
+		From("SESSION_BOOKINGS S").
+		Where(sq.Eq{"S.TUTOR_ID": tutorID}).
+		Where(sq.Eq{"S.STATUS": "completed"}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, err
+	}
+
+	var count int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	return count, err
+}
+
+func (r *SessionRepostory) GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error) {
+
+	query := `
+	SELECT
+		COUNT(*) FILTER (
+			WHERE s.student_id = $1
+			AND s.status IN ('confirmed', 'completed')
+		) AS sessions_booked,
+
+		COUNT(*) FILTER (
+			WHERE s.student_id = $1
+			AND s.status = 'completed'
+		) AS sessions_attended,
+
+		COUNT(*) FILTER (
+			WHERE s.student_id = $1
+			AND s.status = 'confirmed'
+		) AS upcoming_sessions
+	FROM session_bookings s;
+	`
+
+	row := r.DB.QueryRow(ctx, query, studentID)
+
+	var stats domain.SessionStatsForStudent
+	err := row.Scan(
+		&stats.SessionsBooked,
+		&stats.SessionsAttended,
+		&stats.UpcomingSessions,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &stats, nil
+}

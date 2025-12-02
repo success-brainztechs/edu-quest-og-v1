@@ -24,6 +24,11 @@ type SessionRepostory interface {
 	AddMeetLink(ctx context.Context, booking *domain.Bookings) error
 	GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error)
 	GetInstructors(ctx context.Context, search string) ([]domain.InstructorProfile, error)
+	GetStudentsAttended(ctx context.Context, tutorID uuid.UUID) (int, error)
+	GetUpcomingSessions(ctx context.Context, tutorID uuid.UUID) (int, error)
+	GetSessionsCompleted(ctx context.Context, tutorID uuid.UUID) (int, error)
+	GetTotalSessionsScheduled(ctx context.Context, tutorID uuid.UUID) (int, error)
+	GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error)
 	GetInstructorsCursor(ctx context.Context, search string, limit uint64, cursorCreatedAt string, cursorID string) ([]domain.InstructorProfile, error)
 }
 type SessionService interface {
@@ -40,4 +45,6 @@ type SessionService interface {
 	GetSessionSummary(ctx context.Context) (*domain.BookingStats, error)
 	GetInstructorProfileFromProfileID(ctx context.Context, profileID uuid.UUID) (*domain.InstructorProfile, error)
 	GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error)
+	GetSessionStats(ctx context.Context, tutorID uuid.UUID) (*domain.SessionStats, error)
+	GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error)
 }

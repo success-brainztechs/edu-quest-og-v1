@@ -135,6 +135,7 @@ func NewRouter(
 		student.POST("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.CreateNotes)
 		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 		student.GET("/list/session-bookings", sessionHandler.GetStudentBookings)
+		student.GET("/dashboard", userHandler.GetStudentDashBoardValue)
 
 	}
 
@@ -175,6 +176,8 @@ func NewRouter(
 		instructor.PUT("/instructor-billing/:id", paymentHandler.CancelWithdrawRequest)
 		instructor.GET("/bank-account-exists", paymentHandler.CheckIfBankExistsOfInstructor)
 		instructor.GET("/instructor-stats-for-billing", paymentHandler.GetInstructorRevenue)
+		instructor.GET("/instructor-stats-for-student", courseHandler.GetInstructorStats)
+		instructor.GET("/instructor-stats-for-session", sessionHandler.GetSessionStats)
 
 	}
 	rating := api.Group("/review-rating")

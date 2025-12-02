@@ -1206,3 +1206,83 @@ func loginResponse(resp *domain.LoginResponse) LoginResponse {
 		RefreshToken: resp.RefreshToken,
 	}
 }
+
+type CourseStatsResponse struct {
+	TotalEnrollments int `json:"total_enrollments"`
+	NotStarted       int `json:"not_started"`
+	InProgress       int `json:"in_progress"`
+	Completed        int `json:"completed"`
+	ActiveStudent    int `json:"active"`
+}
+
+func NewCourseStatsResponse(stats *domain.CourseStats) CourseStatsResponse {
+	return CourseStatsResponse{
+		TotalEnrollments: stats.TotalEnrollments,
+		NotStarted:       stats.NotStartedCount,
+		InProgress:       stats.InProgressCount,
+		Completed:        stats.CompletedCount,
+		ActiveStudent:    stats.ActiveStudentCount,
+	}
+}
+
+type SessionStatsResponse struct {
+	TotalSessionsScheduled int `json:"total_sessions_scheduled"`
+	SessionsCompleted      int `json:"sessions_completed"`
+	UpcomingSessions       int `json:"upcoming_sessions"`
+	StudentsAttended       int `json:"students_attended"`
+}
+
+func NewSessionStatsResponse(stats *domain.SessionStats) SessionStatsResponse {
+	return SessionStatsResponse{
+		TotalSessionsScheduled: stats.TotalSessionsScheduled,
+		SessionsCompleted:      stats.SessionsCompleted,
+		UpcomingSessions:       stats.UpcomingSessions,
+		StudentsAttended:       stats.StudentsAttended,
+	}
+}
+
+type StudentDashboardStats struct {
+	CourseStats  CourseProgressStatsResponse    `json:"course_stats"`
+	SessionStats SessionStatsResponseForStudent `json:"session_stats"`
+}
+type CourseProgressStatsResponse struct {
+	Completed  int64 `json:"completed"`
+	YetToStart int64 `json:"yet_to_start"`
+	InProgress int64 `json:"in_progress"`
+	Enrolled   int64 `json:"enrolled"`
+}
+
+func courseProgressStatsResponse(stats *domain.CourseProgressStatsForStudent) CourseProgressStatsResponse {
+	return CourseProgressStatsResponse{
+		Completed:  stats.Completed,
+		YetToStart: stats.YetToStart,
+		InProgress: stats.InProgress,
+		Enrolled:   stats.Enrolled,
+	}
+}
+
+type SessionStatsResponseForStudent struct {
+	SessionsBooked   int64 `json:"sessions_booked"`
+	SessionsAttended int64 `json:"sessions_attended"`
+	UpcomingSessions int64 `json:"upcoming_sessions"`
+}
+
+func sessionStatsResponse(stats *domain.SessionStatsForStudent) SessionStatsResponseForStudent {
+	{
+		return SessionStatsResponseForStudent{
+			SessionsBooked:   stats.SessionsBooked,
+			SessionsAttended: stats.SessionsAttended,
+			UpcomingSessions: stats.UpcomingSessions,
+		}
+	}
+}
+func studentDashboardStatsResponse(
+	courseStats *domain.CourseProgressStatsForStudent,
+	sessionStats *domain.SessionStatsForStudent,
+) StudentDashboardStats {
+
+	return StudentDashboardStats{
+		CourseStats:  courseProgressStatsResponse(courseStats),
+		SessionStats: sessionStatsResponse(sessionStats),
+	}
+}

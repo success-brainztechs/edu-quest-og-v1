@@ -47,6 +47,12 @@ type CourseRepository interface {
 	UpdateCourseUpdatedAt(ctx context.Context, courseID uuid.UUID) error
 	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
 	GetCountOfPendingReviewCourses(ctx context.Context) (int, error)
+	GetTotalEnrollments(ctx context.Context, instructorID uuid.UUID) (int, error)
+	GetNotStartedCount(ctx context.Context, instructorID uuid.UUID) (int, error)
+	GetInProgressCount(ctx context.Context, instructorID uuid.UUID) (int, error)
+	GetCompletedCount(ctx context.Context, instructorID uuid.UUID) (int, error)
+	GetActiveStudentCount(ctx context.Context, instructorID uuid.UUID) (int, error)
+	GetCourseProgressStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.CourseProgressStatsForStudent, error)
 	GetAllCourseCursor(ctx context.Context, categoryIDs []string, usersIDs []string, limit uint64, searchTerm, cursorCreatedAt string, cursorID string) ([]*domain.CourseList, error)
 }
 type CourseService interface {
@@ -87,4 +93,6 @@ type CourseService interface {
 	GetCourseListForAdminPagination(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.CourseListForAdmin, int, error)
 	GetAllCourseCursor(ctx context.Context, categoryParam, userParam, searchTerm, cursor string, limit uint64) (*domain.PaginatedCoursesResponse, error)
 	GetCourseIDAndCreatedBy(ctx context.Context, courseId uuid.UUID) (*domain.CourseCreatedAndId, error)
+	GetInstructorCourseStats(ctx context.Context, instructorID uuid.UUID) (*domain.CourseStats, error)
+	GetCourseProgressStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.CourseProgressStatsForStudent, error)
 }

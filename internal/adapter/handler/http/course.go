@@ -1825,3 +1825,25 @@ func (h *CourseHandler) UpdateCompleteCourse(ctx *gin.Context) {
 
 	handleSuccess(ctx, nil)
 }
+func (h *CourseHandler) GetInstructorStats(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrEmptyAuthorizationHeader)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrInvalidAuthorizationHeader)
+		return
+	}
+
+	stats, err := h.svc.GetInstructorCourseStats(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	resp := NewCourseStatsResponse(stats)
+	handleSuccess(ctx, resp)
+}

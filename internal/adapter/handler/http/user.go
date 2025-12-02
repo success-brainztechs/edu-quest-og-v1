@@ -21,15 +21,19 @@ type UserHandler struct {
 	awsService     port.AwsService
 	notification   port.NotificationService
 	paymentService port.PaymentService
+	sessionService port.SessionService
+	courseService  port.CourseService
 }
 
-func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService, notifSer port.NotificationService, paymentService port.PaymentService) *UserHandler {
+func NewUserHandler(service port.UserService, auth_service port.AuthService, awsService port.AwsService, notifSer port.NotificationService, paymentService port.PaymentService, sessionSvc port.SessionService, courseSvc port.CourseService) *UserHandler {
 	return &UserHandler{
 		svc:            service,
 		auth_svc:       auth_service,
 		awsService:     awsService,
 		notification:   notifSer,
 		paymentService: paymentService,
+		sessionService: sessionSvc,
+		courseService:  courseSvc,
 	}
 }
 
@@ -1567,4 +1571,32 @@ func (h *UserHandler) GetPlatformConstants(ctx *gin.Context) {
 	}
 	rsp := constantsResponse(&response)
 	handleSuccess(ctx, rsp)
+}
+
+func (h *UserHandler) GetStudentDashBoardValue(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	courseDetails, err := h.courseService.GetCourseProgressStatsForStudent(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	sessionDetails, err := h.sessionService.GetSessionStatsForStudent(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	resp := studentDashboardStatsResponse(courseDetails, sessionDetails)
+	handleSuccess(ctx, resp)
+
 }
