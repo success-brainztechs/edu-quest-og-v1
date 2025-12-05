@@ -3495,15 +3495,14 @@ func (r *CourseRepository) GetCompletedCount(ctx context.Context, instructorID u
 func (r *CourseRepository) GetActiveStudentCount(ctx context.Context, instructorID uuid.UUID) (int, error) {
 
 	query, args, err := sq.
-		Select("COUNT(*) AS completed_last_7_days").
+		Select("COUNT(distinct user_id) AS completed_last_7_days").
 		From("user_lesson_progress ulp").
 		LeftJoin("courses c ON c.id = ulp.course_id").
 		Where("ulp.completed_at >= NOW() - INTERVAL '7 days'").
 		Where(sq.Eq{"c.created_by": instructorID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
-	fmt.Println(query)
-	fmt.Println(args...)
+
 	if err != nil {
 		return 0, err
 	}

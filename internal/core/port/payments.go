@@ -31,6 +31,7 @@ type PaymentRepository interface {
 	GetInstructorRevenue(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorRevenue, error)
 	CountActiveInstructors(ctx context.Context) (int64, error)
 	GetDashboardRevenue(ctx context.Context) (*domain.SystemRevenue, error)
+	GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error)
 }
 
 type PaymentService interface {
@@ -55,6 +56,6 @@ type PaymentService interface {
 	CreateConstant(ctx context.Context, req domain.UpdateConstant) (*domain.SiteParams, error)
 	HasBankAccount(ctx context.Context, id uuid.UUID) (bool, error)
 	GetInstructorRevenue(ctx context.Context, instructorID uuid.UUID) (*domain.InstructorRevenue, error)
-
+	GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error)
 	GetDashboardRevenue(ctx context.Context) (*domain.DashBoardRevenue, error)
 }

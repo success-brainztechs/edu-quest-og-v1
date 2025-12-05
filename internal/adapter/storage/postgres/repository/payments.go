@@ -105,6 +105,42 @@ func (r *PaymentRepository) CreateBankRecord(ctx context.Context, bankDetails *d
 
 	return insertedID, nil
 }
+func (r *PaymentRepository) GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error) {
+	query, args, err := sq.
+		Select(
+			"ID",
+			"INSTRUCTOR_PROFILE_ID",
+			"ACCOUNT_HOLDER_NAME",
+			"BANK_NAME",
+			"ACCOUNT_NUMBER",
+			"ACCOUNT_TYPE",
+		).
+		From("INSTRUCTOR_BANK_ACCOUNTS").
+		Where(sq.Eq{"INSTRUCTOR_PROFILE_ID": instructorProfileID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	var account domain.BankRecord
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&account.Id,
+		&account.InstructorProfileId,
+		&account.AccountHolderName,
+		&account.BankName,
+		&account.AccountNumber,
+		&account.AccountType,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &account, nil
+}
 
 func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error) {
 	query, args, err := sq.
@@ -112,8 +148,8 @@ func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, inst
 		From("WITHDRAWAL_REQUESTS").
 		Where(sq.Eq{
 			"INSTRUCTOR_PROFILE_ID": instructorProfileID,
-			"STATUS":                "pending",
 		}).
+		Where(sq.Expr("STATUS IN ('pending', 'processing')")).
 		PlaceholderFormat(sq.Dollar).
 		Limit(1).
 		ToSql()

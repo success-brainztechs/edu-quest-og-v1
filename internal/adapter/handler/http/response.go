@@ -1290,3 +1290,23 @@ func studentDashboardStatsResponse(
 		SessionStats: sessionStatsResponse(sessionStats),
 	}
 }
+
+type InstructorBankDetailsResponse struct {
+	ID                  uuid.UUID `json:"id"`
+	InstructorProfileID uuid.UUID `json:"instructor_profile_id"`
+	AccountHolderName   string    `json:"account_holder_name"`
+	BankName            string    `json:"bank_name"`
+	AccountNumber       string    `json:"account_number"`
+	AccountType         string    `json:"account_type"`
+}
+
+func NewInstructorBankDetailsResponse(a *domain.BankRecord) InstructorBankDetailsResponse {
+	return InstructorBankDetailsResponse{
+		ID:                  a.Id,
+		InstructorProfileID: a.InstructorProfileId,
+		AccountHolderName:   a.AccountHolderName,
+		BankName:            a.BankName,
+		AccountNumber:       a.AccountNumber,
+		AccountType:         a.AccountType,
+	}
+}

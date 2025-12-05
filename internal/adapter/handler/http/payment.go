@@ -413,3 +413,26 @@ func (h *PaymentHandler) GetAdminDashboardRevenue(ctx *gin.Context) {
 
 	handleSuccess(ctx, resp)
 }
+func (h *PaymentHandler) GetBankAccountByInstructor(ctx *gin.Context) {
+	payload, exists := ctx.Get(authorizationPayloadKey)
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	userPayload, ok := payload.(*domain.TokenPayload)
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	account, err := h.svc.GetBankAccountByInstructor(ctx, userPayload.UserId)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	res := NewInstructorBankDetailsResponse(account)
+
+	handleSuccess(ctx, res)
+}

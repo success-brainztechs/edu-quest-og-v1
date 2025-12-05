@@ -178,6 +178,7 @@ func NewRouter(
 		instructor.GET("/instructor-stats-for-billing", paymentHandler.GetInstructorRevenue)
 		instructor.GET("/instructor-stats-for-student", courseHandler.GetInstructorStats)
 		instructor.GET("/instructor-stats-for-session", sessionHandler.GetSessionStats)
+		instructor.GET("/bank-details", paymentHandler.GetBankAccountByInstructor)
 
 	}
 	rating := api.Group("/review-rating")

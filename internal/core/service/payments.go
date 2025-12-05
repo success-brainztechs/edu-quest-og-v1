@@ -47,13 +47,6 @@ func (s *PaymentService) CalculateWithdrawal(ctx context.Context, instructorID u
 		return nil, err
 	}
 
-	// hasRequest, err := s.Repo.HasActiveWithdrawalRequest(ctx, *instructorProfileId)
-	// if err != nil {
-	// 	return nil, err
-	// }
-	// if hasRequest {
-	// 	return nil, domain.ErrHasPaymentRequest
-	// }
 	availableRevenue, err := s.userRepo.GetInstructorRevenuefromInstructorProfileId(ctx, *instructorProfileId)
 	if err != nil {
 		return nil, err
@@ -252,4 +245,12 @@ func (s *PaymentService) GetDashboardRevenue(ctx context.Context) (*domain.DashB
 			TotalRevenue:            dashbordRevenue.TotalRevenue},
 		nil
 
+}
+func (s *PaymentService) GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error) {
+	instructorProfileId, err := s.userRepo.GetInstructorProfileIdByUserId(ctx, instructorProfileID)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.Repo.GetBankAccountByInstructor(ctx, *instructorProfileId)
 }
