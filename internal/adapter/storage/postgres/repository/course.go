@@ -3162,6 +3162,7 @@ func (cr *CourseRepository) GetLessondurationsFromCourseID(ctx context.Context, 
 		Where(sq.Eq{"c.id": courseID}).
 		Where("c.deleted_at is NULL").
 		Where("l.deleted_at is NULL").
+		Where("l.quiz_id is NULL").
 		Where("ch.deleted_at is NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
