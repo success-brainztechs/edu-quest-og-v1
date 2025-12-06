@@ -84,6 +84,10 @@ func main() {
 	seedService := service.NewSeedService(seedRepo)
 	seedHandler := http.NewSeedHandler(seedService)
 
+	helpAndSupportRepo := repository.NewHelpSupportRepository(db)
+	helpAndSupportService := service.NewHelpSupportService(helpAndSupportRepo)
+	helpAndSupportHandler := http.NewHelpSupprtHandler(helpAndSupportService)
+
 	//audit Repo
 	auditRepo := repository.NewAuditRepository(db)
 	auditService := service.NewAuditService(auditRepo)
@@ -171,7 +175,7 @@ func main() {
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler, *profileProgressHandler, *paymentHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler, *profileProgressHandler, *paymentHandler, *helpAndSupportHandler)
 	if err != nil {
 		fmt.Println(err)
 

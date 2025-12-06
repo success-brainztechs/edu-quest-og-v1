@@ -31,6 +31,7 @@ func NewRouter(
 	AwsHandler AwsHandler,
 	profileProgressHandler ProfileProgressTrackingHandler,
 	paymentHandler PaymentHandler,
+	helpSupportHandler HelpSupportHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -64,6 +65,7 @@ func NewRouter(
 
 	public := api.Group("/public")
 	{
+		public.POST("/create-help", helpSupportHandler.CreateSupportRequest)
 
 		public.POST("/videos/upload-url", muxHandler.CreateUPloadUrl)
 
@@ -115,6 +117,9 @@ func NewRouter(
 		admin.PUT("/update-system-constants", paymentHandler.UpdateConstant)
 		admin.POST("/update-system-constants", paymentHandler.CreateConstants)
 		admin.GET("/admin-stats-for-billing", paymentHandler.GetAdminDashboardRevenue)
+		admin.GET("/get-list-help-requests", helpSupportHandler.ListHelpRequests)
+		admin.GET("/get-help-requests/:id", helpSupportHandler.GetHelpRequestByID)
+		admin.PUT("/update-help-requests/:id", helpSupportHandler.UpdateHelpRequest)
 
 	}
 	student := api.Group("/student").Use(authMiddleware(token))

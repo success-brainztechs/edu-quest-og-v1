@@ -1310,3 +1310,71 @@ func NewInstructorBankDetailsResponse(a *domain.BankRecord) InstructorBankDetail
 		AccountType:         a.AccountType,
 	}
 }
+
+type HelpRequestList struct {
+	ID          uuid.UUID `json:"id"`
+	FullName    string    `json:"full_name"`
+	Email       string    `json:"email"`
+	PhoneNumber string    `json:"phone_number"`
+	Department  string    `json:"department"`
+	Subject     string    `json:"subject"`
+	Status      string    `json:"status"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func NewHelpRequestList(item *domain.HelpSupportRequest) HelpRequestList {
+	return HelpRequestList{
+		ID:          item.ID,
+		FullName:    item.FullName,
+		Email:       item.Email,
+		PhoneNumber: item.PhoneNumber,
+		Department:  item.Department,
+		Subject:     item.Subject,
+		Status:      item.Status,
+		CreatedAt:   item.CreatedAt,
+	}
+}
+
+type HelpRequestDetails struct {
+	ID          uuid.UUID `json:"id"`
+	FullName    string    `json:"full_name"`
+	Email       string    `json:"email"`
+	PhoneNumber string    `json:"phone_number"`
+	Department  string    `json:"department"`
+	Subject     string    `json:"subject"`
+	Message     string    `json:"message"`
+	Status      string    `json:"status"`
+	Note        *string   `json:"note"`
+	Reply       string    `json:"reply"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func NewHelpRequestDetails(item *domain.HelpSupportRequest) HelpRequestDetails {
+	return HelpRequestDetails{
+		ID:          item.ID,
+		FullName:    item.FullName,
+		Email:       item.Email,
+		PhoneNumber: item.PhoneNumber,
+		Department:  item.Department,
+		Subject:     item.Subject,
+		Message:     item.Message,
+		Status:      item.Status,
+		Reply:       item.Reply,
+		Note:        item.Note,
+		CreatedAt:   item.CreatedAt,
+		UpdatedAt:   item.UpdatedAt,
+	}
+}
+
+type UpdatedHelpResponse struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
+}
+
+func NewUpdatedHelpResponse(req domain.UpdateHelpAndSupport) UpdatedHelpResponse {
+	return UpdatedHelpResponse{
+		ID:     req.ID,
+		Status: req.Status,
+	}
+}
