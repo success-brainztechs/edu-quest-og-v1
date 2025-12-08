@@ -9,6 +9,7 @@ CREATE TABLE help_support_requests (
     subject VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
     status VARCHAR(20) DEFAULT 'pending',
+    priority VARCHAR(20),
     updated_by UUID,
     reply TEXT,
     note TEXT,
