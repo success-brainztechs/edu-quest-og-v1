@@ -13,6 +13,8 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/logger"
 	"github.com/brainztechs/edu-quest/internal/adapter/notify/resend"
 	"github.com/brainztechs/edu-quest/internal/adapter/notify/smtp"
+	"github.com/brainztechs/edu-quest/internal/adapter/payment/esewa"
+	"github.com/brainztechs/edu-quest/internal/adapter/payment/khalti"
 	awsRepository "github.com/brainztechs/edu-quest/internal/adapter/storage/aws"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres"
 	"github.com/brainztechs/edu-quest/internal/adapter/storage/postgres/repository"
@@ -170,12 +172,19 @@ func main() {
 	NotesHandler := http.NewNotesHandler(NoteService)
 
 	processor := worker.NewConsoleJobProcessor(ProgressService, userService, emailService, courseService, NotificationService)
+	khaltiClient := khalti.NewKhaltiClient()
+	KhaltipaymentService := service.NewKhaltiPaymentService(khaltiClient)
+	KhaltipaymentHandler := http.NewKhaltiPaymentHandler(KhaltipaymentService)
+
+	EsewaClient := esewa.NewEsewaClient()
+	EsewaPaymentService := service.NewEsewaPaymentService(EsewaClient)
+	EsewaPaymentHandler := http.NewEsewaPaymentHandler(EsewaPaymentService)
 
 	// Start the background job worker.
 	worker.StartJobWorker(jobChan, processor)
 	worker.StarUnverifiedProfileCronJobs(jobChan)
 
-	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler, *profileProgressHandler, *paymentHandler, *helpAndSupportHandler)
+	router, err := http.NewRouter(config.HTTP, token, *userHandler, *roleHandler, *authHandler, *courseHander, *chapterHandler, *LessonHandler, *EnrollmentHandler, *ProgressHandler, *QuizHandler, *NotesHandler, *ratingHandler, *seedHandler, *sessionHandler, *muxHandler, *awsHandler, *profileProgressHandler, *paymentHandler, *helpAndSupportHandler, *KhaltipaymentHandler, *EsewaPaymentHandler)
 	if err != nil {
 		fmt.Println(err)
 

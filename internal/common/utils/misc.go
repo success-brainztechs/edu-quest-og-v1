@@ -2,6 +2,9 @@ package utils
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"html/template"
 	"math/rand"
@@ -72,4 +75,30 @@ func GenerateNumericReference() string {
 	randomPart := r.Intn(10000)
 
 	return fmt.Sprintf("%02d%04d", timestampPart, randomPart)
+}
+
+const SignedFieldNames = "total_amount,transaction_uuid,product_code"
+
+func GenerateSignature(totalAmount, txUUID, productCode, secretKey string) (string, string) {
+	message := fmt.Sprintf(
+		"total_amount=%s,transaction_uuid=%s,product_code=%s",
+		totalAmount, txUUID, productCode,
+	)
+	mac := hmac.New(sha256.New, []byte(secretKey))
+	mac.Write([]byte(message))
+	raw := mac.Sum(nil)
+	return base64.StdEncoding.EncodeToString(raw), SignedFieldNames
+}
+
+func GenerateSignatureV2(secretKey string, message string) string {
+	// 1. Initialize HMAC with SHA256 and the secret key
+	h := hmac.New(sha256.New, []byte(secretKey))
+
+	// 2. Write the message bytes to the hash
+	h.Write([]byte(message))
+
+	// 3. Get the digest (h.Sum(nil)) and Base64-encode it (like base64.b64encode(digest).decode('utf-8'))
+	signature := base64.StdEncoding.EncodeToString(h.Sum(nil))
+
+	return signature
 }

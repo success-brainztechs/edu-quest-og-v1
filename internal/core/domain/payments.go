@@ -7,20 +7,21 @@ import (
 )
 
 type Payment struct {
-	ID            uuid.UUID `json:"id"`
-	UserID        uuid.UUID `json:"user_id"`
-	PaymentType   string    `json:"payment_type"`
-	ReferenceID   uuid.UUID `json:"reference_id"`
-	ReferenceType string    `json:"reference_type,omitempty"` // string, not pointer
-	Amount        float64   `json:"amount"`
-	Currency      string    `json:"currency"`
-	PaymentMethod string    `json:"payment_method,omitempty"`
-	TransactionID string    `json:"transaction_id,omitempty"`
-	Status        string    `json:"status"`
-	PaidAt        time.Time `json:"paid_at,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	DeletedAt     time.Time `json:"deleted_at,omitempty"`
+	ID                uuid.UUID `json:"id"`
+	UserID            uuid.UUID `json:"user_id"`
+	PaymentType       string    `json:"payment_type"`
+	ReferenceID       uuid.UUID `json:"reference_id"`
+	ReferenceType     string    `json:"reference_type,omitempty"` // string, not pointer
+	Amount            float64   `json:"amount"`
+	Currency          string    `json:"currency"`
+	PaymentMethod     string    `json:"payment_method,omitempty"`
+	TransactionID     string    `json:"transaction_id,omitempty"`
+	Status            string    `json:"status"`
+	CheckoutSessionId uuid.UUID `json:"checkout_session_id"`
+	PaidAt            time.Time `json:"paid_at,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	DeletedAt         time.Time `json:"deleted_at,omitempty"`
 }
 type BankRecord struct {
 	Id                  uuid.UUID `json:"id"`
@@ -138,4 +139,20 @@ type DashBoardRevenue struct {
 	ActiveInstructor        int64   `json:"active_instructor"`
 	TotalPlatformCommission float64 `json:"available_revenue"`
 	TotalRevenue            float64 `json:"total_revenue"`
+}
+
+type CheckoutSession struct {
+	Id          uuid.UUID `json:"id"`
+	UserId      uuid.UUID `json:"user_id"`
+	ProductType string    `json:"product_type"`
+	ProductId   uuid.UUID `json:"product_id"`
+	PaymentId   uuid.UUID `json:"payment_id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	DeletedAt   time.Time `json:"deleted_at,omitempty"`
+}
+
+type InitiatePaymentAggregate struct {
+	Payment
+	Esewa EsewaPaymentInitiationRequest `json:"esewa"`
 }

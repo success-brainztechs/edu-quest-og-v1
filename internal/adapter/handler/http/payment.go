@@ -436,3 +436,111 @@ func (h *PaymentHandler) GetBankAccountByInstructor(ctx *gin.Context) {
 
 	handleSuccess(ctx, res)
 }
+
+type SessionInitiattionRequest struct {
+	ProductType string `json:"product_type"`
+	ProductId   string `json:"product_id"`
+}
+
+func (h *PaymentHandler) InitiateCheckoutSession(ctx *gin.Context) {
+	var req SessionInitiattionRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	parsedProductId, err := uuid.Parse(req.ProductId)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	checkout_session := &domain.CheckoutSession{
+		ProductId:   parsedProductId,
+		ProductType: req.ProductType,
+		UserId:      tokenPayload.UserId,
+	}
+
+	checkout_session, err = h.svc.CreateCheckoutSession(ctx, checkout_session)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	rsp := CreateCheckoutSessionResponse(checkout_session)
+	handleSuccess(ctx, rsp)
+}
+
+type PaymentInitiationRequest struct {
+	SessionId     string `json:"session_id"`
+	PaymentType   string `json:"payment_type"`
+	PaymentMethod string `json:"payment_method"`
+	ProductType   string `json:"product_type"`
+	ProductId     string `json:"product_id"`
+}
+
+func (h *PaymentHandler) InitiatePayment(ctx *gin.Context) {
+	var req PaymentInitiationRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	parsedProductId, err := uuid.Parse(req.ProductId)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	parsedSessionId, err := uuid.Parse(req.SessionId)
+	if err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	payload, exists := ctx.Get("authorization_payload")
+	if !exists {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	tokenPayload, ok := payload.(*domain.TokenPayload)
+
+	if !ok {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	payment := &domain.Payment{
+		CheckoutSessionId: parsedSessionId,
+		PaymentType:       req.PaymentType,
+		PaymentMethod:     req.PaymentMethod,
+		ReferenceID:       parsedProductId,
+		ReferenceType:     req.ProductType,
+		UserID:            tokenPayload.UserId,
+	}
+
+	response, err := h.svc.InitiatePayment(ctx, payment)
+	if err != nil {
+		validationError(ctx, domain.ErrUnauthorized)
+		return
+	}
+
+	rsp := CreateInitiatePaymentResponse(response)
+	handleSuccess(ctx, rsp)
+}

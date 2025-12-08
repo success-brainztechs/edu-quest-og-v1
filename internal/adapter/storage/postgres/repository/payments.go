@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -761,4 +762,127 @@ func (r *PaymentRepository) GetDashboardRevenue(ctx context.Context) (*domain.Sy
 	}
 
 	return &systemRevenue, nil
+}
+
+func (r *PaymentRepository) CreateCheckoutSession(ctx context.Context, checkoutSession *domain.CheckoutSession) (*domain.CheckoutSession, error) {
+	query, args, err := sq.Insert("checkout_session").
+		Columns(
+			"user_id",
+			"product_type",
+			"product_id").
+		Values(
+			checkoutSession.UserId,
+			checkoutSession.ProductType,
+			checkoutSession.ProductId,
+		).
+		Suffix("RETURNING id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&checkoutSession.Id)
+	if err != nil {
+		return nil, err
+	}
+
+	return checkoutSession, nil
+}
+
+func (r *PaymentRepository) CheckIfCheckoutSessionExists(ctx context.Context, sessionId uuid.UUID, userId uuid.UUID, productId uuid.UUID) bool {
+
+	query, _, err := sq.
+		Select("EXISTS(SELECT 1 FROM checkout_session WHERE id = ? AND user_id = ? AND product_id = ? AND deleted_at IS NULL)").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return false
+	}
+
+	var exists bool
+	err = r.DB.QueryRow(ctx, query, sessionId, userId, productId).Scan(&exists)
+	if err != nil {
+		return false
+	}
+
+	return exists
+
+}
+
+func (r *PaymentRepository) InitiatePayment(ctx context.Context, payment *domain.Payment) (*domain.Payment, error) {
+	query, args, err := sq.Insert("payments").
+		Columns(
+			"user_id",
+			"payment_type",
+			"reference_id",
+			"reference_type",
+			"amount",
+			"currency",
+			"payment_method",
+			"checkout_session_id",
+			"status").
+		Values(
+			payment.UserID,
+			payment.PaymentType,
+			payment.ReferenceID,
+			payment.ReferenceType,
+			payment.Amount,
+			payment.Currency,
+			payment.PaymentMethod,
+			payment.CheckoutSessionId,
+			payment.Status,
+		).
+		Suffix("RETURNING id, user_id, payment_type, reference_id, reference_type, amount, payment_method, status, checkout_session_id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&payment.ID,
+		&payment.UserID,
+		&payment.PaymentType,
+		&payment.ReferenceID,
+		&payment.ReferenceType,
+		&payment.Amount,
+		&payment.PaymentMethod,
+		&payment.Status,
+		&payment.CheckoutSessionId,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return payment, nil
+}
+
+func (r *PaymentRepository) GetCoursePrice(ctx context.Context, courseID uuid.UUID) (*float64, error) {
+	var price sql.NullFloat64
+
+	query, args, err := sq.
+		Select(`c.price`).
+		From("courses AS c").
+		Where(sq.Eq{"c.id": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return nil, errors.New("error creating the query")
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&price,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &price.Float64, nil
+
 }

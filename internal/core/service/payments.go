@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/brainztechs/edu-quest/internal/common/utils"
@@ -253,4 +255,67 @@ func (s *PaymentService) GetBankAccountByInstructor(ctx context.Context, instruc
 	}
 
 	return s.Repo.GetBankAccountByInstructor(ctx, *instructorProfileId)
+}
+
+func (s *PaymentService) CreateCheckoutSession(ctx context.Context, checkoutSession *domain.CheckoutSession) (*domain.CheckoutSession, error) {
+	return s.Repo.CreateCheckoutSession(ctx, checkoutSession)
+}
+
+func (s *PaymentService) InitiatePayment(ctx context.Context, payment *domain.Payment) (*domain.InitiatePaymentAggregate, error) {
+	exists := s.Repo.CheckIfCheckoutSessionExists(ctx, payment.CheckoutSessionId, payment.UserID, payment.ReferenceID)
+	if !exists {
+		return nil, fmt.Errorf("checkout session doesn't exist")
+	}
+
+	//TODO REFACTOR: Use switch case intead for course, session etc.
+	if payment.ReferenceType == "course" {
+		coursePricePtr, err := s.Repo.GetCoursePrice(ctx, payment.ReferenceID)
+		if err != nil {
+			return nil, err
+		}
+
+		if coursePricePtr != nil {
+			payment.Amount = *coursePricePtr
+		}
+	} else {
+		//TODO: Handle if type is not course
+		payment.Amount = 0
+	}
+
+	payment.Status = "initiated"
+
+	payment, err := s.Repo.InitiatePayment(ctx, payment)
+	if err != nil {
+		return nil, err
+	}
+
+	//The following thing should ideally come from environment
+	//TODO REFACTOR: Add switch case for esewa, khalti etc
+	productDeliveryCharge := "0"
+	productServiceCharge := "0"
+	productCode := os.Getenv("ESEWA_PRODUCT_CODE")
+	EsewaSecretKey := os.Getenv("ESEWA_SECRET_KEY")
+	successUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/success"
+	failureUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/failed"
+
+	sig, signedFields := utils.GenerateSignature(strconv.FormatFloat(payment.Amount, 'f', -1, 64), payment.CheckoutSessionId.String(), productCode, EsewaSecretKey)
+
+	paymentAggregate := &domain.InitiatePaymentAggregate{
+		Payment: *payment,
+		Esewa: domain.EsewaPaymentInitiationRequest{
+			Amount:                strconv.FormatFloat(payment.Amount, 'f', -1, 64),
+			ProductDeliveryCharge: productDeliveryCharge,
+			ProductServiceCharge:  productServiceCharge,
+			SuccessURL:            successUrl,
+			FailureURL:            failureUrl,
+			ProductCode:           productCode,
+			Signature:             sig,
+			SignedFieldNames:      signedFields,
+			TaxAmount:             "0",
+			TotalAmount:           strconv.FormatFloat(payment.Amount, 'f', -1, 64),
+			TransactionUUID:       payment.CheckoutSessionId.String(),
+		},
+	}
+
+	return paymentAggregate, nil
 }

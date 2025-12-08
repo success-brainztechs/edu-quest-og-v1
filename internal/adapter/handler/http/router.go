@@ -32,6 +32,8 @@ func NewRouter(
 	profileProgressHandler ProfileProgressTrackingHandler,
 	paymentHandler PaymentHandler,
 	helpSupportHandler HelpSupportHandler,
+	khaltiHandler KhaltiPaymentHandler,
+	esewaHandler EsewaPaymentHandler,
 ) (*Router, error) {
 
 	router := gin.Default()
@@ -141,6 +143,15 @@ func NewRouter(
 		student.PUT("enrolledstudent/Course/Lesson/:lesson_id", notesHandler.UpdateNotes)
 		student.GET("/list/session-bookings", sessionHandler.GetStudentBookings)
 		student.GET("/dashboard", userHandler.GetStudentDashBoardValue)
+		student.POST("/checkout-session", paymentHandler.InitiateCheckoutSession)
+		student.POST("/initiate-payment", paymentHandler.InitiatePayment)
+
+		//API khalti/initiate is obselete
+		student.POST("khalti/initiate", khaltiHandler.InitiatePayment)
+		student.GET("khalti/lookup", khaltiHandler.LookupPayment)
+
+		//API /esewa/initiate is obselete
+		student.POST("/esewa/initiate", esewaHandler.InitiatePayment)
 
 	}
 

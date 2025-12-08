@@ -1378,3 +1378,29 @@ func NewUpdatedHelpResponse(req domain.UpdateHelpAndSupport) UpdatedHelpResponse
 		Status: req.Status,
 	}
 }
+
+type CheckoutSessionResponse struct {
+	SessionId uuid.UUID `json:"session_id"`
+}
+
+func CreateCheckoutSessionResponse(checkoutSession *domain.CheckoutSession) CheckoutSessionResponse {
+	return CheckoutSessionResponse{
+		SessionId: checkoutSession.Id,
+	}
+}
+
+type InitiatePaymentResponse struct {
+	PaymentId uuid.UUID                            `json:"payment_id"`
+	Amount    float64                              `json:"amount"`
+	Status    string                               `json:"status"`
+	Esewa     domain.EsewaPaymentInitiationRequest `json:"esewa"`
+}
+
+func CreateInitiatePaymentResponse(payment *domain.InitiatePaymentAggregate) InitiatePaymentResponse {
+	return InitiatePaymentResponse{
+		PaymentId: payment.ID,
+		Amount:    payment.Amount,
+		Status:    payment.Status,
+		Esewa:     payment.Esewa,
+	}
+}
