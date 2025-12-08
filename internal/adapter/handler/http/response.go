@@ -1344,7 +1344,7 @@ type HelpRequestDetails struct {
 	Subject     string    `json:"subject"`
 	Message     string    `json:"message"`
 	Status      string    `json:"status"`
-	Note        *string   `json:"note"`
+	Note        string    `json:"note"`
 	Reply       string    `json:"reply"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`

@@ -25,6 +25,7 @@ func (r *HelpSupportRepository) CreateHelpTicket(ctx context.Context, req *domai
 		Insert("help_support_requests").
 		Columns("full_name", "email", "phone_number", "department", "subject", "message").
 		Values(req.FullName, req.Email, req.PhoneNumber, req.Department, req.Subject, req.Message).
+		Suffix("RETURNING id").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
@@ -32,7 +33,7 @@ func (r *HelpSupportRepository) CreateHelpTicket(ctx context.Context, req *domai
 		return nil, err
 	}
 
-	_, execErr := r.DB.Exec(ctx, query, args...)
+	execErr := r.DB.QueryRow(ctx, query, args...).Scan(&req.ID)
 	if execErr != nil {
 		return nil, execErr
 	}
@@ -114,8 +115,9 @@ func (r *HelpSupportRepository) SupportRequestByID(ctx context.Context, id uuid.
 
 	var note sql.NullString
 	query, args, err := sq.
-		Select("id", "full_name", "email", "phone_number", "department", "subject", "status", "created_at", "updated_at", "note").
+		Select("id", "full_name", "email", "phone_number", "department", "message", "subject", "status", "created_at", "updated_at", "note").
 		From("help_support_requests").
+		Where(sq.Eq{"id": id}).
 		OrderBy("created_at DESC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
@@ -130,13 +132,14 @@ func (r *HelpSupportRepository) SupportRequestByID(ctx context.Context, id uuid.
 		&resp.Email,
 		&resp.PhoneNumber,
 		&resp.Department,
+		&resp.Message,
 		&resp.Subject,
 		&resp.Status,
 		&resp.CreatedAt,
 		&resp.UpdatedAt,
 		&note)
 	if note.Valid {
-		resp.Note = &note.String
+		resp.Note = note.String
 	}
 	if err != nil {
 		return nil, err

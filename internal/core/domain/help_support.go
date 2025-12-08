@@ -17,7 +17,7 @@ type HelpSupportRequest struct {
 	Status      string
 	UpdatedBy   uuid.NullUUID
 	Reply       string
-	Note        *string
+	Note        string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

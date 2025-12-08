@@ -85,7 +85,7 @@ func main() {
 	seedHandler := http.NewSeedHandler(seedService)
 
 	helpAndSupportRepo := repository.NewHelpSupportRepository(db)
-	helpAndSupportService := service.NewHelpSupportService(helpAndSupportRepo)
+	helpAndSupportService := service.NewHelpSupportService(helpAndSupportRepo, NotificationService)
 	helpAndSupportHandler := http.NewHelpSupprtHandler(helpAndSupportService)
 
 	//audit Repo
