@@ -54,6 +54,7 @@ type CourseRepository interface {
 	GetActiveStudentCount(ctx context.Context, instructorID uuid.UUID) (int, error)
 	GetCourseProgressStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.CourseProgressStatsForStudent, error)
 	GetAllCourseCursor(ctx context.Context, categoryIDs []string, usersIDs []string, limit uint64, searchTerm, cursorCreatedAt string, cursorID string) ([]*domain.CourseList, error)
+	GetCoursePricingType(ctx context.Context, courseID uuid.UUID) (*string, error)
 }
 type CourseService interface {
 	RegisterCourse(ctx context.Context, course *domain.CourseAggegate, meta *domain.Meta) (*domain.CourseAggegate, error)

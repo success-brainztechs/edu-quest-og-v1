@@ -300,3 +300,76 @@ func (er *EnrollmentRepository) GetActiveCourse(ctx context.Context, userId uuid
 	return count, nil
 
 }
+
+func (er *EnrollmentRepository) GetPaymentTransactionDetail(ctx context.Context, transactionId uuid.UUID) (*domain.CheckoutSession, error) {
+	var transaction domain.CheckoutSession
+	query, args, err := sq.
+		Select(
+			"id",
+			"user_id",
+			"product_type",
+			"product_id",
+		).
+		From("checkout_session").
+		Where(sq.Eq{"id": transactionId}).
+		Where("deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	err = er.DB.QueryRow(ctx, query, args...).Scan(
+		&transaction.Id,
+		&transaction.UserId,
+		&transaction.ProductType,
+		&transaction.ProductId,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &transaction, nil
+}
+
+func (cr *EnrollmentRepository) UpdatePaymentStatus(ctx context.Context, status string, transactionId uuid.UUID) error {
+	query, args, err := sq.
+		Update("payments").
+		Set("status", status).
+		Where(sq.Eq{"checkout_session_id": transactionId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return err
+	}
+	_, execErr := cr.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+
+		return execErr
+	}
+	return nil
+}
+
+func (cr *EnrollmentRepository) UpdateIsCheckoutSessionCompletedToTrue(ctx context.Context, transactionId uuid.UUID) error {
+	query, args, err := sq.
+		Update("checkout_session").
+		Set("is_completed", true).
+		Where(sq.Eq{"id": transactionId}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return err
+	}
+	_, execErr := cr.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+
+		return execErr
+	}
+	return nil
+
+}

@@ -2022,6 +2022,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 		"P.BIO",
 		"C.CREATED_BY",
 		"C.PRICE",
+		"C.PRICING_TYPE",
 		"C.ID AS COURSE_ID",
 		"C.TITLE",
 		"C.LEVEL",
@@ -2110,6 +2111,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			bio                 sql.NullString
 			createdBy           uuid.UUID
 			price               sql.NullFloat64
+			pricingType         sql.NullString
 			courseIDVal         uuid.UUID
 			courseTitle         string
 			courseLevel         string
@@ -2151,6 +2153,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 			&bio,
 			&createdBy,
 			&price,
+			&pricingType,
 			&courseIDVal,
 			&courseTitle,
 			&courseLevel,
@@ -2212,6 +2215,7 @@ func (cr *CourseRepository) GetCourseDetailsForStudent(ctx context.Context, cour
 						EnrolledStudentCount: int(enrolledStudent.Int64),
 						Rating:               courseRating.Float64,
 						Price:                price.Float64,
+						Pricing:              pricingType.String,
 					},
 					CourseCategory: &domain.CourseCategory{
 						Name: categoryName,
@@ -3150,6 +3154,32 @@ func (cr *CourseRepository) GetCoursePrice(ctx context.Context, courseID uuid.UU
 		return nil, err
 	}
 	return &price.Float64, nil
+
+}
+
+func (cr *CourseRepository) GetCoursePricingType(ctx context.Context, courseID uuid.UUID) (*string, error) {
+	var pricingType sql.NullString
+
+	query, args, err := sq.
+		Select(`c.pricing_type`).
+		From("courses AS c").
+		Where(sq.Eq{"c.id": courseID}).
+		Where("c.deleted_at is NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return nil, errors.New("error creating the query")
+	}
+
+	err = cr.DB.QueryRow(ctx, query, args...).Scan(
+		&pricingType,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &pricingType.String, nil
 
 }
 

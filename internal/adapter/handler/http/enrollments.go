@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/brainztechs/edu-quest/internal/core/domain"
@@ -18,9 +19,10 @@ func NewEnrollmentHandler(service port.EnrollmentService) *EnrollmentHandler {
 }
 
 type EnrollStudentRequest struct {
-	CourseId      uuid.UUID `json:"course_id"`
-	PaymentMethod string    `json:"payment_method"`
-	PaymentType   string    `json:"payment_type"`
+	CourseId      *string `json:"course_id,omitempty"`
+	CourseType    string  `json:"course_type"`
+	TransactionId *string `json:"transaction_id,omitempty"`
+	PaymentStatus *string `json:"payment_status,omitempty"`
 }
 
 func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
@@ -43,21 +45,40 @@ func (h *EnrollmentHandler) Enroll(ctx *gin.Context) {
 		return
 	}
 
-	// Bind and validate the request
-	courseTracking := &domain.UserCourseProgress{
-		CourseID: req.CourseId,
-		UserId:   userPayload.UserId,
-	}
 	enrollStudent := &domain.Enrollments{
-		CourseID: req.CourseId,
-		UserID:   userPayload.UserId,
-	}
-	paymentDetails := &domain.PaymentDetails{
-		PaymentMethod: req.PaymentMethod,
-		PaymentType:   req.PaymentType,
+		CourseType:    req.CourseType,
+		PaymentStatus: req.PaymentStatus,
+		UserID:        userPayload.UserId,
 	}
 
-	estudent, CourseTrack, err := h.svc.Enroll(ctx, enrollStudent, courseTracking, paymentDetails)
+	if req.CourseId != nil && req.CourseType == "paid" {
+		handleError(ctx, fmt.Errorf("you cannot enroll directly in paid course"))
+		return
+	}
+
+	if req.TransactionId != nil {
+		parsedTransactionId, err := uuid.Parse(*req.TransactionId)
+		if err != nil {
+			handleError(ctx, err)
+			return
+		}
+		enrollStudent.TransactionId = parsedTransactionId
+	} else {
+		enrollStudent.TransactionId = uuid.Nil
+	}
+
+	if req.CourseId != nil {
+		parsedCourseId, err := uuid.Parse(*req.CourseId)
+		if err != nil {
+			handleError(ctx, err)
+			return
+		}
+		enrollStudent.CourseID = parsedCourseId
+	} else {
+		enrollStudent.CourseID = uuid.Nil
+	}
+
+	estudent, CourseTrack, err := h.svc.Enroll(ctx, enrollStudent)
 
 	if err != nil {
 		handleError(ctx, err)

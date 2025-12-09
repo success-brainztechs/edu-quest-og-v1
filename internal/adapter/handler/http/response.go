@@ -721,12 +721,14 @@ func newLanguageAndCategoryResponse(langs []*domain.Language, cats []*domain.Cou
 }
 
 type EnrollCourseResponse struct {
+	CourseId         uuid.UUID `json:"course_id"`
 	EnrollmentID     uuid.UUID `json:"enrollment_id"`
 	CourseTrackingID uuid.UUID `json:"course_tracking_id"`
 }
 
 func enrollCourseResponse(enroll *domain.Enrollments, courseTracking *domain.UserCourseProgress) EnrollCourseResponse {
 	return EnrollCourseResponse{
+		CourseId:         enroll.CourseID,
 		EnrollmentID:     enroll.ID,
 		CourseTrackingID: courseTracking.Id,
 	}

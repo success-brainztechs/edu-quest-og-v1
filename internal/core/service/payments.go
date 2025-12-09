@@ -262,6 +262,15 @@ func (s *PaymentService) CreateCheckoutSession(ctx context.Context, checkoutSess
 }
 
 func (s *PaymentService) InitiatePayment(ctx context.Context, payment *domain.Payment) (*domain.InitiatePaymentAggregate, error) {
+
+	ok, err := s.userRepo.IsEmailVerified(ctx, payment.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, domain.ErrEnrollement
+	}
+
 	exists := s.Repo.CheckIfCheckoutSessionExists(ctx, payment.CheckoutSessionId, payment.UserID, payment.ReferenceID)
 	if !exists {
 		return nil, fmt.Errorf("checkout session doesn't exist")
@@ -284,7 +293,7 @@ func (s *PaymentService) InitiatePayment(ctx context.Context, payment *domain.Pa
 
 	payment.Status = "initiated"
 
-	payment, err := s.Repo.InitiatePayment(ctx, payment)
+	payment, err = s.Repo.InitiatePayment(ctx, payment)
 	if err != nil {
 		return nil, err
 	}
@@ -295,8 +304,8 @@ func (s *PaymentService) InitiatePayment(ctx context.Context, payment *domain.Pa
 	productServiceCharge := "0"
 	productCode := os.Getenv("ESEWA_PRODUCT_CODE")
 	EsewaSecretKey := os.Getenv("ESEWA_SECRET_KEY")
-	successUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/success"
-	failureUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/failed"
+	successUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/checkout/success"
+	failureUrl := os.Getenv("ESEWA_REDIRECTION_BASE_URL") + "/checkout/failure"
 
 	sig, signedFields := utils.GenerateSignature(strconv.FormatFloat(payment.Amount, 'f', -1, 64), payment.CheckoutSessionId.String(), productCode, EsewaSecretKey)
 

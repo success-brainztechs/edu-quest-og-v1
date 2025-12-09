@@ -971,7 +971,8 @@ func (h *CourseHandler) GetCourseDetailsForStudent(ctx *gin.Context) {
 			Rating:               convertedFloat,
 			EnrolledStudentCount: courseDetail.EnrolledStudentCount,
 			CourseDuration:       courseDetail.Duration,
-			Price:                courseDetail.Price},
+			Price:                courseDetail.Price,
+			Pricing:              courseDetail.Pricing},
 
 		Chapters: make([]ChapterResponseForStudent, 0),
 		Status:   courseDetail.Status,

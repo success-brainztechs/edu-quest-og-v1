@@ -18,10 +18,13 @@ type EnrollmentRepository interface {
 	GetCountOfEnrolledCourse(ctx context.Context, userId uuid.UUID) (int, error)
 	GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error)
 	GetCourseListOfEnrolledCourses(ctx context.Context, userID uuid.UUID, page, size uint64, filter string) ([]*domain.CourseListForEnrolledStudent, int, error)
+	GetPaymentTransactionDetail(ctx context.Context, transactionId uuid.UUID) (*domain.CheckoutSession, error)
+	UpdatePaymentStatus(ctx context.Context, status string, transactionId uuid.UUID) error
+	UpdateIsCheckoutSessionCompletedToTrue(ctx context.Context, transactionId uuid.UUID) error
 }
 
 type EnrollmentService interface {
-	Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress, paymentDetails *domain.PaymentDetails) (*domain.Enrollments, *domain.UserCourseProgress, error)
+	Enroll(ctx context.Context, e *domain.Enrollments) (*domain.Enrollments, *domain.UserCourseProgress, error)
 	//Enroll(ctx context.Context, enrolledstudent *domain.Enrollments) (*domain.Enrollments, error)
 	IsStudentEnrolled(ctx context.Context, userID, courseID uuid.UUID) error
 	GetCountOfEnrolledStudent(ctx context.Context, courseId uuid.UUID) (int, error)

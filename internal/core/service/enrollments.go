@@ -41,38 +41,67 @@ func NewEnrollmentService(us port.UserService, Course port.CourseRepository, Rep
 	}
 }
 
-func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments, cp *domain.UserCourseProgress, paymentDetails *domain.PaymentDetails) (*domain.Enrollments, *domain.UserCourseProgress, error) {
+func (Ens *EnrollmentService) Enroll(ctx context.Context, e *domain.Enrollments) (*domain.Enrollments, *domain.UserCourseProgress, error) {
 
-	ok, err := Ens.user.IsEmailVerified(ctx, e.UserID)
+	if e.CourseID != uuid.Nil && e.TransactionId == uuid.Nil {
+		//User trying to access a free course
+		coursePricing, err := Ens.courseRepo.GetCoursePricingType(ctx, e.CourseID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if *coursePricing != "Free" {
+			return nil, nil, fmt.Errorf("paid course cannot be enrolled by free")
+		}
+	}
+
+	if e.TransactionId != uuid.Nil {
+		transaction, err := Ens.repo.GetPaymentTransactionDetail(ctx, e.TransactionId)
+		if err != nil {
+			return nil, nil, fmt.Errorf("checkout session not found")
+		}
+
+		e.UserID = transaction.UserId
+		e.CourseID = transaction.ProductId
+	}
+
+	coursePricing, err := Ens.courseRepo.GetCoursePricingType(ctx, e.CourseID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if !ok {
-		return nil, nil, domain.ErrEnrollement
+
+	if *coursePricing == "paid" && e.TransactionId == uuid.Nil {
+		return nil, nil, fmt.Errorf("missing transaction id")
 	}
 
-	e.ID = uuid.New()
-	cp.Id = uuid.New()
+	if *coursePricing == "Free" && e.CourseID == uuid.Nil {
+		return nil, nil, fmt.Errorf("missing course id")
+	}
+
+	if e.TransactionId != uuid.Nil && *e.PaymentStatus == "COMPLETE" {
+		err = Ens.repo.UpdatePaymentStatus(ctx, *e.PaymentStatus, e.TransactionId)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		err = Ens.repo.UpdateIsCheckoutSessionCompletedToTrue(ctx, e.TransactionId)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 
 	price, err := Ens.courseRepo.GetCoursePrice(ctx, e.CourseID)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	payment := domain.Payment{
-		PaymentType:   paymentDetails.PaymentType,
-		PaymentMethod: paymentDetails.PaymentMethod,
-		UserID:        e.UserID,
-		ReferenceID:   e.CourseID,
-		Amount:        *price,
-		ReferenceType: "course",
-		Status:        "pending",
+	// Bind and validate the request
+	cp := &domain.UserCourseProgress{
+		Id:       uuid.New(),
+		CourseID: e.CourseID,
+		UserId:   e.UserID,
 	}
+	e.ID = uuid.New()
 
-	_, err = Ens.PaymentService.CreatePaymentRecord(ctx, &payment)
-	if err != nil {
-		return nil, nil, err
-	}
 	ess, cps, err := Ens.repo.InsertEnrolledStudent(ctx, e, cp)
 
 	if err != nil {
