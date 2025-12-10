@@ -243,6 +243,7 @@ func (r *ProgressTrackingRepository) GetCompletedLessonsByCourseAndUser(ctx cont
 			"ULP.USER_ID":      userID,
 			"ULP.IS_COMPLETED": true,
 		}).
+		Where("L.QUIZ_ID IS NULL").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
 
