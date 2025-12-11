@@ -157,6 +157,7 @@ type CourseDetailsForInstructorDashboardResponse struct {
 	Category             string    `json:"category"`
 	Duration             string    `json:"duration"`
 	Revenue              float64   `json:"revenue"`
+	ReviewCount          int16     `json:"review_count"`
 	CreatedAt            time.Time `json:"created_at"`
 	UpdatedAt            time.Time `json:"updated_at"`
 }
@@ -176,6 +177,7 @@ func newwCourseDetailsForInstructorDashboardResponse(course *domain.CourseList) 
 		Category:             course.Category,
 		Duration:             course.Duration,
 		Revenue:              course.Revenue,
+		ReviewCount:          course.ReviewCount,
 		CreatedAt:            course.CreatedAt,
 		UpdatedAt:            course.UpdatedAt,
 	}
@@ -220,6 +222,7 @@ func newCourseSummaryResponse(c *domain.CourseList) CourseSummaryResponse {
 }
 
 type ReviewAndStatsResponse struct {
+	ReviewCount     int64                    `json:"review_count"`
 	InstructorStats *InstructorStatsResponse `json:"instructor_stats"`
 	Reviews         []*ReviewResponse        `json:"reviews"`
 }
@@ -239,7 +242,7 @@ type ReviewResponse struct {
 	Comment    string    `json:"comment"`
 }
 
-func reviewAndStatsResponse(instructor *domain.Instructor, reviews []*domain.Review) ReviewAndStatsResponse {
+func reviewAndStatsResponse(instructor *domain.Instructor, reviews []*domain.Review, count int64) ReviewAndStatsResponse {
 	// Map instructor stats
 	instructorStats := &InstructorStatsResponse{
 		InstructorRating: instructor.InstructorRating,
@@ -261,6 +264,7 @@ func reviewAndStatsResponse(instructor *domain.Instructor, reviews []*domain.Rev
 	}
 
 	return ReviewAndStatsResponse{
+		ReviewCount:     count,
 		InstructorStats: instructorStats,
 		Reviews:         reviewResponses,
 	}
@@ -396,6 +400,7 @@ func updateLessonResponse(lesson *domain.UpdateLessonAggregate) UpdateLessonResp
 type instructorProfileData struct {
 	ProfileID           uuid.UUID         `json:"id"`
 	InstructorRating    float64           `json:"rating"`
+	SessionRating       float64           `json:"session_rating"`
 	YearsOfExperience   string            `json:"experience"`
 	InstructorVideoUrl  string            `json:"introduction_video_url"`
 	Video               domain.IntroVideo `json:"video"`
@@ -416,6 +421,7 @@ func InstructorProfileResponse(profile domain.InstructorProfile) instructorProfi
 	return instructorProfileData{
 		ProfileID:           profile.ProfileID,
 		InstructorRating:    profile.InstructorRating,
+		SessionRating:       profile.SessionRating,
 		YearsOfExperience:   profile.YearsOfExperience,
 		InstructorVideoUrl:  profile.Video.IntroductionVideoURL,
 		Video:               profile.Video,

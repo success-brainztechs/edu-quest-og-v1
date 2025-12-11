@@ -1355,6 +1355,7 @@ func (s *CourseService) GetAllCourseByInstructorID(ctx context.Context, instruct
 
 }
 func (s *CourseService) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
+
 	return s.repo.GetCourseReviews(ctx, courseID)
 
 }
@@ -1364,17 +1365,32 @@ func (s *CourseService) GetInstructorStats(ctx context.Context, userID uuid.UUID
 }
 
 func (s *CourseService) GetReviewAndInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.ReviewAndStats, error) {
+
+	count, err := s.repo.CountCourseRatingSubmissions(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get instructor ID: %w", err)
+	}
 	instructorStats, err := s.repo.GetInstructorStats(ctx, courseID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get instructor ID: %w", err)
 	}
 	reviews, err := s.repo.GetCourseReviews(ctx, courseID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get course reviews: %w", err)
+	for i := range reviews {
+		if reviews[i].ProfilePic != "" {
+			presignedURL, err := s.AwsService.GetPreSignedURLRead(reviews[i].ProfilePic)
+			if err != nil {
+				return nil, err
+			}
+			reviews[i].ProfilePic = presignedURL
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to get course reviews: %w", err)
+		}
 	}
 	return &domain.ReviewAndStats{
-		Reviews:    reviews,
-		Instructor: instructorStats,
+		ReviewCount: count,
+		Reviews:     reviews,
+		Instructor:  instructorStats,
 	}, nil
 
 }

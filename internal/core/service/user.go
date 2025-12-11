@@ -883,6 +883,9 @@ func (s *UserService) UpdateCompleteInstructorProfile(ctx context.Context, userI
 func (s *UserService) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error) {
 	return s.repo.GetEmailFromUserID(ctx, id)
 }
+func (s *UserService) GetEmailFromProfileID(ctx context.Context, id uuid.UUID) (string, error) {
+	return s.repo.GetEmailFromProfileID(ctx, id)
+}
 
 func (s *UserService) GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error) {
 	return s.repo.GetOTP(ctx, otpCode)
@@ -1342,6 +1345,26 @@ func (s *UserService) UpdateInstructorOverallRating(ctx context.Context) error {
 	for _, ir := range instructorRating {
 
 		err = s.repo.UpdateInstructorRating(ctx, ir)
+		if err != nil {
+			return err
+		}
+
+	}
+
+	return nil
+
+}
+func (s *UserService) UpdateSessionInstructorRating(ctx context.Context) error {
+
+	instructorRating, err := s.RatingsRepo.GetSessionRating(ctx)
+
+	if err != nil {
+
+		return err
+	}
+	for _, ir := range instructorRating {
+
+		err = s.repo.UpdateRating(ctx, ir)
 		if err != nil {
 			return err
 		}

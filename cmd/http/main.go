@@ -125,7 +125,7 @@ func main() {
 	authService := service.NewAuthService(userRepo, token, loginTrackingService)
 
 	seesionRepo := repository.NewSessionRepository(db)
-	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService, NotificationService)
+	sessionService := service.NewSessionService(seesionRepo, userService, awsService, paymentService, NotificationService, ratingRepository)
 	sessionHandler := http.NewSessionHandler(sessionService, userService)
 
 	authHandler := http.NewAuthHandler(authService, loginTrackingService)
@@ -155,7 +155,7 @@ func main() {
 	muxService := service.NewMuxService(LessonService, courseService, userService)
 	muxHandler := http.NewmuxHandler(muxService)
 
-	ratingService := service.NewRatingsService(ratingRepository, courseService, NotificationService)
+	ratingService := service.NewRatingsService(ratingRepository, courseService, NotificationService, sessionService, userService)
 	ratingHandler := http.NewRatingHandler(ratingService, jobService)
 
 	chapterService := service.NewChapterService(chapterRepo, courseRepo, auditService)

@@ -1198,54 +1198,59 @@ func (cr *CourseRepository) DeleteCourseByID(ctx context.Context, courseID uuid.
 func (r *CourseRepository) GetAllCourseByInstructorID(ctx context.Context, instructorID uuid.UUID, size, page uint64) ([]*domain.CourseList, error) {
 
 	var courseRate, price sql.NullFloat64
-	var enrolledStudent sql.NullInt16
+	var enrolledStudent, reviewCount sql.NullInt16
 	var duration sql.NullString
 
 	query := `
         SELECT
-            C.ID,
-            C.TITLE,
-			C.DESCRIPTION,
-            C.PRICE,
-            C.LEVEL,
-            C.COVER_IMAGE,
-            C.COURSE_RATING,
-            C.STATUS,
-            C.CREATED_AT,
-            C.UPDATED_AT,
-            COUNT(DISTINCT L.ID) AS LESSON_COUNT,
-            P.FIRSTNAME,
-            P.LASTNAME,
-            CC.NAME,
-            C.COURSE_DURATION,
-            C.ENROLLED_STUDENT AS ENROLLED_STUDENT,
-            COUNT(*) OVER () AS TOTAL_COUNT
-        FROM
-            COURSES C
-            LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID AND CH.DELETED_AT IS NULL
-            LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID AND L.DELETED_AT IS NULL
-            LEFT JOIN COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID
-            LEFT JOIN USERS AS U ON U.ID = C.CREATED_BY
-            LEFT JOIN ENROLLMENTS AS E ON E.COURSE_ID = C.ID
-            LEFT JOIN PROFILE AS P ON P.USER_ID = U.ID
-            LEFT JOIN RATINGS AS R ON R.COURSE_ID = C.ID
-        WHERE
-            C.CREATED_BY = $1
-            AND C.DELETED_AT IS NULL
-        GROUP BY
-            C.ID,
-            C.TITLE,
-            C.PRICE,
-            C.LEVEL,
-            C.COVER_IMAGE,
-            C.COURSE_RATING,
-            P.FIRSTNAME,
-            P.LASTNAME,
-            CC.NAME,
-            C.COURSE_DURATION,
-            C.CREATED_AT
-        ORDER BY
-            C.CREATED_AT DESC
+	C.ID,
+	C.TITLE,
+	C.DESCRIPTION,
+	C.PRICE,
+	C.LEVEL,
+	C.COVER_IMAGE,
+	C.COURSE_RATING,
+	C.STATUS,
+	C.CREATED_AT,
+	C.UPDATED_AT,
+	COUNT(DISTINCT L.ID) AS LESSON_COUNT,
+	P.FIRSTNAME,
+	P.LASTNAME,
+	CC.NAME,
+	C.COURSE_DURATION,
+	C.ENROLLED_STUDENT AS ENROLLED_STUDENT,
+	COUNT(CR.COURSE_ID) AS REVIEW_COUNT,
+	COUNT(*) OVER () AS TOTAL_COUNT
+FROM
+	COURSES C
+	LEFT JOIN CHAPTERS CH ON CH.COURSE_ID = C.ID
+	AND CH.DELETED_AT IS NULL
+	LEFT JOIN LESSONS L ON L.CHAPTER_ID = CH.ID
+	AND L.DELETED_AT IS NULL
+	LEFT JOIN COURSE_CATEGORY AS CC ON CC.ID = C.CATEGORY_ID
+	LEFT JOIN USERS AS U ON U.ID = C.CREATED_BY
+	LEFT JOIN ENROLLMENTS AS E ON E.COURSE_ID = C.ID
+	LEFT JOIN PROFILE AS P ON P.USER_ID = U.ID
+	LEFT JOIN RATINGS AS R ON R.COURSE_ID = C.ID
+	LEFT JOIN COURSE_RATING AS CR ON CR.COURSE_ID = C.ID
+	AND CR.RATING_TOKEN IS NULL
+WHERE
+	C.CREATED_BY = $1
+	AND C.DELETED_AT IS NULL
+GROUP BY
+	C.ID,
+	C.TITLE,
+	C.PRICE,
+	C.LEVEL,
+	C.COVER_IMAGE,
+	C.COURSE_RATING,
+	P.FIRSTNAME,
+	P.LASTNAME,
+	CC.NAME,
+	C.COURSE_DURATION,
+	C.CREATED_AT
+ORDER BY
+	C.CREATED_AT DESC
     `
 
 	rows, err := r.DB.Query(ctx, query, instructorID)
@@ -1275,11 +1280,15 @@ func (r *CourseRepository) GetAllCourseByInstructorID(ctx context.Context, instr
 			&c.Category,
 			&duration,
 			&enrolledStudent,
+			&reviewCount,
 			&c.TotalCount,
 		)
 
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		if reviewCount.Valid {
+			c.ReviewCount = reviewCount.Int16
 		}
 		if courseRate.Valid {
 			c.Rating = courseRate.Float64
@@ -3316,43 +3325,74 @@ func (cr *CourseRepository) GetCourseDurationFromCourseID(ctx context.Context, c
 
 	return duration, nil
 }
-func (r *CourseRepository) GetInstructorStats(ctx context.Context, CourseID uuid.UUID) (*domain.Instructor, error) {
+func (r *CourseRepository) GetInstructorStats(ctx context.Context, courseID uuid.UUID) (*domain.Instructor, error) {
+
+	query := `
+	SELECT
+		COUNT(*) AS count_of_total_courses,
+		COALESCE(SUM(enrolled_student), 0) AS total_enrolled_students,
+		IP.instructor_rating
+	FROM
+		courses C
+		JOIN users U ON U.id = C.created_by
+		JOIN profile P ON P.user_id = U.id
+		JOIN instructor_profile IP ON IP.profile_id = P.id
+	WHERE
+		C.created_by = (
+			SELECT created_by FROM courses WHERE id = $1
+		)
+		AND C.status = 'published'
+	GROUP BY
+		IP.instructor_rating;
+	`
 
 	var insRating sql.NullFloat64
-	query, args, err := sq.
-		Select(
-			"COUNT(*) AS total_courses",
-			"COALESCE(SUM(enrolled_student), 0) AS total_enrolled_students",
-			"IP.instructor_rating",
-		).
-		From("courses C").
-		Join("users U ON U.id = C.created_by").
-		Join("profile P ON P.user_id = U.id").
-		Join("instructor_profile IP ON IP.profile_id = P.id").
-		Where(sq.Eq{"C.ID": CourseID}).
-		GroupBy("IP.instructor_rating").
-		PlaceholderFormat(sq.Dollar).
-		ToSql()
-	if err != nil {
-		return nil, fmt.Errorf("failed to build SQL: %w", err)
-	}
-
 	var stats domain.Instructor
-	err = r.DB.QueryRow(ctx, query, args...).Scan(
+
+	err := r.DB.QueryRow(ctx, query, courseID).Scan(
 		&stats.TotalCourses,
 		&stats.TotalEnrolledStudents,
-		&insRating)
+		&insRating,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
 
 	if insRating.Valid {
 		stats.InstructorRating = insRating.Float64
 	}
 
-	if err != nil {
+	return &stats, nil
+}
+func (r *CourseRepository) CountCourseRatingSubmissions(ctx context.Context, courseID uuid.UUID) (int64, error) {
 
-		return nil, fmt.Errorf("failed to execute query: %w", err)
+	var count sql.NullInt64
+	query, args, err := sq.
+		Select("COUNT(*)").
+		From("course_rating").
+		Where(
+			sq.Eq{
+				"course_id": courseID,
+			},
+		).
+		Where("rating_token IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to build SQL: %w", err)
 	}
 
-	return &stats, nil
+	var result int64
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&count)
+	if count.Valid {
+		result = count.Int64
+	}
+	if err != nil {
+		return 0, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return result, nil
 }
 
 func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.UUID) ([]*domain.Review, error) {
@@ -3364,13 +3404,16 @@ func (r *CourseRepository) GetCourseReviews(ctx context.Context, courseID uuid.U
 			"P.LASTNAME",
 			"R.OVERALL",
 			"R.CREATED_AT",
-			"R.COMMENT",
+			"R.COURSE_COMMENT",
 		).
-		From("RATINGS R").
+		From("COURSE_RATING R").
 		LeftJoin("PROFILE P ON P.USER_ID = R.USER_ID").
 		Where(sq.Eq{"R.COURSE_ID": courseID}).
+		Limit(5).
+		OrderBy("R.CREATED_AT DESC").
 		PlaceholderFormat(sq.Dollar).
 		ToSql()
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to build SQL: %w", err)
 	}

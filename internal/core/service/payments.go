@@ -257,6 +257,20 @@ func (s *PaymentService) GetBankAccountByInstructor(ctx context.Context, instruc
 	return s.Repo.GetBankAccountByInstructor(ctx, *instructorProfileId)
 }
 
+func (s *PaymentService) UpdateBankAccount(ctx context.Context, account *domain.BankRecord) error {
+
+	if account.AccountHolderName == "" || account.BankName == "" || account.AccountNumber == "" {
+		return fmt.Errorf("bank details cannot be empty")
+	}
+
+	err := s.Repo.UpdateBankAccount(ctx, account)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (s *PaymentService) CreateCheckoutSession(ctx context.Context, checkoutSession *domain.CheckoutSession) (*domain.CheckoutSession, error) {
 	return s.Repo.CreateCheckoutSession(ctx, checkoutSession)
 }

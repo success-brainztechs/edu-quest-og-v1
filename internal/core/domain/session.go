@@ -39,6 +39,7 @@ type InstructorProfile struct {
 	ProfileID         uuid.UUID         `json:"profile_id"`
 	InstructorRating  float64           `json:"instructor_rating"`
 	YearsOfExperience string            `json:"years_of_experience"`
+	SessionRating     float64           `json:"session_rating"`
 	IntroductionVideo string            `json:"introduction_video_url"`
 	Video             IntroVideo        `json:"video"`
 	ProfilePic        string            `json:"profile_pic"`
@@ -103,6 +104,8 @@ type Bookings struct {
 }
 type SessionList struct {
 	BookingID           uuid.UUID `json:"booking_id"`
+	StudentID           uuid.UUID `json:"student_id"`
+	TutorID             uuid.UUID `json:"tutor_id"`
 	InstructorFirstName string    `json:"instructor_first_name"`
 	InstructorLastName  string    `json:"instructor_last_name"`
 	SessionPrice        float64   `json:"session_price"`

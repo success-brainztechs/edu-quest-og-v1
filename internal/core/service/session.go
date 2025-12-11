@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"sort"
+	"os"
 	"strings"
 	"time"
 
@@ -21,15 +21,22 @@ type SessionService struct {
 	AwsService          port.AwsService
 	PaymentService      port.PaymentService
 	NotificationService port.NotificationService
+	ratingRepo          port.RatingsRepository
 }
 
-func NewSessionService(repo port.SessionRepostory, us port.UserService, aws port.AwsService, paymentService port.PaymentService, notificationService port.NotificationService) *SessionService {
+func NewSessionService(repo port.SessionRepostory,
+	us port.UserService,
+	aws port.AwsService,
+	paymentService port.PaymentService,
+	notificationService port.NotificationService,
+	ratingRepo port.RatingsRepository) *SessionService {
 	return &SessionService{
 		repo:                repo,
 		userService:         us,
 		AwsService:          aws,
 		PaymentService:      paymentService,
 		NotificationService: notificationService,
+		ratingRepo:          ratingRepo,
 	}
 }
 
@@ -230,33 +237,94 @@ func (s *SessionService) MarkAsComplete(ctx context.Context, booking *domain.Boo
 	if err != nil {
 		return err
 	}
-	date := session.BookedDate
 
-	sort.Strings(session.BookedTimes)
+	// date := session.BookedDate
 
-	parsedTime, err := time.Parse("15:04", session.BookedTimes[0])
-	if err != nil {
-		panic(err)
-	}
-	combined := time.Date(
-		date.Year(),
-		date.Month(),
-		date.Day(),
-		parsedTime.Hour(),
-		parsedTime.Minute(),
-		0, 0,
-		date.Location(),
-	)
+	// sort.Strings(session.BookedTimes)
 
-	if combined.After(time.Now()) {
-		return domain.ErrCannotMarkComplete
-	}
+	// parsedTime, err := time.Parse("15:04", session.BookedTimes[0])
+	// if err != nil {
+	// 	panic(err)
+	// }
+	// combined := time.Date(
+	// 	date.Year(),
+	// 	date.Month(),
+	// 	date.Day(),
+	// 	parsedTime.Hour(),
+	// 	parsedTime.Minute(),
+	// 	0, 0,
+	// 	date.Location(),
+	// )
 
-	booking.BookingStatus = "completed"
-	_, err = s.repo.UpdateSessionBookings(ctx, booking)
+	// if combined.After(time.Now()) {
+	// 	return domain.ErrCannotMarkComplete
+	// }
+	instructorProfileID, err := s.userService.GetInstructorProfileIdByUserId(ctx, session.TutorID)
 	if err != nil {
 		return err
 	}
+	booking.BookingStatus = "completed"
+	rate := domain.SessionRating{
+		UserID:      session.StudentID,
+		SessionID:   booking.ID,
+		RatingToken: uuid.New(),
+		TutorID:     *instructorProfileID,
+	}
+
+	sRating, err := s.ratingRepo.CreateSessionRating(ctx, &rate)
+	if err != nil {
+		return err
+	}
+
+	instructorRating := &domain.InstructorRating{
+		StudentID:    session.StudentID,
+		RatingToken:  sRating.RatingToken,
+		InstructorID: *instructorProfileID,
+	}
+	_, err = s.ratingRepo.CreateInstructorRating(ctx, instructorRating)
+	if err != nil {
+		return err
+	}
+
+	email, err := s.userService.GetEmailFromUserID(ctx, session.StudentID)
+	if err != nil {
+		return err
+	}
+
+	go func(rating *domain.SessionRating, email string) {
+
+		ctx := context.Background()
+
+		notifStudent := &domain.Notification{
+			Title:      "CONGRATULATIONS ON COMPLETING THE SESSION",
+			Channel:    "email",
+			EventType:  "session_completed",
+			Category:   "system",
+			Status:     "unread",
+			ReceiverID: rating.UserID,
+			Receiver: domain.MapType{
+				"email": email,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					"ButtonURL":  fmt.Sprintf("%s/review-rating/session?token=%s", os.Getenv("URL"), rating.RatingToken),
+					"ButtonText": "Rate The Session",
+					"Message":    "Thanks for completing session. Please rate about the rating in the given url",
+				},
+			},
+		}
+
+		if _, err := s.NotificationService.CreateNotification(ctx, notifStudent); err != nil {
+			log.Println("notification in-app error:", err)
+		}
+	}(sRating, email)
+
+	_, err = s.repo.UpdateSessionBookings(ctx, booking)
+	if err != nil {
+
+		return err
+	}
+
 	return nil
 }
 func (s *SessionService) GetTutorBookings(ctx context.Context, tutorID uuid.UUID) ([]*domain.TutorSessionBooking, error) {
@@ -440,4 +508,7 @@ func (s *SessionService) GetSessionStats(ctx context.Context, tutorID uuid.UUID)
 }
 func (s *SessionService) GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error) {
 	return s.repo.GetSessionStatsForStudent(ctx, studentID)
+}
+func (s *SessionService) GetSessionBookingbyID(ctx context.Context, bookingID uuid.UUID) (*domain.SessionList, error) {
+	return s.repo.GetSessionBookingbyID(ctx, bookingID)
 }

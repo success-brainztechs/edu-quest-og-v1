@@ -94,6 +94,8 @@ type UserRepository interface {
 	GetUserById(ctx context.Context, userId uuid.UUID) (*domain.User, error)
 
 	GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error)
+	GetEmailFromProfileID(ctx context.Context, id uuid.UUID) (string, error)
+
 	CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error)
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
@@ -131,6 +133,7 @@ type UserRepository interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorRating(ctx context.Context, rating *domain.AvgInstructorRating) error
+	UpdateRating(ctx context.Context, rating *domain.AvgSessionInstructorRating) error
 	//GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, error)
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	IsInstructorVideoAvailable(ctx context.Context, id uuid.UUID) (bool, error)
@@ -227,7 +230,7 @@ type UserService interface {
 	IsEmailVerified(ctx context.Context, userID uuid.UUID) (bool, error)
 	GetInstructorProfileIDFromCourseID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error)
 	UpdateInstructorOverallRating(ctx context.Context) error
-
+	UpdateSessionInstructorRating(ctx context.Context) error
 	GetInstructorsForAdminPaginated(ctx context.Context, searchTerm string, page, size uint64) ([]*domain.AdminInstructorList, int, error)
 	GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error)
 	UpdateMuxData(ctx context.Context, video *domain.IntroVideo) (*domain.IntroVideo, error)
@@ -236,4 +239,6 @@ type UserService interface {
 	GetInstructorPricing(ctx context.Context, user_id uuid.UUID) (*domain.Pricing, error)
 	VerifyPhoneByOtpForSessionBooking(ctx context.Context, otp domain.OTP) error
 	GetAllUsers(ctx context.Context, page, size uint64, searchTerm, roleType string) ([]*domain.UserList, int, error)
+
+	GetEmailFromProfileID(ctx context.Context, id uuid.UUID) (string, error)
 }

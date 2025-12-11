@@ -47,4 +47,5 @@ type SessionService interface {
 	GetStudentSessionBookings(ctx context.Context, studentID uuid.UUID) ([]*domain.StudentSessionBooking, error)
 	GetSessionStats(ctx context.Context, tutorID uuid.UUID) (*domain.SessionStats, error)
 	GetSessionStatsForStudent(ctx context.Context, studentID uuid.UUID) (*domain.SessionStatsForStudent, error)
+	GetSessionBookingbyID(ctx context.Context, bookingID uuid.UUID) (*domain.SessionList, error)
 }

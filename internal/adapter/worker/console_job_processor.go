@@ -47,6 +47,8 @@ func (p *ConsoleJobProcessor) Process(job domain.Job) error {
 		return p.processUpdateCourseRating(job)
 	case "process-update-instructor-rating":
 		return p.processUpdateInstructorRating(job)
+	case "process-update-session-rating":
+		return p.processUpdateSessionRating(job)
 	default:
 		fmt.Printf("Worker: Unknown event '%s' for job %d\n", job.EventName, job.ID)
 	}
@@ -179,6 +181,21 @@ func (p *ConsoleJobProcessor) processUpdateInstructorRating(job domain.Job) erro
 	ctx := context.Background()
 
 	err := p.UserService.UpdateInstructorOverallRating(ctx)
+	if err != nil {
+		fmt.Printf("Error update-instructor-rating: %v\n", err)
+		return err
+
+	}
+	return nil
+
+}
+func (p *ConsoleJobProcessor) processUpdateSessionRating(job domain.Job) error {
+
+	fmt.Printf("Worker: Processing 'process-update-session-rating' job %d\n", job.ID)
+
+	ctx := context.Background()
+
+	err := p.UserService.UpdateSessionInstructorRating(ctx)
 	if err != nil {
 		fmt.Printf("Error update-instructor-rating: %v\n", err)
 		return err

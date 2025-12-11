@@ -178,6 +178,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
 			"IP.YEARS_OF_EXPERIENCE",
+			"IP.SESSION_RATING",
 			"V.ID",
 			"V.INTRODUCTION_VIDEO_URL",
 			"V.UPLOAD_ID",
@@ -231,6 +232,7 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 			"IP.PROFILE_ID",
 			"IP.INSTRUCTOR_RATING",
 			"IP.YEARS_OF_EXPERIENCE",
+			"IP.SESSION_RATING",
 			"P.PROFILE_PIC",
 			"P.FIRSTNAME",
 			"P.LASTNAME",
@@ -266,12 +268,13 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 		var rating sql.NullFloat64
 		var hourlyRate sql.NullFloat64
 		var videoID, introVideoURL, uploadID, assetID, playbackID sql.NullString
-		var duration sql.NullFloat64
+		var duration, sessionRating sql.NullFloat64
 
 		err = rows.Scan(
 			&instructor.ProfileID,
 			&rating,
 			&instructor.YearsOfExperience,
+			&sessionRating,
 			&videoID,
 			&introVideoURL,
 			&uploadID,
@@ -322,6 +325,9 @@ func (r *SessionRepostory) GetInstructors(ctx context.Context, search string) ([
 			instructor.Categories = strings.Split(categoriesStr.String, ",")
 		} else {
 			instructor.Categories = []string{}
+		}
+		if sessionRating.Valid {
+			instructor.SessionRating = sessionRating.Float64
 		}
 
 		instructors = append(instructors, instructor)
@@ -885,6 +891,7 @@ func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID 
 	INSTRUCTOR AS (
 		SELECT
 			S.ID AS BOOKING_ID,
+			S.TUTOR_ID AS TUTOR_ID,
 			P.FIRSTNAME AS INSTRUCTOR_FIRST_NAME,
 			P.LASTNAME AS INSTRUCTOR_LAST_NAME,
 			S.SESSION_PRICE,
@@ -915,6 +922,7 @@ func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID 
 	STUDENT AS (
 		SELECT
 			S.ID AS BOOKING_ID,
+			S.STUDENT_ID AS STUDENT_ID,
 			P.FIRSTNAME STUDENT_FIRST_NAME,
 			P.LASTNAME STUDENT_LAST_NAME,
 			S.SPECIAL_REQUEST
@@ -928,6 +936,8 @@ func (r *SessionRepostory) GetSessionBookingbyID(ctx context.Context, bookingID 
 SELECT
 	S.ID,
 	ST.SPECIAL_REQUEST,
+	I.TUTOR_ID,
+	ST.STUDENT_ID,
 	I.INSTRUCTOR_FIRST_NAME,
 	I.INSTRUCTOR_LAST_NAME,
 	I.SESSION_PRICE,
@@ -942,13 +952,15 @@ FROM
 	SESSION_BOOKINGS S
 	LEFT JOIN INSTRUCTOR I ON I.BOOKING_ID = S.ID
 	LEFT JOIN STUDENT ST ON ST.BOOKING_ID = S.ID
-WHERE 
- S.ID = $1`
+WHERE
+	S.ID = $1`
 
 	var session domain.SessionList
 	err := r.DB.QueryRow(ctx, query, args...).Scan(
 		&session.BookingID,
 		&session.SpecialRequest,
+		&session.TutorID,
+		&session.StudentID,
 		&session.InstructorFirstName,
 		&session.InstructorLastName,
 		&session.SessionPrice,

@@ -77,11 +77,11 @@ type CourseDetailsForStudent struct {
 }
 type CourseDetailsForAdmin struct {
 	CourseAggegate
-	Chapters []ChapterAggregate `json:"chapters"`
-	User     *User              `json:"user"`
-	Profile  *Profile           `json:"profile"`
-	ChapterCount int `json:"chapter_count"`
-	LessonCount int `json:"lesson_count"`
+	Chapters     []ChapterAggregate `json:"chapters"`
+	User         *User              `json:"user"`
+	Profile      *Profile           `json:"profile"`
+	ChapterCount int                `json:"chapter_count"`
+	LessonCount  int                `json:"lesson_count"`
 }
 
 type CourseList struct {
@@ -94,6 +94,7 @@ type CourseList struct {
 	Category             string  `json:"category"`
 	TotalCount           int     `json:"total_count"`
 	Revenue              float64 `json:"revenue"`
+	ReviewCount          int16   `json:"review_count"`
 }
 type PaginatedCoursesResponse struct {
 	Courses     []*CourseList `json:"courses"`
@@ -154,8 +155,9 @@ type Review struct {
 }
 
 type ReviewAndStats struct {
-	Reviews    []*Review   `json:"reviews"`
-	Instructor *Instructor `json:"instructor"`
+	ReviewCount int64       `json:"review_cunt"`
+	Reviews     []*Review   `json:"reviews"`
+	Instructor  *Instructor `json:"instructor"`
 }
 
 type UpdateCourseContentAggregate struct {

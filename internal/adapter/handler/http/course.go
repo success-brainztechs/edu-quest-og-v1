@@ -927,7 +927,7 @@ func (h *CourseHandler) GetReviewAndInstructorStats(ctx *gin.Context) {
 		handleError(ctx, err)
 		return
 	}
-	resp := reviewAndStatsResponse(result.Instructor, result.Reviews)
+	resp := reviewAndStatsResponse(result.Instructor, result.Reviews, result.ReviewCount)
 	handleSuccess(ctx, resp)
 }
 

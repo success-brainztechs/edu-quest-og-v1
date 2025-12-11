@@ -436,6 +436,38 @@ func (h *PaymentHandler) GetBankAccountByInstructor(ctx *gin.Context) {
 
 	handleSuccess(ctx, res)
 }
+func (h *PaymentHandler) UpdateBankRecord(ctx *gin.Context) {
+
+	id := ctx.Param("id")
+
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		validationError(ctx, domain.ErrInvalidUUID)
+		return
+	}
+	var req BankRequest
+
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		validationError(ctx, err)
+		return
+	}
+
+	bankRequest := &domain.BankRecord{
+		Id:                parsedID,
+		AccountHolderName: req.AccountHolderName,
+		BankName:          req.BankName,
+		AccountNumber:     req.AccountNumber,
+		AccountType:       req.AccountType,
+	}
+
+	err = h.svc.UpdateBankAccount(ctx, bankRequest)
+	if err != nil {
+		handleError(ctx, err)
+		return
+	}
+
+	handleSuccess(ctx, nil)
+}
 
 type SessionInitiattionRequest struct {
 	ProductType string `json:"product_type"`

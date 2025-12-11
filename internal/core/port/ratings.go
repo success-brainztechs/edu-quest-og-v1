@@ -23,7 +23,15 @@ type RatingsRepository interface {
 	DeleteInstructorRatingsToken(ctx context.Context, rating uuid.UUID) error
 	DeleteCourseRatingToken(ctx context.Context, token uuid.UUID) error
 	GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error)
+	GetSessionRating(ctx context.Context) ([]*domain.AvgSessionInstructorRating, error)
 	GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error)
+	CreateSessionRating(ctx context.Context, rating *domain.SessionRating) (*domain.SessionRating, error)
+	UpdateSessionRating(ctx context.Context, rating *domain.SessionRating) error
+	IsSessionRatingTokenValid(ctx context.Context, token uuid.UUID) (bool, error)
+	DeleteSessionRatingToken(ctx context.Context, token uuid.UUID) error
+	GetSessionDetailsFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (*domain.SessionRatingDetails, error)
+
+	GetSessionDetailsByRatingToken(ctx context.Context, token uuid.UUID) (*uuid.UUID, error)
 }
 type RatingService interface {
 	UpdateRatings(ctx context.Context, ratings *domain.Rating) error
@@ -40,4 +48,6 @@ type RatingService interface {
 	GetInstructorRating(ctx context.Context) ([]*domain.AvgInstructorRating, error)
 	UpdateInstructorAndCourseRating(ctx context.Context, rating *domain.RatingAggregate) error
 	GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error)
+	UpdateSessionAndInstructorRating(ctx context.Context, rating *domain.SessionRatingAggregate) error
+	GetSessionDetailsFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (*domain.SessionRatingDetails, error)
 }

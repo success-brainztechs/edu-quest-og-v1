@@ -32,6 +32,7 @@ type PaymentRepository interface {
 	CountActiveInstructors(ctx context.Context) (int64, error)
 	GetDashboardRevenue(ctx context.Context) (*domain.SystemRevenue, error)
 	GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error)
+	UpdateBankAccount(ctx context.Context, account *domain.BankRecord) error
 	CreateCheckoutSession(ctx context.Context, checkoutSession *domain.CheckoutSession) (*domain.CheckoutSession, error)
 	CheckIfCheckoutSessionExists(ctx context.Context, sessionId uuid.UUID, userId uuid.UUID, productId uuid.UUID) bool
 	InitiatePayment(ctx context.Context, payment *domain.Payment) (*domain.Payment, error)
@@ -63,5 +64,6 @@ type PaymentService interface {
 	GetBankAccountByInstructor(ctx context.Context, instructorProfileID uuid.UUID) (*domain.BankRecord, error)
 	CreateCheckoutSession(ctx context.Context, checkoutSession *domain.CheckoutSession) (*domain.CheckoutSession, error)
 	GetDashboardRevenue(ctx context.Context) (*domain.DashBoardRevenue, error)
+	UpdateBankAccount(ctx context.Context, account *domain.BankRecord) error
 	InitiatePayment(ctx context.Context, payment *domain.Payment) (*domain.InitiatePaymentAggregate, error)
 }

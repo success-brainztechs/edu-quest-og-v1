@@ -15,13 +15,17 @@ type RatingsService struct {
 	repo                port.RatingsRepository
 	courseService       port.CourseService
 	notificationService port.NotificationService
+	SessionService      port.SessionService
+	UserService         port.UserService
 }
 
-func NewRatingsService(repo port.RatingsRepository, cs port.CourseService, ns port.NotificationService) *RatingsService {
+func NewRatingsService(repo port.RatingsRepository, cs port.CourseService, ns port.NotificationService, sessionService port.SessionService, us port.UserService) *RatingsService {
 	return &RatingsService{
 		repo:                repo,
 		courseService:       cs,
 		notificationService: ns,
+		SessionService:      sessionService,
+		UserService:         us,
 	}
 }
 
@@ -180,6 +184,128 @@ func (s *RatingsService) UpdateInstructorAndCourseRating(ctx context.Context, ra
 	return nil
 
 }
+
+func (s *RatingsService) UpdateSessionAndInstructorRating(ctx context.Context, rating *domain.SessionRatingAggregate) error {
+
+	valid, err := s.repo.IsSessionRatingTokenValid(ctx, rating.SessionRating.RatingToken)
+	if err != nil {
+		return err
+	}
+
+	if !valid {
+		return domain.ErrExpiredToken
+	}
+
+	sessionOverall := (rating.SessionRating.SessionQuality +
+		rating.SessionRating.TutorPreparation +
+		rating.SessionRating.Communication +
+		rating.SessionRating.Helpfulness +
+		rating.SessionRating.TimeManagement) / 5
+
+	rating.SessionRating.Overall = sessionOverall
+
+	err = s.repo.UpdateSessionRating(ctx, &rating.SessionRating)
+
+	if err != nil {
+		return err
+	}
+	InstructorId, err := s.repo.GetSessionDetailsByRatingToken(ctx, rating.SessionRating.RatingToken)
+	if err != nil {
+
+		return err
+	}
+
+	err = s.repo.DeleteSessionRatingToken(ctx, rating.SessionRating.RatingToken)
+	if err != nil {
+
+		return err
+	}
+
+	validTutor, err := s.repo.IsInstructorRatingTokenValid(ctx, rating.InstructorRating.RatingToken)
+	if !validTutor {
+		return domain.ErrExpiredToken
+	}
+	if err != nil {
+
+		return err
+	}
+	overAllInstructorating := float64(rating.InstructorRating.Communication+rating.InstructorRating.Engagement+rating.InstructorRating.Responsiveness+rating.InstructorRating.Support+rating.InstructorRating.TeachingQuality) / 5
+	rating.InstructorRating.Overall = overAllInstructorating
+
+	err = s.repo.UpdateInstructorRating(ctx, &rating.InstructorRating)
+	if err != nil {
+		return err
+	}
+
+	err = s.repo.DeleteInstructorRatingsToken(ctx, rating.InstructorRating.RatingToken)
+	if err != nil {
+
+		return err
+	}
+
+	email, err := s.UserService.GetEmailFromProfileID(ctx, *InstructorId)
+	if err != nil {
+
+		return err
+	}
+
+	go func(rating *domain.SessionRatingAggregate, email string) {
+		bctx := context.Background()
+
+		message := fmt.Sprintf(
+			"Session Rating Details:\n"+
+				"- Quality: %.1f / 5\n"+
+				"- Tutor Preparation: %.1f / 5\n"+
+				"- Communication: %.1f / 5\n"+
+				"- Helpfulness: %.1f / 5\n"+
+				"- Time Management: %.1f / 5\n"+
+				"- Comment: %s\n\n"+
+				"Instructor Ratings:\n"+
+				" - Teaching Quality: %.1f / 5\n"+
+				" - Engagement: %.1f / 5\n"+
+				" - Responsiveness: %.1f / 5\n"+
+				" - Support: %.1f / 5\n"+
+				" - Communication: %.1f / 5\n"+
+				" - Instructor Comment: %s",
+			rating.SessionRating.SessionQuality,
+			rating.SessionRating.TutorPreparation,
+			rating.SessionRating.Communication,
+			rating.SessionRating.Helpfulness,
+			rating.SessionRating.TimeManagement,
+			rating.SessionRating.SessionComment,
+			rating.InstructorRating.TeachingQuality,
+			rating.InstructorRating.Engagement,
+			rating.InstructorRating.Responsiveness,
+			rating.InstructorRating.Support,
+			rating.InstructorRating.Communication,
+			rating.InstructorRating.InstructorComment,
+		)
+		notif := &domain.Notification{
+			Title:      "New Rating Alert",
+			Channel:    "email",
+			EventType:  "session_rating",
+			Category:   "message",
+			ReceiverID: rating.InstructorRating.InstructorID,
+			Receiver: domain.MapType{
+				"email": email,
+			},
+			Metadata: domain.MapType{
+				"body": map[string]any{
+					"Header":  "You received a new rating",
+					"Message": template.HTML(message),
+				},
+			},
+		}
+
+		if _, err := s.notificationService.CreateNotification(bctx, notif); err != nil {
+			log.Println("notification error:", err)
+		}
+
+	}(rating, email)
+
+	return nil
+}
+
 func (s *RatingsService) UpdateCourseRating(ctx context.Context, rating *domain.CourseRatings) error {
 
 	r, ok, err := s.repo.GetCourseRatingByTokenIfValid(ctx, rating.RatingToken)
@@ -194,7 +320,6 @@ func (s *RatingsService) UpdateCourseRating(ctx context.Context, rating *domain.
 
 	overAllrating := float64(rating.ContentQuality+rating.CourseDifficulty+rating.CourseOrganization+rating.PracticalValue+rating.ValueForMoney) / 5
 	rating.Overall = overAllrating
-	//send email
 	err = s.repo.UpdateCourseRating(ctx, rating)
 	if err != nil {
 		return err
@@ -242,4 +367,7 @@ func (s *RatingsService) GetInstructorRating(ctx context.Context) ([]*domain.Avg
 }
 func (s *RatingsService) GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error) {
 	return s.repo.GetCourseInfoFromCourseRatingToken(ctx, token)
+}
+func (s *RatingsService) GetSessionDetailsFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (*domain.SessionRatingDetails, error) {
+	return s.repo.GetSessionDetailsFromRatingToken(ctx, ratingToken)
 }

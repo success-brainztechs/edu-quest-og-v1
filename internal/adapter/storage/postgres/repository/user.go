@@ -538,6 +538,8 @@ func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (
 	if err != nil {
 		return "", err
 	}
+	fmt.Println("query", query)
+	fmt.Println("args", args)
 
 	var email string
 
@@ -551,7 +553,33 @@ func (r *UserRepository) GetEmailFromUserID(ctx context.Context, id uuid.UUID) (
 
 	return email, err
 }
+func (r *UserRepository) GetEmailFromProfileID(ctx context.Context, id uuid.UUID) (string, error) {
+	query, args, err := sq.
+		Select("EMAIL").
+		From("PROFILE AS P").
+		LeftJoin("iNSTRUCTOR_PROFILE IP ON IP.PROFILE_ID = P.ID").
+		Where(sq.Eq{"IP.id": id}).
+		Where("p.deleted_at IS NULL").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	fmt.Println(query)
+	fmt.Println(args...)
+	if err != nil {
+		return "", err
+	}
 
+	var email string
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&email,
+	)
+
+	if err != nil {
+		return "", err
+	}
+
+	return email, err
+}
 func (r *UserRepository) GetInstructorProfileIdByUserId(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	query, args, err := sq.
 		Select("ip.id").
@@ -977,6 +1005,28 @@ func (r *UserRepository) UpdateInstructorRating(ctx context.Context, rating *dom
 	query, args, err := sq.
 		Update("instructor_profile").
 		Set("instructor_rating", rating.AvgInstructorRating).
+		Where(sq.Eq{"id": rating.InstructorID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+
+		return err
+	}
+	_, execErr := r.DB.Exec(ctx, query, args...)
+
+	if execErr != nil {
+
+		return execErr
+	}
+	return nil
+
+}
+func (r *UserRepository) UpdateRating(ctx context.Context, rating *domain.AvgSessionInstructorRating) error {
+	query, args, err := sq.
+		Update("instructor_profile").
+		Set("instructor_rating", rating.AvgInstructorRating).
+		Set("session_rating", rating.AvgSessionRating).
 		Where(sq.Eq{"id": rating.InstructorID}).
 		PlaceholderFormat(sq.Dollar).
 		ToSql()

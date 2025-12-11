@@ -185,6 +185,7 @@ func NewRouter(
 		instructor.GET("/list/students", userHandler.GetStudentListForInstructor)
 		instructor.GET("/list/student-by-course", userHandler.GetStudentsGroupedInCourses)
 		instructor.POST("/create/bank-record", paymentHandler.CreateBankRecord)
+		instructor.PUT("/update/bank-record/:id", paymentHandler.UpdateBankRecord)
 		instructor.GET("/withdrawals/calculate", paymentHandler.CalculateWithdrawal)
 		instructor.POST("/withdrawals", paymentHandler.RequestWithdrawal)
 		instructor.GET("/list/instructor-billing", paymentHandler.ListOfWithdrawalsRequestForInstructor)
@@ -200,7 +201,10 @@ func NewRouter(
 	rating := api.Group("/review-rating")
 	{
 		rating.POST("", ratingHandler.RateCourseAndInstructor)
-		rating.GET("course-info", ratingHandler.GetCoursInfoFromRatingToken)
+		rating.POST("/session", ratingHandler.RateSessionAndInstructor)
+
+		rating.GET("/course-info", ratingHandler.GetCoursInfoFromRatingToken)
+		rating.GET("/session-info", ratingHandler.GetSessionInfoFromRatingToken)
 
 	}
 

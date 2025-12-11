@@ -405,6 +405,52 @@ func (r *RatingsRepository) GetInstructorRating(ctx context.Context) ([]*domain.
 
 	return ratings, nil
 }
+func (r *RatingsRepository) GetSessionRating(ctx context.Context) ([]*domain.AvgSessionInstructorRating, error) {
+
+	var avginstructorRating, avgSessionRating sql.NullFloat64
+	query := `
+			SELECT
+			instructor_id,
+			ROUND(AVG(ir.overall)::numeric, 2) AS avg_instructor_rating,
+			ROUND(AVG(sr.overall)::numeric, 2) AS avg_session_rating
+		FROM
+			instructor_rating ir 
+			left join session_rating sr on sr.tutor_id =ir.instructor_id
+		GROUP BY
+			instructor_id
+
+	`
+
+	rows, err := r.DB.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch course ratings: %w", err)
+	}
+	defer rows.Close()
+
+	var ratings []*domain.AvgSessionInstructorRating
+
+	for rows.Next() {
+		var rating domain.AvgSessionInstructorRating
+		if err := rows.Scan(&rating.InstructorID,
+			&avginstructorRating,
+			&avgSessionRating); err != nil {
+			return nil, fmt.Errorf("failed to scan course rating: %w", err)
+		}
+		if avgSessionRating.Valid {
+			rating.AvgSessionRating = avgSessionRating.Float64
+		}
+		if avginstructorRating.Valid {
+			rating.AvgInstructorRating = avginstructorRating.Float64
+		}
+		ratings = append(ratings, &rating)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("row iteration error: %w", err)
+	}
+
+	return ratings, nil
+}
 func (r *RatingsRepository) GetCourseInfoFromCourseRatingToken(ctx context.Context, token uuid.UUID) (*domain.CourseInfo, error) {
 	query, args, err := sq.
 		Select("C.TITLE", "P.FIRSTNAME", "P.LASTNAME").
@@ -426,4 +472,138 @@ func (r *RatingsRepository) GetCourseInfoFromCourseRatingToken(ctx context.Conte
 		return nil, err
 	}
 	return &courseInfo, nil
+}
+func (r *RatingsRepository) GetSessionDetailsFromRatingToken(ctx context.Context, ratingToken uuid.UUID) (*domain.SessionRatingDetails, error) {
+
+	query := `
+	SELECT
+		P.firstname,
+		P.lastname,
+		SB.booked_date,
+		SB.booked_times
+	FROM
+		session_rating SR
+		LEFT JOIN instructor_profile IP ON IP.id = SR.tutor_id
+		LEFT JOIN profile P ON P.id = IP.profile_id
+		LEFT JOIN session_bookings SB ON SB.id = SR.session_id
+	WHERE
+		rating_token = $1
+	`
+
+	var details domain.SessionRatingDetails
+
+	err := r.DB.QueryRow(ctx, query, ratingToken).Scan(
+		&details.FirstName,
+		&details.LastName,
+		&details.BookedDate,
+		&details.BookedTimes,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute query: %w", err)
+	}
+
+	return &details, nil
+}
+
+func (r *RatingsRepository) CreateSessionRating(ctx context.Context, rating *domain.SessionRating) (*domain.SessionRating, error) {
+	query, args, err := sq.
+		Insert("session_rating").
+		Columns("user_id", "session_id", "rating_token", "tutor_id").
+		Values(rating.UserID, rating.SessionID, rating.RatingToken, rating.TutorID).
+		Suffix("RETURNING id, user_id, session_id, rating_token").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.DB.QueryRow(ctx, query, args...).Scan(
+		&rating.ID,
+		&rating.UserID,
+		&rating.SessionID,
+		&rating.RatingToken,
+	)
+	return rating, err
+}
+
+func (r *RatingsRepository) UpdateSessionRating(ctx context.Context, rating *domain.SessionRating) error {
+	query, args, err := sq.
+		Update("session_rating").
+		Set("session_quality", rating.SessionQuality).
+		Set("tutor_preparation", rating.TutorPreparation).
+		Set("communication", rating.Communication).
+		Set("helpfulness", rating.Helpfulness).
+		Set("time_management", rating.TimeManagement).
+		Set("overall", rating.Overall).
+		Set("session_comment", rating.SessionComment).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"rating_token": rating.RatingToken}).
+		PlaceholderFormat(sq.Dollar).ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}
+
+func (r *RatingsRepository) IsSessionRatingTokenValid(ctx context.Context, token uuid.UUID) (bool, error) {
+	query, args, err := sq.Select("1").
+		From("session_rating").
+		Where(sq.Eq{"rating_token": token}).
+		PlaceholderFormat(sq.Dollar).ToSql()
+
+	if err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&exists)
+
+	if err != nil {
+		return false, nil
+	}
+
+	return true, err
+}
+
+func (r *RatingsRepository) DeleteSessionRatingToken(ctx context.Context, token uuid.UUID) error {
+	query, args, err := sq.
+		Update("session_rating").
+		Set("rating_token", nil).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"rating_token": token}).
+		PlaceholderFormat(sq.Dollar).ToSql()
+
+	if err != nil {
+		return err
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	return err
+}
+
+func (r *RatingsRepository) GetSessionDetailsByRatingToken(ctx context.Context, token uuid.UUID) (*uuid.UUID, error) {
+	query, args, err := sq.
+		Select("instructor_id").
+		From("instructor_rating ir").
+		Where(sq.Eq{"rating_token": token}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return nil, err
+	}
+	fmt.Println(query)
+	fmt.Println(args...)
+
+	var instructorId uuid.UUID
+	err = r.DB.QueryRow(ctx, query, args...).Scan(&instructorId)
+	if err != nil {
+		return nil, err
+	}
+
+	return &instructorId, nil
 }

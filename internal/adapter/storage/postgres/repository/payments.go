@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"errors"
 	"time"
 
@@ -143,6 +144,30 @@ func (r *PaymentRepository) GetBankAccountByInstructor(ctx context.Context, inst
 	return &account, nil
 }
 
+func (r *PaymentRepository) UpdateBankAccount(ctx context.Context, account *domain.BankRecord) error {
+	query, args, err := sq.
+		Update("instructor_bank_accounts").
+		Set("account_holder_name", account.AccountHolderName).
+		Set("bank_name", account.BankName).
+		Set("account_number", account.AccountNumber).
+		Set("account_type", account.AccountType).
+		Set("updated_at", time.Now()).
+		Where(sq.Eq{"id": account.Id}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("failed to build update query: %w", err)
+	}
+
+	_, err = r.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to update bank record: %w", err)
+	}
+
+	return nil
+}
+
 func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, instructorProfileID uuid.UUID) (bool, error) {
 	query, args, err := sq.
 		Select("1").
@@ -170,6 +195,7 @@ func (r *PaymentRepository) HasActiveWithdrawalRequest(ctx context.Context, inst
 
 	return true, nil
 }
+
 func (r *PaymentRepository) GetWithdrawalRequestsForAdmin(ctx context.Context) ([]*domain.WithdrawalRequestDetails, error) {
 
 	var nullTime sql.NullTime
