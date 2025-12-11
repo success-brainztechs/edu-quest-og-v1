@@ -11,7 +11,9 @@ import (
 	"github.com/brainztechs/edu-quest/internal/adapter/config"
 	"github.com/brainztechs/edu-quest/internal/adapter/handler/http"
 	"github.com/brainztechs/edu-quest/internal/adapter/logger"
+
 	"github.com/brainztechs/edu-quest/internal/adapter/notify/resend"
+	"github.com/brainztechs/edu-quest/internal/adapter/notify/sms"
 	"github.com/brainztechs/edu-quest/internal/adapter/notify/smtp"
 	"github.com/brainztechs/edu-quest/internal/adapter/payment/esewa"
 	"github.com/brainztechs/edu-quest/internal/adapter/payment/khalti"
@@ -76,10 +78,12 @@ func main() {
 		emailSender = smtp.NewSMTP(config.SMTP)
 	}
 	NotificationRepo := repository.NewNotificationRepository(db)
+	smsNotifier := sms.NewSMSSender(config.SMS)
 
 	// Register senders
 	senders := map[string]port.NotificationSender{
 		"email": emailSender,
+		"sms":   smsNotifier,
 	}
 	NotificationService := service.NewNotificationService(NotificationRepo, senders)
 	seedRepo := repository.NewSeedRepository(db)

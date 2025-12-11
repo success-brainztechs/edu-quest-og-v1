@@ -22,3 +22,8 @@ type Notification struct {
 	Metadata   MapType   `json:"metadata"`
 	CreatedAt  time.Time `json:"created_at"`
 }
+type SMS struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	Text string `json:"text"`
+}

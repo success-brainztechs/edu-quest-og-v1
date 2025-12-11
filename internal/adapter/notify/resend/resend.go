@@ -16,14 +16,12 @@ type EmailSender struct {
 	config *config.Resend
 }
 
-// New creates a new Resend EmailSender
 func NewResend(config *config.Resend) *EmailSender {
 	return &EmailSender{
 		config: config,
 	}
 }
 
-// SendNotification sends an email using Resend API
 func (s *EmailSender) SendNotification(notification *domain.Notification) error {
 	email, ok := notification.Receiver["email"].(string)
 	if !ok || email == "" {

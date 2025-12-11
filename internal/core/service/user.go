@@ -953,7 +953,10 @@ func (s *UserService) CreateOtpForPhone(ctx context.Context, userID uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
+	if err := s.repo.DeleteExistingOTP(ctx, profile.ID, profile.PhoneNumber); err != nil {
 
+		return nil, fmt.Errorf("error deleting existing OTP: %w", err)
+	}
 	otp := &domain.OTP{
 		Otp:               utils.GenerateRandomNumber(),
 		CustomerProfileID: profile.ID,

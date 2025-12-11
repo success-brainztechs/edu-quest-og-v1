@@ -15,6 +15,7 @@ type (
 		AWS    *Aws
 		SMTP   *SMTP
 		Resend *Resend
+		SMS    *SMS
 	}
 	// App contains all the environment variables for the application
 	App struct {
@@ -62,6 +63,10 @@ type (
 		SecretKey string
 		Region    string
 		Bucket    string
+	}
+	SMS struct {
+		Enabled bool   `json:"enabled"`
+		APIKey  string `json:"api key"`
 	}
 )
 
@@ -115,6 +120,10 @@ func New() (*Container, error) {
 		Password: os.Getenv("SMTP_PASSWORD"),
 		TLS:      os.Getenv("SMTP_TLS") == "true",
 	}
+	sms := &SMS{
+		APIKey:  os.Getenv("SMS_TOKEN"),
+		Enabled: os.Getenv("SMS_ENABLED") == "true",
+	}
 
 	return &Container{
 		app,
@@ -124,5 +133,6 @@ func New() (*Container, error) {
 		aws,
 		smtp,
 		resend,
+		sms,
 	}, nil
 }

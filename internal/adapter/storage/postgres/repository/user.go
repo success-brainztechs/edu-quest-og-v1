@@ -52,6 +52,25 @@ func (ur *UserRepository) CreateOTP(ctx context.Context, otp *domain.OTP) (*doma
 	return otp, nil
 
 }
+func (ur *UserRepository) DeleteExistingOTP(ctx context.Context, customerProfileID uuid.UUID, phoneNumber string) error {
+	query, args, err := sq.
+		Delete("otp").
+		Where(sq.Eq{"customer_profile_id": customerProfileID}).
+		Where(sq.Eq{"phone_number": phoneNumber}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+
+	if err != nil {
+		return fmt.Errorf("error building delete query: %w", err)
+	}
+
+	_, err = ur.DB.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
 
 func (ur *UserRepository) GetOtpFromProfileID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	query, args, err := sq.

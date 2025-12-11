@@ -95,7 +95,7 @@ type UserRepository interface {
 
 	GetEmailFromUserID(ctx context.Context, id uuid.UUID) (string, error)
 	GetEmailFromProfileID(ctx context.Context, id uuid.UUID) (string, error)
-
+	DeleteExistingOTP(ctx context.Context, customerProfileID uuid.UUID, phoneNumber string) error
 	CreateOTP(ctx context.Context, otp *domain.OTP) (*domain.OTP, error)
 	UseOTP(ctx context.Context, token string) error
 	GetOTP(ctx context.Context, otpCode string) (*domain.OTP, error)
